@@ -8,6 +8,7 @@
 	<name>web-platform-for-games</name>
 
 	<modules>
+		<module>game-commons</module>
 		<module>hangman-service</module>
 		<module>user-service</module>
 		<module>eureka-server</module>

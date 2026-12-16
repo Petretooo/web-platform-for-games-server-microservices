@@ -1,4 +1,4 @@
-package chat.config;
+package platform.common.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,7 +20,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
@@ -29,6 +28,8 @@ import io.jsonwebtoken.security.Keys;
 /**
  * P1: WebSocket handshake auth tests. The interceptor must accept a valid
  * ?token= JWT (or Authorization: Bearer header) and reject everything else.
+ *
+ * P2: moved here from the four per-service copies into game-commons.
  */
 public class JwtHandshakeInterceptorTest {
 
@@ -38,8 +39,7 @@ public class JwtHandshakeInterceptorTest {
 
 	@BeforeEach
 	void setUp() {
-		interceptor = new JwtHandshakeInterceptor();
-		ReflectionTestUtils.setField(interceptor, "jwtSecret", SECRET);
+		interceptor = new JwtHandshakeInterceptor(SECRET);
 	}
 
 	private String token(String subject, long ttlMillis) {

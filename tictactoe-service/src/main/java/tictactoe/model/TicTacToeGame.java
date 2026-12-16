@@ -29,6 +29,8 @@ import lombok.Setter;
 @NoArgsConstructor
 public class TicTacToeGame extends RepresentationModel<TicTacToeGame> {
 
+	public static final String EMPTY_BOARD = ".........";
+
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
@@ -39,6 +41,14 @@ public class TicTacToeGame extends RepresentationModel<TicTacToeGame> {
 	@Column
 	@JsonProperty
 	private String winnerUsername;
+
+	// P1 fix: server-authoritative board state ('.' = empty cell). The board
+	// used to live only on the client and was shipped with every move, so any
+	// client could fabricate a winning position. Column added by Flyway V1.0.3
+	// with a matching NOT NULL DEFAULT.
+	@Column(nullable = false, length = 9)
+	@JsonProperty
+	private String board = EMPTY_BOARD;
 
 	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
 	@JoinColumn(name = "game_id")

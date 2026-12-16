@@ -94,6 +94,9 @@ class TicTacToeMultiplayerServiceImplTest {
 		ticTacToeResultDto.setSquares(board);
 
         when(restTemplate.getForObject(anyString(), eq(User.class), eq("senderId"))).thenReturn(firstUser);
+		// P1 fix: checkGame now re-reads the room (and its server-side board)
+		// from the DB instead of trusting the client-relayed room object.
+		when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
 
 		TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoomOne, tacToeDto);
 
@@ -162,5 +165,75 @@ class TicTacToeMultiplayerServiceImplTest {
 		boolean isDraw = ticTacToeMultiplayerService.checkDraw(board);
 
 		assertTrue(isDraw);
+	}
+
+	@Test
+	void shouldRejectMoveWhenItIsNotThePlayersTurn() {
+
+		TicTacToeGame game = new TicTacToeGame(); // empty board -> X (first player) starts
+
+		TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+		gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+		gameRoom.setFirstUser(FIRST_USER_ID);
+		gameRoom.setSecondUser(SECOND_USER_ID);
+		gameRoom.setGame(game);
+
+		TicTacToeDto dto = new TicTacToeDto();
+		dto.setSenderId(SECOND_USER_ID); // second player tries to move first
+		dto.setMessage("4");
+
+		when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+		TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+		assertTrue(result.isTryAgain());
+		assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
+	}
+
+	@Test
+	void shouldRejectMoveOnOccupiedSquare() {
+
+		TicTacToeGame game = new TicTacToeGame();
+		game.setBoard("X.O......"); // one mark each -> back to X (first player)
+
+		TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+		gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+		gameRoom.setFirstUser(FIRST_USER_ID);
+		gameRoom.setSecondUser(SECOND_USER_ID);
+		gameRoom.setGame(game);
+
+		TicTacToeDto dto = new TicTacToeDto();
+		dto.setSenderId(FIRST_USER_ID);
+		dto.setMessage("0"); // already taken per the SERVER-side board
+
+		when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+		TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+		assertTrue(result.isTryAgain());
+		assertEquals("X.O......", game.getBoard()); // nothing applied
+	}
+
+	@Test
+	void shouldRejectNonMemberMove() {
+
+		TicTacToeGame game = new TicTacToeGame();
+
+		TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+		gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+		gameRoom.setFirstUser(FIRST_USER_ID);
+		gameRoom.setSecondUser(SECOND_USER_ID);
+		gameRoom.setGame(game);
+
+		TicTacToeDto dto = new TicTacToeDto();
+		dto.setSenderId("intruder");
+		dto.setMessage("0");
+
+		when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+		TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+		assertTrue(result.isTryAgain());
+		assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
 	}
 }

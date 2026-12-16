@@ -1,0 +1,71 @@
+# Local development infrastructure for the gaming platform.
+# Brings up the three backing services every microservice depends on:
+#   MySQL 8    - relational stores for user/security, hangman, tictactoe,
+#                dots-and-boxes and data-aggregation (schemas are created
+#                automatically by the JDBC URLs + Flyway at service start)
+#   Kafka      - event bus (KRaft mode, no ZooKeeper); topics are created
+#                automatically by the producers/consumers
+#   MongoDB    - chat message persistence (webplatformchat)
+#
+# Usage:  docker compose up -d
+# Stop:   docker compose down        (add -v to wipe all data)
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gaming-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: gaming-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # Single-node KRaft cluster (broker + controller in one process).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Services run on the host, so the broker advertises localhost:9092.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MiM5Y3LIQq60qzNnkJR2HQ
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  mongo:
+    image: mongo:7
+    container_name: gaming-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysql-data:
+  kafka-data:
+  mongo-data:

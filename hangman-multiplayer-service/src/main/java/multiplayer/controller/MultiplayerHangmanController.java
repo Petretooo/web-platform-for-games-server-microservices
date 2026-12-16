@@ -63,21 +63,42 @@ public class MultiplayerHangmanController {
 	@MessageMapping("/message/hangman/lobby/{gameRoomId}")
 	@SendTo("/hangman/public/lobby/{gameRoomId}")
 	public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
-		
-		if(message.getSenderStatus().equalsIgnoreCase("JOIN")) {
-			if(message.getFirstUserUsername() == null || message.getFirstUserUsername().isBlank()) {
-				message.setFirstUserUsername(message.getSenderUsername());
-				message.setFirstUserStatus(message.getSenderStatus());
-			}else if(message.getSecondUserStatus() == null || message.getSecondUserUsername().isBlank()) {
-				message.setSecondUserUsername(message.getSenderUsername());
-				message.setSecondUserStatus(message.getSenderStatus());
+
+		// P1 fix: the old READY branch compared getFirstUserUsername() to ITSELF
+		// (always true -> firstUserStatus overwritten by whoever sent READY) and
+		// compared a status against a username; a null senderStatus NPEd. Slot
+		// assignment is now keyed on the sender's identity, and the constants
+		// lead every equalsIgnoreCase call so nulls cannot throw.
+		String senderStatus = message.getSenderStatus();
+		String senderUsername = message.getSenderUsername();
+
+		if("JOIN".equalsIgnoreCase(senderStatus)) {
+			if(senderUsername == null) {
+				return message;
 			}
-		}else if(message.getSenderStatus().equalsIgnoreCase("READY")) {
-			if(message.getSecondUserStatus() == null || message.getFirstUserUsername().equalsIgnoreCase(message.getFirstUserUsername())) {
-				message.setFirstUserStatus(message.getSenderStatus());
-			}else if(message.getSecondUserStatus() == null || message.getSecondUserStatus().equalsIgnoreCase(message.getSecondUserUsername())) {
-				message.setSecondUserStatus(message.getSenderStatus());
+			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
+				// re-join (e.g. reconnect): refresh the sender's own slot status
+				message.setFirstUserStatus(senderStatus);
+			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
+				message.setSecondUserStatus(senderStatus);
+			} else if(message.getFirstUserUsername() == null || message.getFirstUserUsername().isBlank()) {
+				message.setFirstUserUsername(senderUsername);
+				message.setFirstUserStatus(senderStatus);
+			} else if(message.getSecondUserUsername() == null || message.getSecondUserUsername().isBlank()) {
+				message.setSecondUserUsername(senderUsername);
+				message.setSecondUserStatus(senderStatus);
 			}
+			// room already full: the join is ignored
+		} else if("READY".equalsIgnoreCase(senderStatus)) {
+			if(senderUsername == null) {
+				return message;
+			}
+			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
+				message.setFirstUserStatus(senderStatus);
+			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
+				message.setSecondUserStatus(senderStatus);
+			}
+			// a sender occupying no slot cannot mark readiness
 		}
 
 		return message;

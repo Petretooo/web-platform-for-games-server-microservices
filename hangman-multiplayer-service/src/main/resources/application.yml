@@ -1,6 +1,4 @@
 spring:
-  kafka:
-   bootstrap-server: localhost:9092
   application:
     # P0: was copy-pasted as "tictactoe-multiplayer-service" on the hangman relay.
     name: hangman-multiplayer-service
@@ -8,3 +6,9 @@ spring:
 server:
   port: '8087'
 
+
+platform:
+  app:
+    # P1: shared platform JWT secret - WebSocket handshake auth must verify the
+    # same tokens api-gateway / security-service issue.
+    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}

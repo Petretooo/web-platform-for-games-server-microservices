@@ -19,7 +19,7 @@ spring:
     password: ${DB_PASSWORD:root}
     #username: postgres
     username: ${DB_USERNAME:root}
-    url: jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&createDatabaseIfNotExist=true
+    url: jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
     #url: jdbc:postgresql://localhost:5432/social_gaming_platform_user_service?userSSL=false&createDatabaseIfNotExist=true
   
 server:

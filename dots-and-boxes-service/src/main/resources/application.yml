@@ -32,7 +32,7 @@ spring:
     enabled: true
   datasource:
     mysql:
-      url: jdbc:mysql://localhost:3306/social_gaming_platform_dots_and_boxes_service?useSSL=false&createDatabaseIfNotExist=true
+      url: jdbc:mysql://localhost:3306/social_gaming_platform_dots_and_boxes_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
       password: ${DB_PASSWORD:root}
       username: ${DB_USERNAME:root}
     # P0: removed the dead spring.datasource.neo4j block - the Neo4j scaffolding is

@@ -166,4 +166,61 @@ class HangmanMultiplayerServiceImplTest {
         assertNotNull(result);
         assertEquals(result.getWinnerId(), userId);
     }
+
+    @Test
+    void testCheckGameRoomUserOutOfTriesCompetitorWins() {
+
+        String gameRoomId = "gameRoomId";
+        String userId = "userId";
+
+        RoomUserDto userDto = new RoomUserDto();
+        userDto.setUserId(userId);
+
+        HangmanGame userGame = new HangmanGame();
+        userGame.setId("out-user-game");
+        userGame.setNumberTries(0); // out of tries
+        userGame.setHiddenWord(new char[]{'w', '_', 'r', 'd'});
+        userGame.setCurrentWord("Word");
+
+        userDto.setGameInfo(userGame);
+
+        RoomUserDto competitorDto = new RoomUserDto();
+        competitorDto.setUserId("competitorId");
+
+        HangmanGame competitorGame = new HangmanGame();
+        competitorGame.setId("out-competitor-game");
+        competitorGame.setNumberTries(3); // still has tries
+        competitorGame.setHiddenWord(new char[]{'w', '_', 'r', 'd'});
+        competitorGame.setCurrentWord("Word");
+
+        competitorDto.setGameInfo(competitorGame);
+
+        GameRoomInfoDto infoDto = new GameRoomInfoDto();
+        infoDto.setGameRoomId(gameRoomId);
+        infoDto.setFirstUser(userDto);
+        infoDto.setSecondUser(competitorDto);
+
+        HangmanGameRoom room = new HangmanGameRoom();
+        room.setActive(true); // fixture starts active; the fix must deactivate it
+
+        when(gameRoomService.getGameRoom(gameRoomId)).thenReturn(room);
+        when(gameService.getGame("out-user-game")).thenReturn(userGame);
+        when(gameService.getGame("out-competitor-game")).thenReturn(competitorGame);
+        when(gameStatsService.updateGameStatsBuStatus(anyString(), any())).thenReturn(new HangmanGameStats());
+        when(userStatsService.update(any())).thenReturn(new UserStats());
+
+        GameRoomTryDto roomTryDto = new GameRoomTryDto();
+        roomTryDto.setUserId(userId);
+
+        GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+        // P1 fix: competitor declared winner, both stats saved, room deactivated.
+        assertNotNull(result);
+        assertEquals("competitorId", result.getWinnerId());
+        assertEquals(userId, result.getLoserId());
+        assertEquals(userId, result.getUserOutOfTriesId());
+        assertFalse(room.isActive());
+        verify(gameStatsService).updateGameStatsBuStatus("out-user-game", GameStatus.LOST);
+        verify(gameStatsService).updateGameStatsBuStatus("out-competitor-game", GameStatus.WON);
+    }
 }

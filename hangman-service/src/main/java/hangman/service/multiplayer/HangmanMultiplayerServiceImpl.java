@@ -106,7 +106,17 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
 			room.setActive(false);
 			return new GameRoomResultsDto(checkIsDraw);
 		}else if(checkForMoreTries) {
-			return new GameRoomResultsDto(userDto.getUserId());
+			// P1 fix: the caller ran out of tries - declare the competitor the
+			// winner, save BOTH players' stats and deactivate the room. The old
+			// code returned userOutOfTriesId only: no WON/LOST stats were ever
+			// recorded and the room stayed active forever (lobby pollution).
+			saveMatchResults(userGame, GameStatus.LOST);
+			saveMatchResults(competitorGame, GameStatus.WON);
+			room.setActive(false);
+			GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
+			outOfTries.setWinnerId(competitorDto.getUserId());
+			outOfTries.setLoserId(userDto.getUserId());
+			return outOfTries;
 		}else if (checkWon) {
 			saveMatchResults(userGame, GameStatus.WON);
 			saveMatchResults(competitorGame ,GameStatus.LOST);

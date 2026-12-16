@@ -1,6 +1,6 @@
 package userserivice.model;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 import org.hibernate.annotations.GenericGenerator;
 

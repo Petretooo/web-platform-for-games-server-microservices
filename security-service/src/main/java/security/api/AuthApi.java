@@ -28,8 +28,8 @@ import security.service.jwt.JwtProvider;
 import security.util.RoleEnum;
 import security.util.UserServiceException;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
 import java.util.Set;
 

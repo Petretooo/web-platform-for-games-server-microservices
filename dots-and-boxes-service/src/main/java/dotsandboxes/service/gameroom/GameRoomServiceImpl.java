@@ -211,7 +211,9 @@ public class GameRoomServiceImpl implements GameRoomService{
 				BoxDetailsDto box = boxDetailsDtos.stream()
 						.filter(e -> e.getOrderBox() == order)
 						.findFirst()
-						.orElseGet(null);
+						// P1 fix (pulled forward): orElseGet(null) is an API misuse -
+						// it throws NPE whenever the Optional is empty.
+						.orElse(null);
 						
 				List<Edge> boxEdges = edgesByGame.stream().filter(e -> e.getBox().getBoxName().equals(box.getBoxName())).toList();
 				
@@ -240,7 +242,10 @@ public class GameRoomServiceImpl implements GameRoomService{
 			if(i == 6) {
 				for (Edge bottomEdge : lastLines) {
 					edges.add(mapToEdgeDetailsDto(bottomEdge, orderEdge, firstPlayerId, secondPlayerId));
-					orderBox++;
+					// P1 fix (pulled forward): bottom edges must increment orderEdge,
+					// not orderBox - otherwise all 6 bottom edges share one orderEdge
+					// value and the sorted payload renders them on top of each other.
+					orderEdge++;
 				}
 			}
 		}

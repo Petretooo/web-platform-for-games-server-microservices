@@ -1,6 +1,8 @@
 spring:
   kafka:
-    bootstrap-server: localhost:9092
+    # P0 config fix: "bootstrap-server" (singular) is not a real Boot property and
+    # was silently ignored; the correct key is "bootstrap-servers".
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: tictactoe.utils.GameRecordDeserializer
@@ -26,9 +28,9 @@ spring:
   flyway:
     baseline-on-migrate: 'true'
   datasource:
-    password: root
+    password: ${DB_PASSWORD:root}
     #username: postgres
-    username: root
+    username: ${DB_USERNAME:root}
     url: jdbc:mysql://localhost:3306/social_gaming_platform_tictactoe_service?useSSL=false&createDatabaseIfNotExist=true
     #url: jdbc:postgresql://localhost:5432/social_gaming_platform_tictactoe_service?useSSL=false&createDatabaseIfNotExist=true
 
@@ -50,7 +52,6 @@ eureka:
         register-with-eureka: true
         enabled: true
 
-platform:
-  app:
-    jwtSecret: tictactoeServiceSecretKey
-    jwtExpiration: '86400000'
+# P0: removed the dead platform.app block - this module has no security code and
+# the committed jwtSecret (tictactoeServiceSecretKey) was an unused secret leak.
+# The real shared secret is configured in security-service + api-gateway.

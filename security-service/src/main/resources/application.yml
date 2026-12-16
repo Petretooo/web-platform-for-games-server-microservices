@@ -16,9 +16,9 @@ spring:
   application:
     name: security-service
   datasource:
-    password: root
+    password: ${DB_PASSWORD:root}
     #username: postgres
-    username: root
+    username: ${DB_USERNAME:root}
     url: jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&createDatabaseIfNotExist=true
     #url: jdbc:postgresql://localhost:5432/social_gaming_platform_user_service?userSSL=false&createDatabaseIfNotExist=true
   
@@ -34,5 +34,8 @@ eureka:
 
 platform:
   app:
-    jwtSecret: userServiceSecretKey
-    jwtExpiration: '86400000'
+    # Shared with api-gateway (it validates the tokens issued here).
+    # Override JWT_SECRET in any real deployment; the default is for local dev only.
+    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}
+    # Token lifetime in MILLISECONDS (86400000 = 24h); JwtProvider no longer multiplies by 1000.
+    jwtExpiration: ${JWT_EXPIRATION:86400000}

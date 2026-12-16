@@ -1,6 +1,8 @@
 spring:
   kafka:
-    bootstrap-server: localhost:9092
+    # P0 config fix: "bootstrap-server" (singular) is not a real Boot property and
+    # was silently ignored; the correct key is "bootstrap-servers".
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: dotsandboxes.utils.GameRecordDeserializer
@@ -29,17 +31,12 @@ spring:
     change-log: classpath:config/liquibase/master.xml
     enabled: true
   datasource:
-#        url: jdbc:mysql://localhost:3306/social_gaming_platform_dots_and_boxes_service?useSSL=false&createDatabaseIfNotExist=true
-#        password: root
-#        username: root
     mysql:
       url: jdbc:mysql://localhost:3306/social_gaming_platform_dots_and_boxes_service?useSSL=false&createDatabaseIfNotExist=true
-      password: root
-      username: root
-    neo4j:
-      url: bolt://localhost:7687
-      username: neo4j
-      password: 123456789
+      password: ${DB_PASSWORD:root}
+      username: ${DB_USERNAME:root}
+    # P0: removed the dead spring.datasource.neo4j block - the Neo4j scaffolding is
+    # commented out in code, and its committed credentials (neo4j/123456789) were a leak.
 #    postgres:
 #      #url: jdbc:postgresql://localhost:5432/social_gaming_platform_dots_and_boxes_service?useSSL=false&createDatabaseIfNotExist=true
 #      #username: postgres
@@ -48,12 +45,9 @@ spring:
 server:
   port: '8089'
 
-flyway:
-  locations: filesystem:db/migration
-  url: jdbc:mysql://localhost:3306/mysql
-  user: root
-  schemas: social_gaming_platform_dots_and_boxes_service
-  password: root
+# P0: removed the top-level flyway block - it is not a Spring Boot property
+# namespace (must be spring.flyway.*) so it was silently ignored, and it carried
+# root/root credentials pointing at the mysql system database.
 
 eureka:
     client:

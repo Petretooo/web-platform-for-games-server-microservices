@@ -1,28 +1,16 @@
 package aggregation.config;
 
-import java.time.Duration;
-
-import org.apache.kafka.common.serialization.Serdes;
-import org.apache.kafka.common.utils.Bytes;
-import org.apache.kafka.streams.KeyValue;
 import org.apache.kafka.streams.StreamsBuilder;
-import org.apache.kafka.streams.kstream.Grouped;
 import org.apache.kafka.streams.kstream.KStream;
-import org.apache.kafka.streams.kstream.Materialized;
-import org.apache.kafka.streams.kstream.TimeWindows;
-import org.apache.kafka.streams.state.WindowStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.support.serializer.JsonSerde;
 
 import aggregation.dto.GameRecord;
 import aggregation.model.Stats;
 import aggregation.service.consumer.StatsService;
-import aggregation.util.GameMode;
-import aggregation.util.StatSerde;
 
 @Configuration
 @EnableKafkaStreams
@@ -40,7 +28,20 @@ public class KafkaStreamsConfig {
 	@Autowired
 	private StatsService statsService;
 
-	@SuppressWarnings({ "unchecked", "deprecation" })
+	/**
+	 * P0 fix (aggregation math): the old topology ran windowed aggregations with a
+	 * CUMULATIVE popularity counter and persisted EVERY intermediate snapshot as its
+	 * own stats row, while the stats API summed all rows at read time. That reported
+	 * N(N+1)/2 "popularity" for N games and grew the stats table quadratically.
+	 * The aggregator also mutated the inbound value instead of the aggregate.
+	 *
+	 * Each game record is now counted exactly once (one row per event, counter = 1),
+	 * so the API's sum-over-rows equals the true popularity and rows grow linearly
+	 * with events. The 3-minute windows were dropped: no window dimension ever
+	 * reached the Stats model or the REST API, so they only produced duplicate data.
+	 * (If windowed counts are ever wanted, use .suppress(...) so each window emits
+	 * its final value exactly once, and add a window column to the Stats model.)
+	 */
 	@Bean
 	public KStream<String, Stats> kStream(StreamsBuilder builder) {
 
@@ -50,89 +51,31 @@ public class KafkaStreamsConfig {
 
 		KStream<String, GameRecord> hangmanStream = builder.stream("hangmanStatsDataTopic");
 
-		Duration duration = Duration.ofMinutes(3L);
-		TimeWindows timeWindows = TimeWindows.of(duration);
+		KStream<String, Stats> ticTacToeStats = ticTactoeStream
+				.mapValues(gameRecord -> mapToStats(gameRecord));
 
-		// TICTACTOR
-		KStream<String, Stats> ticTacToeStats = ticTactoeStream.mapValues(gameRecord -> {
-			return mapToStats(gameRecord);
-		}).groupByKey().windowedBy(timeWindows).aggregate(() -> new Stats(), (key, value, aggregate) -> {
+		KStream<String, Stats> dotsAndBoxesStats = dotsAndBoxesStream
+				.mapValues(gameRecord -> mapToStats(gameRecord));
 
-			int popularityCounter = aggregate.getPopularityCounter() + 1;
-			value.setPopularityCounter(popularityCounter);
+		KStream<String, Stats> hangmanStats = hangmanStream
+				.mapValues(gameRecord -> mapToStats(gameRecord));
 
-			return value;
-
-		}, Materialized.<String, Stats, WindowStore<Bytes, byte[]>>as("materialized-store-tictactoe")
-				.withKeySerde(Serdes.String()).withValueSerde(new StatSerde())).toStream()
-				.peek((k, v) -> System.out.println(k + " --peek1-- " + v))
-				.map((key, value) -> new KeyValue<>(key.key(), value));
-		
-		// DOTS AND BOXES
-		KStream<String, Stats> dotsAndBoxesStats = dotsAndBoxesStream.mapValues(gameRecord -> {
-			return mapToStats(gameRecord);
-		}).groupByKey().windowedBy(timeWindows).aggregate(() -> new Stats(), (key, value, aggregate) -> {
-
-			int popularityCounter = aggregate.getPopularityCounter() + 1;
-			value.setPopularityCounter(popularityCounter);
-
-			return value;
-
-		}, Materialized.<String, Stats, WindowStore<Bytes, byte[]>>as("materialized-store-dotsandboxes")
-				.withKeySerde(Serdes.String()).withValueSerde(new StatSerde())).toStream()
-				.peek((k, v) -> System.out.println(k + " --peek1-- " + v))
-				.map((key, value) -> new KeyValue<>(key.key(), value));
-
-		// HANGMAN
-		KStream<String, Stats>[] hangmanBatches = hangmanStream
-				.map((key, gameRecord) -> KeyValue.pair(gameRecord.getGameMode().name(), mapToStats(gameRecord)))
-				.peek((k, v) -> System.out.println(k + " --peek2-- " + v))
-				.branch((gameTitle, gameStats) -> gameStats.getGameMode().equals(GameMode.MULTIPLAYER.name()),
-						(gameTitle, gameStats) -> gameStats.getGameMode().equals(GameMode.SINGLEPLAYER.name()));
-
-		KStream<String, Stats> multiplayerStats = hangmanBatches[0]
-				.groupBy((key, value) -> key, Grouped.with(Serdes.String(), new JsonSerde<>(Stats.class)))
-				.windowedBy(timeWindows).aggregate(() -> new Stats(), (key, value, aggregate) -> {
-
-					int popularityCounter = aggregate.getPopularityCounter() + 1;
-					value.setPopularityCounter(popularityCounter);
-
-					return value;
-
-				}, Materialized.<String, Stats, WindowStore<Bytes, byte[]>>as("materialized-store-hangman-multiplayer")
-						.withKeySerde(Serdes.String()).withValueSerde(new StatSerde()))
-				.toStream().peek((k, v) -> System.out.println(k + " --peek3-- " + v))
-				.map((key, value) -> new KeyValue<>(key.key(), value));
-
-		KStream<String, Stats> singleplayerStats = hangmanBatches[1]
-				.groupBy((key, value) -> key, Grouped.with(Serdes.String(), new JsonSerde<>(Stats.class)))
-				.windowedBy(timeWindows).aggregate(() -> new Stats(), (key, value, aggregate) -> {
-
-					int popularityCounter = aggregate.getPopularityCounter() + 1;
-					value.setPopularityCounter(popularityCounter);
-
-					return value;
-
-				}, Materialized.<String, Stats, WindowStore<Bytes, byte[]>>as("materialized-store-hangman-singleplayer")
-						.withKeySerde(Serdes.String()).withValueSerde(new StatSerde()))
-				.toStream().peek((k, v) -> System.out.println(k + " --peek4-- " + v))
-				.map((key, value) -> new KeyValue<>(key.key(), value));
-
-		KStream<String, Stats> combinedStreams = ticTacToeStats.merge(dotsAndBoxesStats).merge(multiplayerStats).merge(singleplayerStats)
-				.peek((key, value) -> System.out.print(key + " --peek5-- " + value))
+		KStream<String, Stats> combinedStreams = ticTacToeStats
+				.merge(dotsAndBoxesStats)
+				.merge(hangmanStats)
 				.peek((key, value) -> {
-		            try {
-		                statsService.saveStats(value);
-		                GameRecord gameRecord = new GameRecord();
-		                gameRecord.setStatus(STATUS_SUCCESS);
-		                sendGameRecord(gameRecord);
-		            } catch (Exception e) {
-		                System.err.println("Error saving stats: " + e.getMessage());
-		                GameRecord gameRecord = new GameRecord();
-		                gameRecord.setStatus(STATUS_FAILURE);
-		                sendGameRecord(gameRecord);
-		            }
-		        });
+            try {
+                statsService.saveStats(value);
+                GameRecord gameRecord = new GameRecord();
+                gameRecord.setStatus(STATUS_SUCCESS);
+                sendGameRecord(gameRecord);
+            } catch (Exception e) {
+                System.err.println("Error saving stats: " + e.getMessage());
+                GameRecord gameRecord = new GameRecord();
+                gameRecord.setStatus(STATUS_FAILURE);
+                sendGameRecord(gameRecord);
+            }
+        });
 				
 		return combinedStreams;
 	}
@@ -145,63 +88,8 @@ public class KafkaStreamsConfig {
 		stats.setPopularityCounter(1);
 		return stats;
 	}
-	
+
 	public void sendGameRecord(GameRecord status) {
 		kafkaTemplate.send(DATA_AGGREGATION_SERVICE, DATA_AGGREGATION_SERVICE_KEY, status);
 	}
-
-//	private TransformerSupplier<String, GameRecord, KeyValue<String, Stats>> transformerGameRecord() {
-//
-//		return new TransformerSupplier<String, GameRecord, KeyValue<String, Stats>>() {
-//			@Override
-//			public Transformer<String, GameRecord, KeyValue<String, Stats>> get() {
-//
-//				return new Transformer<String, GameRecord, KeyValue<String, Stats>>() {
-//
-//					@Override
-//					public KeyValue<String, Stats> transform(String key, GameRecord value) {
-//
-//						String gameTitle = value.getGameTitle().name();
-//
-//						System.out.println(key + " --transform-record-- " + value);
-//
-//						if (gameTitle.equals(GameTitle.TICTACTOE.name())) {
-//
-//							Stats ticTacToeStats = new Stats();
-//							ticTacToeStats.setGameTitle(gameTitle);
-//							ticTacToeStats.setGameMode(value.getGameMode().name());
-//
-//							System.out.println(key + " --transform-- " + ticTacToeStats);
-//							return KeyValue.pair(key, ticTacToeStats);
-//
-//						} else if (gameTitle.equals(GameTitle.HANGMAN.name())) {
-//
-//							// TODO ADD ADDITIONAL LOGIC BY GAME MODE
-//
-//							Stats hangmanStats = new Stats();
-//							hangmanStats.setGameTitle(gameTitle);
-//							hangmanStats.setGameTitle(gameTitle);
-//							hangmanStats.setGameMode(value.getGameMode().name());
-//
-//							System.out.println(key + " --transform-- " + hangmanStats);
-//							return KeyValue.pair(key, hangmanStats);
-//						} else {
-//							throw new NullPointerException("No game is found!");
-//						}
-//					}
-//
-//					@Override
-//					public void close() {
-//						// Cleanup resources
-//					}
-//
-//					@Override
-//					public void init(ProcessorContext context) {
-//						// TODO Auto-generated method stub
-//
-//					}
-//				};
-//			}
-//		};
-//	}
 }

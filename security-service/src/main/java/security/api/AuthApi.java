@@ -70,7 +70,8 @@ public class AuthApi {
 		User user = null;
 		
 		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, userDetails.getUsername());
+			// INTERNAL endpoint: public /api/v1/users/{username} no longer returns the password hash.
+			user = restTemplate.getForObject("http://user-service/api/v1/users/internal/{username}", User.class, userDetails.getUsername());
 		} catch (Exception e) {
 			throw new UserServiceException(e.getMessage());
 		}

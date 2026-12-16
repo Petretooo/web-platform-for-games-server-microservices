@@ -74,6 +74,7 @@ class HangmanMultiplayerServiceImplTest {
         userDto.setUserId(userId);
         
         HangmanGame userGame = new HangmanGame();
+        userGame.setId("draw-user-game");
         userGame.setNumberTries(0);
         userGame.setHiddenWord(hiddenWord);
         userGame.setCurrentWord("Word");
@@ -84,6 +85,7 @@ class HangmanMultiplayerServiceImplTest {
         competitorDto.setUserId("competitorId");
         
         HangmanGame competitorGame = new HangmanGame();
+        competitorGame.setId("draw-competitor-game");
         competitorGame.setNumberTries(0);
         competitorGame.setHiddenWord(hiddenWord);
         competitorGame.setCurrentWord("Word");
@@ -98,6 +100,10 @@ class HangmanMultiplayerServiceImplTest {
         when(gameRoomService.getGameRoom(gameRoomId)).thenReturn(new HangmanGameRoom());
         when(gameStatsService.updateGameStatsBuStatus(anyString(), any())).thenReturn(new HangmanGameStats());
         when(userStatsService.update(any())).thenReturn(new UserStats());
+        // P0 fix: resultGame now re-reads games from the DB instead of trusting
+        // the client-relayed payload - stub the DB lookups with the same fixtures.
+        when(gameService.getGame("draw-user-game")).thenReturn(userGame);
+        when(gameService.getGame("draw-competitor-game")).thenReturn(competitorGame);
         
         GameRoomTryDto roomTryDto = new GameRoomTryDto();
         roomTryDto.setUserId(userId);
@@ -121,6 +127,7 @@ class HangmanMultiplayerServiceImplTest {
         userDto.setUserId(userId);
         
         HangmanGame userGame = new HangmanGame();
+        userGame.setId("win-user-game");
         userGame.setNumberTries(2);
         userGame.setHiddenWord(hiddenWordOne);
         userGame.setCurrentWord("word");
@@ -131,6 +138,7 @@ class HangmanMultiplayerServiceImplTest {
         competitorDto.setUserId("competitorId");
         
         HangmanGame competitorGame = new HangmanGame();
+        competitorGame.setId("win-competitor-game");
         competitorGame.setNumberTries(4);
         competitorGame.setHiddenWord(hiddenWordTwo);
         competitorGame.setCurrentWord("Word");
@@ -145,6 +153,10 @@ class HangmanMultiplayerServiceImplTest {
         when(gameRoomService.getGameRoom(gameRoomId)).thenReturn(new HangmanGameRoom());
         when(gameStatsService.updateGameStatsBuStatus(anyString(), any())).thenReturn(new HangmanGameStats());
         when(userStatsService.update(any())).thenReturn(new UserStats());
+        // P0 fix: resultGame now re-reads games from the DB instead of trusting
+        // the client-relayed payload - stub the DB lookups with the same fixtures.
+        when(gameService.getGame("win-user-game")).thenReturn(userGame);
+        when(gameService.getGame("win-competitor-game")).thenReturn(competitorGame);
         
         GameRoomTryDto roomTryDto = new GameRoomTryDto();
         roomTryDto.setUserId(userId);

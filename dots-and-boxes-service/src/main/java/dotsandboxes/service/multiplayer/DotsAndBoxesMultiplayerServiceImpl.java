@@ -58,11 +58,35 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 		
 		DotsAndBoxesResultDto resultDto = new DotsAndBoxesResultDto();
 		resultDto.setSenderId(message.getSenderId());
-
+		
+		String senderId = message.getSenderId();
+		
+		// P0 fix: reject moves before touching any state when the room no longer
+		// exists, the sender is not a member, the room is not full yet, or the
+		// edge position is malformed. The old code threw StringIndexOutOfBounds
+		// (500) on short messages and let any caller overwrite the opponent's
+		// already-drawn edges.
+		if (gameRoom == null
+				|| gameRoom.getFirstUser() == null || gameRoom.getSecondUser() == null
+				|| (!isRoomPlayer(gameRoom.getFirstUser(), senderId) && !isRoomPlayer(gameRoom.getSecondUser(), senderId))
+				|| !isValidEdgePosition(message.getMessage())) {
+			resultDto.setTryAgain(true); // move rejected - nothing applied
+			return resultDto;
+		}
+		
 		GameDetailsDto gameDetailsDto = getGameDetails(gameRoom, message, resultDto);
 		resultDto.setGameDetails(gameDetailsDto);
 		
 		return resultDto;
+	}
+	
+	private boolean isRoomPlayer(String playerId, String senderId) {
+		return playerId != null && playerId.equalsIgnoreCase(senderId);
+	}
+	
+	private boolean isValidEdgePosition(String edgePosition) {
+		// Expected format "A1-B2": from-dot at chars 0-1, separator at char 2, to-dot at chars 3-4.
+		return edgePosition != null && edgePosition.length() >= 5 && edgePosition.charAt(2) == '-';
 	}
 	
 	
@@ -78,10 +102,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 		String secondPlayerId = room.getSecondUser();
 		
 		List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
-		boolean isItNecessaryToCheckForPlayAgain = checkEdge(edgesByGame, senderId, edgePossition);
+		boolean edgeApplied = checkEdge(edgesByGame, senderId, edgePossition);
 		
 		List<GameBox> gameBoxes = this.gameBoxRepository.findAllByGameId(game.getId());
-		boolean playAgain = checkBox(gameBoxes, senderId, edgePossition, isItNecessaryToCheckForPlayAgain);
+		boolean playAgain = edgeApplied && checkBox(gameBoxes, senderId, edgePossition, true);
 		
 		boolean allBoxesUsed = gameBoxes.stream().allMatch(e -> !e.isBoxAvailable());
 		
@@ -128,6 +152,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 				resultDto.setDraw(true);
 			}
 			
+			// P1 fix (pulled forward, one line): a finished room must leave the
+			// active lobby list - previously completed games stayed active forever.
+			room.setActive(false);
+			
 		}
 		
 				
@@ -144,7 +172,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 		gameDetailsDto.setEdges(mappedEdges);
 		gameDetailsDto.setGameSize(7);
 		
-		resultDto.setTryAgain(playAgain);
+		// P0 fix: tryAgain now also signals "move rejected" (edge already drawn or
+		// not part of this game) so the client knows to retry.
+		resultDto.setTryAgain(playAgain || !edgeApplied);
 
 		return gameDetailsDto;
 	}
@@ -192,14 +222,36 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
 	private boolean checkEdge(List<Edge> edgesByGame, String senderId, String edgePossition) {
 		
-		boolean isItNecessaryToCheckForPlayAgain = false;
-		
 		String fromDotXaxis = String.valueOf(edgePossition.charAt(0));
 		String fromDotYaxis = String.valueOf(edgePossition.charAt(1));
 		
 		String toDotXaxis = String.valueOf(edgePossition.charAt(3));
 		String toDotYaxis = String.valueOf(edgePossition.charAt(4));
 		
+		// P0 fix, pass 1: validate that the targeted edge is still available.
+		// Interior edges are stored twice (once per adjacent box); if ANY matching
+		// copy is already drawn, the whole move is rejected instead of silently
+		// overwriting the existing owner.
+		boolean matched = false;
+		for (Edge edge : edgesByGame) {
+			
+			Dot fromDot = edge.getFromDot();
+			Dot toDot = edge.getToDot();
+			
+			if(isCorrectEdge(fromDotXaxis, fromDotYaxis, toDotXaxis, toDotYaxis, fromDot, toDot)) {
+				if (!edge.isEdgeAvailable()) {
+					return false;
+				}
+				matched = true;
+			}
+		}
+		
+		if (!matched) {
+			return false; // position matches no edge of this game
+		}
+		
+		// P0 fix, pass 2: apply the move to every matching copy so duplicate rows
+		// (interior edges) stay consistent.
 		for (Edge edge : edgesByGame) {
 			
 			Dot fromDot = edge.getFromDot();
@@ -208,11 +260,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 			if(isCorrectEdge(fromDotXaxis, fromDotYaxis, toDotXaxis, toDotYaxis, fromDot, toDot)) {
 				edge.setEdgeAvailable(false);
 				edge.setUserId(senderId);
-				isItNecessaryToCheckForPlayAgain = true;
 			}
 		}
 		
-		return isItNecessaryToCheckForPlayAgain;
+		return true;
 	}
 
 
@@ -241,7 +292,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 				BoxDetailsDto box = boxDetailsDtos.stream()
 						.filter(e -> e.getOrderBox() == order)
 						.findFirst()
-						.orElseGet(null);
+						// P1 fix (pulled forward): orElseGet(null) is an API misuse -
+						// it throws NPE whenever the Optional is empty.
+						.orElse(null);
 						
 				List<Edge> boxEdges = edgesByGame.stream().filter(e -> e.getBox().getBoxName().equals(box.getBoxName())).toList();
 				
@@ -270,7 +323,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 			if(i == 6) {
 				for (Edge bottomEdge : lastLines) {
 					edges.add(mapToEdgeDetailsDto(bottomEdge, orderEdge, firstPlayerId, secondPlayerId));
-					orderBox++;
+					// P1 fix (pulled forward): bottom edges must increment orderEdge,
+					// not orderBox - otherwise all 6 bottom edges share one orderEdge
+					// value and the sorted payload renders them on top of each other.
+					orderEdge++;
 				}
 			}
 		}

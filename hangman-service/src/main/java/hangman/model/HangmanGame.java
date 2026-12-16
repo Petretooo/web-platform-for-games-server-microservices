@@ -15,6 +15,7 @@ import javax.persistence.OneToOne;
 import org.hibernate.annotations.GenericGenerator;
 import org.springframework.hateoas.RepresentationModel;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.Getter;
@@ -37,7 +38,11 @@ public class HangmanGame extends RepresentationModel<HangmanGame> {
 	@JsonProperty
 	private int numberTries;
 	@Column
-	@JsonProperty
+	// P0 fix: the answer must NEVER be serialized to clients - it used to leak
+	// via every game/room payload (REST + STOMP relay). Win/lose evaluation is
+	// server-side (HangmanMultiplayerServiceImpl.resultGame re-reads games from
+	// the DB). Clients only ever see the masked hiddenWord.
+	@JsonIgnore
 	private String currentWord;
 	@Column
 	@JsonProperty

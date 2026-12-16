@@ -2,7 +2,8 @@ spring:
   kafka:
    bootstrap-server: localhost:9092
   application:
-    name: tictactoe-multiplayer-service
+    # P0: was copy-pasted as "tictactoe-multiplayer-service" on the hangman relay.
+    name: hangman-multiplayer-service
     
 server:
   port: '8087'

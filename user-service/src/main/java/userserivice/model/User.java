@@ -21,6 +21,7 @@ import javax.validation.constraints.Size;
 import org.hibernate.annotations.GenericGenerator;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -55,6 +56,9 @@ public class User {
 	private String email;
 
 	@NotBlank
+	// Never serialize the password hash in API responses; still accepted on
+	// inbound POST bodies (signup) thanks to WRITE_ONLY.
+	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
 	@Column
 	private String password;
 

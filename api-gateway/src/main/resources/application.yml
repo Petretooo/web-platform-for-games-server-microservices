@@ -1,6 +1,6 @@
 server:
   port: 8080
-   
+
 eureka:
     instance:
         hostname: localhost
@@ -16,17 +16,19 @@ logging:
     org.springframework.web: DEBUG
 
 spring:
-  kafka:
-   bootstrap-server: localhost:9092
   application:
     name: api-gateway
   cloud:
-   gateway:
-    discovery:
-      locator:
-        enabled: true
-        lower-case-service-id: true
+    gateway:
+      discovery:
+        locator:
+          # Must stay disabled: locator auto-routes (/<service-name>/**) bypass the
+          # AuthenticationFilter and would expose every service unfiltered.
+          enabled: false
+          lower-case-service-id: true
 
-        
-        
-        
+platform:
+  app:
+    # Signing secret shared with security-service (it issues the tokens this gateway validates).
+    # Override with the JWT_SECRET environment variable in any real deployment.
+    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}

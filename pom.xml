@@ -30,10 +30,24 @@
 		<spring.boot.maven.plugin.version>2.7.8</spring.boot.maven.plugin.version>
 		<spring.boot.dependencies.version>2.7.8</spring.boot.dependencies.version>
 		<spring.cloud-version>2021.0.5</spring.cloud-version>
+		<!-- Overrides the Boot 2.7.8-managed Lombok 1.18.24, which crashes on JDK 21+ -->
+		<lombok.version>1.18.36</lombok.version>
 	</properties>
 
 	<dependencyManagement>
 		<dependencies>
+			<!-- P0 build fix: explicit lombok management. A lombok.version property
+			     override does NOT work against an imported BOM (spring-boot-dependencies
+			     resolves with its own lombok.version=1.18.24, which crashes on JDK 21+
+			     with "JCTree$JCImport does not have member field qualid"). Locally
+			     declared dependencyManagement entries take precedence over imported
+			     BOMs, so this pins Lombok ${lombok.version} (JDK 21-compatible) for
+			     every module, regardless of how the module declares the dependency. -->
+			<dependency>
+				<groupId>org.projectlombok</groupId>
+				<artifactId>lombok</artifactId>
+				<version>${lombok.version}</version>
+			</dependency>
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-dependencies</artifactId>

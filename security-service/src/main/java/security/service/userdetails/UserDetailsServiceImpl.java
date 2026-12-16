@@ -24,7 +24,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 		User user = null;
 		
 		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, username);
+			// INTERNAL endpoint: only this call (and sign-in) may fetch password hashes;
+			// the api-gateway blocks /api/v1/users/internal/** from outside.
+			user = restTemplate.getForObject("http://user-service/api/v1/users/internal/{username}", User.class, username);
 		} catch (Exception e) {
 			throw new UserServiceException(e.getMessage());
 		}

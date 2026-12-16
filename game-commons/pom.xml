@@ -24,6 +24,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-autoconfigure</artifactId>
 		</dependency>
+		<!-- Declare what we use: the interceptor logs via slf4j (implementations
+		     come from each service's starter-logging at runtime). -->
+		<dependency>
+			<groupId>org.slf4j</groupId>
+			<artifactId>slf4j-api</artifactId>
+		</dependency>
 		<!-- P1: JWT validation for WebSocket handshakes (same 0.11.5 stack as api-gateway). -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

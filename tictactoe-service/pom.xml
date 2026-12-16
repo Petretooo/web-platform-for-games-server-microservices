@@ -4,7 +4,7 @@
 		<groupId>web-platform-for-games-server-microservices</groupId>
 		<artifactId>web-platform-for-games</artifactId>
 		<version>0.0.1-SNAPSHOT</version>
-		<relativePath>../../web-platform-for-games-server-microservices/pom.xml</relativePath>
+		<relativePath>../pom.xml</relativePath>
 	</parent>
 	<artifactId>tictactoe-service</artifactId>
 	<name>TicTacToe-Service</name>

@@ -2,6 +2,8 @@ package hangman.service.gamestats;
 
 import java.time.LocalDate;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +42,8 @@ public class GameStatsServiceImpl implements GameStatsService {
 
 	@Override
 	public void deleteGameStats(String gameStatsId) {
-		HangmanGameStats stat = gameStatsDao.getOne(gameStatsId);
+		HangmanGameStats stat = gameStatsDao.findById(gameStatsId)
+				.orElseThrow(() -> new EntityNotFoundException("Game stats not found: " + gameStatsId));
 		gameStatsDao.delete(stat);
 	}
 

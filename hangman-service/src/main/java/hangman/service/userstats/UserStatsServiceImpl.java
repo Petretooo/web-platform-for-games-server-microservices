@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.aspectj.weaver.NewConstructorTypeMunger;
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +32,8 @@ public class UserStatsServiceImpl implements UserStatsService {
 
 	@Override
 	public UserStats get(String gameStatsId) {
-		return userStatsDao.getOne(gameStatsId);
+		return userStatsDao.findById(gameStatsId)
+				.orElseThrow(() -> new EntityNotFoundException("User stats not found: " + gameStatsId));
 	}
 
 	@Override
@@ -99,7 +102,8 @@ public class UserStatsServiceImpl implements UserStatsService {
 
 	@Override
 	public void remove(String gameStatsId) {
-		UserStats userStat = userStatsDao.getOne(gameStatsId);
+		UserStats userStat = userStatsDao.findById(gameStatsId)
+				.orElseThrow(() -> new EntityNotFoundException("User stats not found: " + gameStatsId));
 		userStatsDao.delete(userStat);
 
 	}

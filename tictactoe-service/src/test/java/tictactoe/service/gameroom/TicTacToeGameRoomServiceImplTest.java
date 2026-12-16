@@ -249,7 +249,7 @@ class TicTacToeGameRoomServiceImplTest {
     	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
     	
-        when(gameRoomRepository.getById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+        when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(Optional.of(gameRoomOne));
         when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
         // P1 fix: the join row must be deleted explicitly - the old
         // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
@@ -280,12 +280,12 @@ class TicTacToeGameRoomServiceImplTest {
     	gameRoomOne.setSecondUser(SECOND_USER);
     	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-        when(gameRoomRepository.getById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+        when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(Optional.of(gameRoomOne));
         when(gameService.getGame(firstGame.getId())).thenReturn(firstGame);
 
         gameRoomService.updateGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
 
-        verify(gameRoomRepository).getById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+        verify(gameRoomRepository).findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
         verify(gameService).getGame(firstGame.getId());
 

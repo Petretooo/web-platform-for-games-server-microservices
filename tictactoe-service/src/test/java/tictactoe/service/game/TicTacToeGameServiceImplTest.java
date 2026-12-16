@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,11 +54,11 @@ class TicTacToeGameServiceImplTest {
 
     	TicTacToeGame game = new TicTacToeGame();
 
-        when(gameRepository.getById(GAME_TEST_ID)).thenReturn(game);
+        when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
 
         TicTacToeGame result = gameService.getGame(GAME_TEST_ID);
 
-        verify(gameRepository).getById(GAME_TEST_ID);
+        verify(gameRepository).findById(GAME_TEST_ID);
         assertEquals(game, result);
     }
 
@@ -74,11 +75,11 @@ class TicTacToeGameServiceImplTest {
 
         TicTacToeGame game = new TicTacToeGame();
 
-        when(gameRepository.getById(GAME_TEST_ID)).thenReturn(game);
+        when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
 
         gameService.updateGameWinner(GAME_TEST_ID, WINNER_OF_GAME);
 
-        verify(gameRepository).getById(GAME_TEST_ID);
+        verify(gameRepository).findById(GAME_TEST_ID);
         assertEquals(WINNER_OF_GAME, game.getWinnerUsername());
     }
 

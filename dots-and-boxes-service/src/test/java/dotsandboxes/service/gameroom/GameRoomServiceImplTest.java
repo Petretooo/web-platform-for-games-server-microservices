@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -157,7 +158,7 @@ public class GameRoomServiceImplTest {
 		User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
 		firstUser.setUserId(FIRST_USER_ID);
 
-		when(gameRoomRepository.getById(gameRoomId)).thenReturn(gameRoom);
+		when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 		when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
 
 		DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
@@ -166,7 +167,7 @@ public class GameRoomServiceImplTest {
 
 		service.leaveGameRoom(roomPlayerDto);
 
-		verify(gameRoomRepository).getById(gameRoomId);
+		verify(gameRoomRepository).findById(gameRoomId);
 		verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
 		assertNull(gameRoom.getFirstUser());
 	}

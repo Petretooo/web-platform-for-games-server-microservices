@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,11 +117,11 @@ public class GameServiceImplTest {
     	
         String gameId = "gameId";
         Game game = new Game();
-        when(gameRepository.getById(gameId)).thenReturn(game);
+        when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
 
         Game result = gameService.getGame(gameId);
 
-        verify(gameRepository).getById(gameId);
+        verify(gameRepository).findById(gameId);
         assertEquals(game, result);
     }
 
@@ -141,11 +142,11 @@ public class GameServiceImplTest {
         String username = "winner";
 
         Game game = new Game();
-        when(gameRepository.getById(gameId)).thenReturn(game);
+        when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
 
         gameService.updateGameWinner(gameId, username);
 
-        verify(gameRepository).getById(gameId);
+        verify(gameRepository).findById(gameId);
         assertEquals(username, game.getWinnerUsername());
     }
 

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +62,7 @@ class UserStatsServiceImplTest {
 
         UserStats expectedUserStats = new UserStats();
         
-        when(userStatsDao.getOne(GAME_STATS_ID)).thenReturn(expectedUserStats);
+        when(userStatsDao.findById(GAME_STATS_ID)).thenReturn(Optional.of(expectedUserStats));
 
         UserStats result = userStatsService.get(GAME_STATS_ID);
 
@@ -139,7 +140,7 @@ class UserStatsServiceImplTest {
     void shouldRemove() {
 
         UserStats userStats = new UserStats();
-        when(userStatsDao.getOne(GAME_STATS_ID)).thenReturn(userStats);
+        when(userStatsDao.findById(GAME_STATS_ID)).thenReturn(Optional.of(userStats));
 
         userStatsService.remove(GAME_STATS_ID);
 

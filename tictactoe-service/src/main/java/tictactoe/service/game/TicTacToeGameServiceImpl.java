@@ -2,6 +2,8 @@ package tictactoe.service.game;
 
 import java.util.List;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +31,8 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
 	
 	@Override
 	public TicTacToeGame getGame(String id) {
-		return this.gameRepository.getById(id);
+		return this.gameRepository.findById(id)
+			.orElseThrow(() -> new EntityNotFoundException("Game not found: " + id));
 	}
 
 	@Override
@@ -40,7 +43,8 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
 	@Override
 	public void updateGameWinner(String id, String username) {
 		
-		TicTacToeGame game = this.gameRepository.getById(id);
+		TicTacToeGame game = this.gameRepository.findById(id)
+				.orElseThrow(() -> new EntityNotFoundException("Game not found: " + id));
 		game.setWinnerUsername(username);		
 	}
 

@@ -6,6 +6,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -142,7 +144,8 @@ public class GameRoomServiceImpl implements GameRoomService{
 	@Override
 	public void leaveGameRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
 		
-		GameRoom gameRoom = this.gameRoomRepository.getById(roomPlayerDto.getGameRoomId());
+		GameRoom gameRoom = this.gameRoomRepository.findById(roomPlayerDto.getGameRoomId())
+			.orElseThrow(() -> new EntityNotFoundException("Game room not found: " + roomPlayerDto.getGameRoomId()));
 		
 		User user = null;
 		
@@ -174,7 +177,8 @@ public class GameRoomServiceImpl implements GameRoomService{
 
 	@Override
 	public void updateGameRoom(String roomId, String username) {
-		GameRoom room = this.gameRoomRepository.getById(roomId);
+		GameRoom room = this.gameRoomRepository.findById(roomId)
+			.orElseThrow(() -> new EntityNotFoundException("Game room not found: " + roomId));
 		room.setActive(false);
 		Game game = this.gameService.getGame(room.getGame().getId());
 		game.setWinnerUsername(username);

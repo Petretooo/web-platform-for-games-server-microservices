@@ -6,6 +6,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -54,7 +56,8 @@ public class RankServiceImpl implements RankService {
 
 	@Override
 	public void removeFromRank(String rankId) {
-		Ranking rank = rankDao.getOne(rankId);
+		Ranking rank = rankDao.findById(rankId)
+				.orElseThrow(() -> new EntityNotFoundException("Rank not found: " + rankId));
 		rankDao.delete(rank);
 	}
 

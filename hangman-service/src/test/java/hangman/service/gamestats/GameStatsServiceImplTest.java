@@ -1,5 +1,6 @@
 package hangman.service.gamestats;
 
+import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.times;
@@ -71,7 +72,7 @@ class GameStatsServiceImplTest {
 
         String gameStatsId = "gameStatsId";
         HangmanGameStats stat = new HangmanGameStats();
-        when(gameStatsDao.getOne(gameStatsId)).thenReturn(stat);
+        when(gameStatsDao.findById(gameStatsId)).thenReturn(Optional.of(stat));
 
         gameStatsService.deleteGameStats(gameStatsId);
 

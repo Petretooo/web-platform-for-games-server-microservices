@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,7 +91,7 @@ class RankServiceImplTest {
     void shouldRemoveFromRank() {
 
         Ranking rank = new Ranking();
-        when(rankDao.getOne(RANK_ID)).thenReturn(rank);
+        when(rankDao.findById(RANK_ID)).thenReturn(Optional.of(rank));
 
         rankService.removeFromRank(RANK_ID);
 

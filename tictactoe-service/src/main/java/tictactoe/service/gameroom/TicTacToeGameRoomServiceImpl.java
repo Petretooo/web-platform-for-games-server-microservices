@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,7 +115,8 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService{
 	@Override
 	public void leaveGameRoom(TicTacToePlayerDto roomPlayerDto) {
 		
-		TicTacToeGameRoom gameRoom = this.gameRoomRepository.getById(roomPlayerDto.getGameRoomId());
+		TicTacToeGameRoom gameRoom = this.gameRoomRepository.findById(roomPlayerDto.getGameRoomId())
+			.orElseThrow(() -> new EntityNotFoundException("Game room not found: " + roomPlayerDto.getGameRoomId()));
 		
 		User user = null;
 		
@@ -155,7 +158,8 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService{
 
 	@Override
 	public void updateGameRoom(String roomId, String username) {
-		TicTacToeGameRoom room = this.gameRoomRepository.getById(roomId);
+		TicTacToeGameRoom room = this.gameRoomRepository.findById(roomId)
+			.orElseThrow(() -> new EntityNotFoundException("Game room not found: " + roomId));
 		room.setActive(false);
 		TicTacToeGame game = this.gameService.getGame(room.getGame().getId());
 		game.setWinnerUsername(username);

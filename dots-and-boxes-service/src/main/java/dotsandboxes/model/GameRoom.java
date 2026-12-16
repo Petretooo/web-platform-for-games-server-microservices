@@ -71,4 +71,11 @@ public class GameRoom {
 	@Column
 	@JsonProperty
 	private int secondUserScore;
+
+	// P1 fix: server-enforced turn order (see Flyway V1.0.9). The first player
+	// starts once the room is full; completing a box keeps the turn; a normal
+	// move passes it to the opponent. NULL = unassigned (legacy rooms).
+	@Column(name = "current_turn_user_id")
+	@JsonProperty
+	private String currentTurnUserId;
 }

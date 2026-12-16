@@ -73,7 +73,17 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 			resultDto.setTryAgain(true); // move rejected - nothing applied
 			return resultDto;
 		}
-		
+
+		// P1 fix: turn enforcement. The first player starts once the room is
+		// full (assigned in joinGameRoom); completing a box keeps the turn, a
+		// normal move passes it to the opponent. A NULL turn (legacy room)
+		// accepts the first move and assigns it there.
+		String currentTurn = gameRoom.getCurrentTurnUserId();
+		if (currentTurn != null && !currentTurn.equalsIgnoreCase(senderId)) {
+			resultDto.setTryAgain(true); // not this player's turn - move rejected
+			return resultDto;
+		}
+
 		GameDetailsDto gameDetailsDto = getGameDetails(gameRoom, message, resultDto);
 		resultDto.setGameDetails(gameDetailsDto);
 		
@@ -175,6 +185,18 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 		// P0 fix: tryAgain now also signals "move rejected" (edge already drawn or
 		// not part of this game) so the client knows to retry.
 		resultDto.setTryAgain(playAgain || !edgeApplied);
+
+		// P1 fix: advance the turn after an accepted move. Completing a box
+		// (playAgain) keeps the turn with the mover; otherwise it passes to the
+		// opponent. The room entity is managed, so dirty checking persists it.
+		if (edgeApplied) {
+			if (playAgain) {
+				room.setCurrentTurnUserId(senderId);
+			} else {
+				String competitorId = senderId.equalsIgnoreCase(room.getFirstUser()) ? room.getSecondUser() : room.getFirstUser();
+				room.setCurrentTurnUserId(competitorId);
+			}
+		}
 
 		return gameDetailsDto;
 	}

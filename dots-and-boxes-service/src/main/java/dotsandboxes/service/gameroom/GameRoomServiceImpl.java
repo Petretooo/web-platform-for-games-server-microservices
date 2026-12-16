@@ -126,6 +126,8 @@ public class GameRoomServiceImpl implements GameRoomService{
 			gameRoom.setFirstUser(user.getUserId());
 		}else if(gameRoom.getSecondUser() == null) {
 			gameRoom.setSecondUser(user.getUserId());
+			// P1 fix: the first player starts once the room is full.
+			gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
 		}else {
 			return;
 		}
@@ -148,9 +150,17 @@ public class GameRoomServiceImpl implements GameRoomService{
 		if(gameRoom.getFirstUser() != null && gameRoom.getFirstUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setFirstUser(null);
 			gameRoom.getGame().getUsers().remove(user);
+			// P1 fix: hand the turn to the remaining player (null if none) when
+			// the leaver was the one on turn.
+			if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
+				gameRoom.setCurrentTurnUserId(gameRoom.getSecondUser());
+			}
 		}else if(gameRoom.getSecondUser() != null && gameRoom.getSecondUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setSecondUser(null);
 			gameRoom.getGame().getUsers().remove(user);
+			if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
+				gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
+			}
 		}else {
 			return;
 		}

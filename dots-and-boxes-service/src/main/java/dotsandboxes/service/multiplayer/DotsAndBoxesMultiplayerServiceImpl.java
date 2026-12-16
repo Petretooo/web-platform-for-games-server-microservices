@@ -317,6 +317,13 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 						// P1 fix (pulled forward): orElseGet(null) is an API misuse -
 						// it throws NPE whenever the Optional is empty.
 						.orElse(null);
+
+				// P1 fix: tolerate games with fewer than 36 boxes (test fixtures);
+				// production always materializes the full 6x6 board.
+				if (box == null) {
+					orderBox++;
+					continue;
+				}
 						
 				List<Edge> boxEdges = edgesByGame.stream().filter(e -> e.getBox().getBoxName().equals(box.getBoxName())).toList();
 				

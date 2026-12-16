@@ -1,0 +1,14 @@
+package tictactoe.repository.gameuser;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import tictactoe.model.TicTacToeGameUser;
+import tictactoe.model.TicTacToeGameUserId;
+
+/**
+ * P1 fix: enables explicit deletion of tictactoe_game_user join rows when a
+ * player leaves. The old code tried Set&lt;User&gt;.remove(user) - a
+ * type-mismatch no-op - so join rows leaked forever.
+ */
+public interface TicTacToeGameUserRepository extends JpaRepository<TicTacToeGameUser, TicTacToeGameUserId> {
+}

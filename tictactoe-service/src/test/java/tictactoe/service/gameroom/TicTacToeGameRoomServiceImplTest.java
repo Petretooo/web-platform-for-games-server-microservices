@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.assertj.core.util.Arrays;
@@ -28,6 +30,7 @@ import tictactoe.model.TicTacToeGame;
 import tictactoe.model.TicTacToeGameRoom;
 import tictactoe.model.TicTacToeGameUser;
 import tictactoe.model.TicTacToeGameUserId;
+import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
 import tictactoe.repository.gameroom.TicTacToeGameRoomRepository;
 import tictactoe.service.game.TicTacToeGameService;
 import tictactoe.utils.GameTitle;
@@ -57,6 +60,10 @@ class TicTacToeGameRoomServiceImplTest {
 
     @Mock
     private RestTemplate restTemplate;
+
+    // P1 fix: leaveGameRoom now deletes the join row explicitly via this repository.
+    @Mock
+    private TicTacToeGameUserRepository ticTacToeGameUserRepository;
 
     @InjectMocks
     private TicTacToeGameRoomServiceImpl gameRoomService;
@@ -244,10 +251,14 @@ class TicTacToeGameRoomServiceImplTest {
     	
         when(gameRoomRepository.getById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
         when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
+        // P1 fix: the join row must be deleted explicitly - the old
+        // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
+        when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
 
         gameRoomService.leaveGameRoom(firstUserDto);
 
         verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+        verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
 
         assertNull(gameRoomOne.getFirstUser());
     }

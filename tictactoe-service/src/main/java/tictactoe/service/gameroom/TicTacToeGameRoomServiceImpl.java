@@ -16,6 +16,7 @@ import tictactoe.model.TicTacToeGame;
 import tictactoe.model.TicTacToeGameRoom;
 import tictactoe.model.TicTacToeGameUser;
 import tictactoe.model.TicTacToeGameUserId;
+import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
 import tictactoe.repository.gameroom.TicTacToeGameRoomRepository;
 import tictactoe.service.game.TicTacToeGameService;
 import tictactoe.utils.GameTitle;
@@ -34,6 +35,10 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService{
 	
 	@Autowired
 	private RestTemplate restTemplate;
+
+	// P1 fix: explicit join-row deletion on leave (see removePlayerFromGame).
+	@Autowired
+	private TicTacToeGameUserRepository ticTacToeGameUserRepository;
 
 	@Override
 	public List<TicTacToeGameRoom> getAllRooms() {
@@ -120,14 +125,32 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService{
 		
 		if(gameRoom.getFirstUser() != null && gameRoom.getFirstUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setFirstUser(null);
-			gameRoom.getGame().getUsers().remove(user);
+			removePlayerFromGame(gameRoom, user);
 		}else if(gameRoom.getSecondUser() != null && gameRoom.getSecondUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setSecondUser(null);
-			gameRoom.getGame().getUsers().remove(user);
+			removePlayerFromGame(gameRoom, user);
 		}else {
 			return;
 		}
 		
+	}
+
+	/**
+	 * P1 fix: the old leave code called game.getUsers().remove(user) - removing a
+	 * dto User from a Set<TicTacToeGameUser> is a type mismatch that is ALWAYS a
+	 * no-op, so tictactoe_game_user join rows leaked forever. Delete the row
+	 * explicitly by composite key instead.
+	 */
+	private void removePlayerFromGame(TicTacToeGameRoom gameRoom, User user) {
+
+		TicTacToeGame game = gameRoom.getGame();
+
+		if (game != null && game.getId() != null && user != null && user.getUserId() != null) {
+			TicTacToeGameUserId id = new TicTacToeGameUserId();
+			id.setGameId(game.getId());
+			id.setUserId(user.getUserId());
+			ticTacToeGameUserRepository.findById(id).ifPresent(ticTacToeGameUserRepository::delete);
+		}
 	}
 
 	@Override

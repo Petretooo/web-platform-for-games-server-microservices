@@ -2,17 +2,17 @@ package dotsandboxes.service.multiplayer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -31,7 +31,7 @@ import dotsandboxes.model.GameRoom;
 import dotsandboxes.repository.edge.EdgeRepository;
 import dotsandboxes.repository.gamebox.GameBoxRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
-@Disabled
+
 public class DotsAndBoxesMultiplayerServiceImplTest {
 	
     private static final String FIRST_USER_ID = "firstUserId";
@@ -74,7 +74,9 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
 		secondUser.setUserId(SECOND_USER_ID);
 
 		String gameRoomId = "room1";
-		String senderId = "user1";
+		// P1 fix: was "user1" - a NON-MEMBER sender; the membership guard rejects
+		// it. The mover must be the first player (who starts the game).
+		String senderId = FIRST_USER_ID;
 		String edgePosition = "A1-A2";
 
 		Game game = new Game();
@@ -141,12 +143,142 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
 
 		DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
 
-		verify(edge1).setEdgeAvailable(false);
-		verify(gameBox1).setBoxAvailable(false);
+		// P1 fix: was verify(edge1)/verify(gameBox1) - Mockito verify() on REAL
+		// objects (not mocks) always throws NotAMockException. Assert state instead.
+		assertFalse(edge1.isEdgeAvailable());
+		assertFalse(gameBox1.isBoxAvailable());
 
 		assertEquals(FIRST_USER_ID, resultDto.getWinnerId());
 		assertEquals(SECOND_USER_ID, resultDto.getLoserId());
 		assertFalse(resultDto.isDraw());
+		// P1 fix: completing a box keeps the turn with the mover (extra-turn rule).
+		assertEquals(FIRST_USER_ID, gameRoom.getCurrentTurnUserId());
+	}
+
+	@Test
+	public void testCheckGame_OutOfTurnMoveRejected() {
+
+		String gameRoomId = "room1";
+
+		Game game = new Game();
+		game.setId("1L");
+
+		GameRoom gameRoom = new GameRoom();
+		gameRoom.setGameRoomId(gameRoomId);
+		gameRoom.setFirstUser(FIRST_USER_ID);
+		gameRoom.setSecondUser(SECOND_USER_ID);
+		gameRoom.setGame(game);
+		gameRoom.setCurrentTurnUserId(FIRST_USER_ID); // first player is on turn
+
+		when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+		DotsAndBoxesDto message = new DotsAndBoxesDto();
+		message.setSenderId(SECOND_USER_ID); // not on turn
+		message.setMessage("A1-A2");
+
+		DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+		assertTrue(resultDto.isTryAgain());
+		assertNull(resultDto.getGameDetails()); // nothing applied
+	}
+
+	@Test
+	public void testCheckGame_NormalMovePassesTurn() {
+
+		String gameRoomId = "room1";
+
+		Game game = new Game();
+		game.setId("1L");
+
+		GameRoom gameRoom = new GameRoom();
+		gameRoom.setGameRoomId(gameRoomId);
+		gameRoom.setFirstUser(FIRST_USER_ID);
+		gameRoom.setSecondUser(SECOND_USER_ID);
+		gameRoom.setGame(game);
+		gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+		Dot a1 = new Dot();
+		a1.setXAxis("A");
+		a1.setYAxis("1");
+
+		Dot b1 = new Dot();
+		b1.setXAxis("B");
+		b1.setYAxis("1");
+
+		Dot a2 = new Dot();
+		a2.setXAxis("A");
+		a2.setYAxis("2");
+
+		Dot b2 = new Dot();
+		b2.setXAxis("B");
+		b2.setYAxis("2");
+
+		Box box = new Box();
+		box.setBoxName("A1B1A2B2"); // seed convention: TL, TR, BL, BR
+		box.setOrderBox(1);
+
+		List<Edge> edges = new ArrayList<>();
+
+		Edge top = new Edge();
+		top.setBox(box);
+		top.setEdgeAvailable(true);
+		top.setFromDot(a1);
+		top.setToDot(b1);
+		top.setGameId(game.getId());
+		top.setOrderEdge(1);
+
+		Edge left = new Edge();
+		left.setBox(box);
+		left.setEdgeAvailable(true);
+		left.setFromDot(a1);
+		left.setToDot(a2);
+		left.setGameId(game.getId());
+		left.setOrderEdge(3);
+
+		Edge right = new Edge();
+		right.setBox(box);
+		right.setEdgeAvailable(true);
+		right.setFromDot(b1);
+		right.setToDot(b2);
+		right.setGameId(game.getId());
+		right.setOrderEdge(4);
+
+		Edge bottom = new Edge();
+		bottom.setBox(box);
+		bottom.setEdgeAvailable(true);
+		bottom.setFromDot(a2);
+		bottom.setToDot(b2);
+		bottom.setGameId(game.getId());
+		bottom.setOrderEdge(2);
+
+		edges.add(top);
+		edges.add(left);
+		edges.add(right);
+		edges.add(bottom);
+
+		box.setEdges(edges);
+
+		List<GameBox> gameBoxes = new ArrayList<>();
+		GameBox gameBox = new GameBox();
+		gameBox.setBoxAvailable(true);
+		gameBox.setBox(box);
+		gameBox.setGame(game);
+		gameBoxes.add(gameBox);
+
+		when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+		when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
+		when(gameBoxRepository.findAllByGameId(game.getId())).thenReturn(gameBoxes);
+
+		DotsAndBoxesDto message = new DotsAndBoxesDto();
+		message.setSenderId(FIRST_USER_ID);
+		message.setMessage("A1-B1"); // top edge - does NOT complete the box
+
+		DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+		assertFalse(resultDto.isTryAgain());
+		assertFalse(top.isEdgeAvailable());    // move applied
+		assertTrue(gameBox.isBoxAvailable());  // box NOT completed
+		assertEquals(SECOND_USER_ID, gameRoom.getCurrentTurnUserId()); // turn passed
 	}
 
 }

@@ -24,6 +24,7 @@ import dotsandboxes.model.GameUser;
 import dotsandboxes.model.GameUserId;
 import dotsandboxes.repository.edge.EdgeRepository;
 import dotsandboxes.repository.gamebox.GameBoxRepository;
+import dotsandboxes.repository.gameuser.GameUserRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import dotsandboxes.service.game.GameService;
 import dotsandboxes.utils.GameTitle;
@@ -49,7 +50,11 @@ public class GameRoomServiceImpl implements GameRoomService{
 	
 	@Autowired
 	private EdgeRepository edgeRepository;
-		
+
+	// P1 fix: explicit join-row deletion on leave (see removePlayerFromGame).
+	@Autowired
+	private GameUserRepository gameUserRepository;
+
 	@Autowired
 	private GameService gameService;
 	
@@ -149,7 +154,7 @@ public class GameRoomServiceImpl implements GameRoomService{
 		
 		if(gameRoom.getFirstUser() != null && gameRoom.getFirstUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setFirstUser(null);
-			gameRoom.getGame().getUsers().remove(user);
+			removePlayerFromGame(gameRoom, user);
 			// P1 fix: hand the turn to the remaining player (null if none) when
 			// the leaver was the one on turn.
 			if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
@@ -157,7 +162,7 @@ public class GameRoomServiceImpl implements GameRoomService{
 			}
 		}else if(gameRoom.getSecondUser() != null && gameRoom.getSecondUser().equalsIgnoreCase(user.getUserId())) {
 			gameRoom.setSecondUser(null);
-			gameRoom.getGame().getUsers().remove(user);
+			removePlayerFromGame(gameRoom, user);
 			if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
 				gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
 			}
@@ -174,6 +179,24 @@ public class GameRoomServiceImpl implements GameRoomService{
 		Game game = this.gameService.getGame(room.getGame().getId());
 		game.setWinnerUsername(username);
 		
+	}
+
+	/**
+	 * P1 fix: the old leave code called game.getUsers().remove(user) - removing a
+	 * dto User from a Set<GameUser> is a type mismatch that is ALWAYS a no-op, so
+	 * game_user join rows leaked forever. Delete the row explicitly by composite
+	 * key instead.
+	 */
+	private void removePlayerFromGame(GameRoom gameRoom, User user) {
+
+		Game game = gameRoom.getGame();
+
+		if (game != null && game.getId() != null && user != null && user.getUserId() != null) {
+			GameUserId id = new GameUserId();
+			id.setGameId(game.getId());
+			id.setUserId(user.getUserId());
+			gameUserRepository.findById(id).ifPresent(gameUserRepository::delete);
+		}
 	}
 
 	@Override
@@ -224,6 +247,13 @@ public class GameRoomServiceImpl implements GameRoomService{
 						// P1 fix (pulled forward): orElseGet(null) is an API misuse -
 						// it throws NPE whenever the Optional is empty.
 						.orElse(null);
+
+				// P1 fix: tolerate games with fewer than 36 boxes (test fixtures);
+				// production always materializes the full 6x6 board.
+				if (box == null) {
+					orderBox++;
+					continue;
+				}
 						
 				List<Edge> boxEdges = edgesByGame.stream().filter(e -> e.getBox().getBoxName().equals(box.getBoxName())).toList();
 				

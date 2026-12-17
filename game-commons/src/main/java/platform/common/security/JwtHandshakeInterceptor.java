@@ -1,104 +1,150 @@
 package platform.common.security;
 
-import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.Map;
-
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-
 /**
- * P1 fix: WebSocket handshake authentication (shared by all four STOMP
- * services via game-commons).
+ * Rejects unauthenticated WebSocket handshakes for the STOMP endpoints.
  *
- * Browser SockJS/WebSocket clients cannot set headers on the handshake request,
- * so the JWT is passed as a ?token=<jwt> query parameter (an Authorization:
- * Bearer header is also accepted for native clients). The token must be signed
- * with the same platform secret as api-gateway / security-service; otherwise
- * the handshake is rejected with 401 and the verified username (JWT subject)
- * is stored in the session attributes as "username".
+ * <p>Browser SockJS/WebSocket clients cannot set headers on the handshake request, so the platform
+ * JWT is accepted either as a {@code ?token=<jwt>} query parameter or as an {@code Authorization:
+ * Bearer} header (for native clients). On success the verified username (the JWT subject) is stored
+ * in the handshake attributes under {@value #SESSION_ATTRIBUTE_USERNAME}; on failure the handshake
+ * is rejected with HTTP 401 and no attributes are set.
  *
- * P2: extracted from four copy-pasted per-service copies into this shared
- * module; registered as a bean by {@link JwtHandshakeAutoConfiguration}.
+ * <p>Token checking itself is delegated to {@link JwtTokenValidator}; this class only deals with
+ * the handshake protocol. Registered automatically in every STOMP service by {@link
+ * JwtHandshakeAutoConfiguration}.
  */
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
-	private static final Logger logger = LoggerFactory.getLogger(JwtHandshakeInterceptor.class);
+  /**
+   * Handshake attribute under which the verified username is stored, so downstream handlers and
+   * messaging can identify the connected user.
+   */
+  public static final String SESSION_ATTRIBUTE_USERNAME = "username";
 
-	private final String jwtSecret;
+  /**
+   * Query parameter carrying the JWT for browser (SockJS) clients.
+   */
+  private static final String TOKEN_QUERY_PARAM = "token";
 
-	public JwtHandshakeInterceptor(String jwtSecret) {
-		this.jwtSecret = jwtSecret;
-	}
+  /**
+   * Scheme prefix of the Authorization header for native clients.
+   */
+  private static final String BEARER_PREFIX = "Bearer ";
 
-	@Override
-	public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
-			WebSocketHandler wsHandler, Map<String, Object> attributes) {
+  private static final Logger logger = LoggerFactory.getLogger(JwtHandshakeInterceptor.class);
 
-		String username = validateAndGetUsername(extractToken(request));
+  /**
+   * Validates candidate tokens and extracts the username.
+   */
+  private final JwtTokenValidator tokenValidator;
 
-		if (username == null) {
-			logger.warn("Rejected WebSocket handshake: missing or invalid JWT");
-			response.setStatusCode(HttpStatus.UNAUTHORIZED);
-			return false;
-		}
+  /**
+   * Constructs the interceptor that guards the STOMP endpoints: every handshake is authenticated
+   * against the platform JWT before the WebSocket connection is established.
+   *
+   * @param tokenValidator validates JWTs and extracts the username; must not be {@code null}
+   * @throws IllegalArgumentException if the validator is {@code null}
+   */
+  public JwtHandshakeInterceptor(JwtTokenValidator tokenValidator) {
 
-		attributes.put("username", username);
-		return true;
-	}
+    if (tokenValidator == null) {
+      throw new IllegalArgumentException("tokenValidator must not be null");
+    }
 
-	@Override
-	public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
-			WebSocketHandler wsHandler, Exception exception) {
-		// nothing to do after the handshake
-	}
+    this.tokenValidator = tokenValidator;
+  }
 
-	/**
-	 * Returns the JWT subject (username) when the token is present, correctly
-	 * signed and not expired; null otherwise.
-	 */
-	public String validateAndGetUsername(String token) {
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Resolves the JWT from the request, validates it, and either stores the username in {@code
+   * attributes} (accept) or sets HTTP 401 (reject).
+   */
+  @Override
+  public boolean beforeHandshake(
+      ServerHttpRequest request,
+      ServerHttpResponse response,
+      WebSocketHandler wsHandler,
+      Map<String, Object> attributes) {
 
-		if (token == null || token.isBlank()) {
-			return null;
-		}
+    String requestToken = resolveToken(request);
+    Optional<String> username = tokenValidator.validate(requestToken);
 
-		try {
-			return Jwts.parserBuilder()
-					.setSigningKey(Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
-					.build()
-					.parseClaimsJws(token)
-					.getBody()
-					.getSubject();
-		} catch (Exception e) {
-			// expired, bad signature, malformed - all mean "not authenticated"
-			return null;
-		}
-	}
+    boolean handshakeAuthenticated = username.isPresent();
+    if (!handshakeAuthenticated) {
+      logger.warn("Rejected WebSocket handshake: missing or invalid JWT");
+      response.setStatusCode(HttpStatus.UNAUTHORIZED);
+      return false;
+    }
 
-	private String extractToken(ServerHttpRequest request) {
+    String authenticatedUsername = username.get();
+    attributes.put(SESSION_ATTRIBUTE_USERNAME, authenticatedUsername);
+    return true;
+  }
 
-		String token = UriComponentsBuilder.fromUri(request.getURI())
-				.build()
-				.getQueryParams()
-				.getFirst("token");
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Session attributes are already populated by {@link #beforeHandshake}; nothing to do
+   * afterwards.
+   */
+  @Override
+  public void afterHandshake(
+      ServerHttpRequest request,
+      ServerHttpResponse response,
+      WebSocketHandler wsHandler,
+      Exception exception) {
+    // nothing to do after the handshake
+  }
 
-		if (token == null) {
-			String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-			if (header != null && header.startsWith("Bearer ")) {
-				token = header.substring("Bearer ".length());
-			}
-		}
+  /**
+   * Resolves the JWT carried by a handshake request: the {@value #TOKEN_QUERY_PARAM} query
+   * parameter takes precedence, falling back to the {@code Authorization: Bearer} header.
+   *
+   * @param request the handshake request
+   * @return the raw token, or {@code null} when neither source carries one
+   */
+  private String resolveToken(ServerHttpRequest request) {
 
-		return token;
-	}
+    URI requestUri = request.getURI();
+    UriComponents uriComponents = UriComponentsBuilder.fromUri(requestUri).build();
+    MultiValueMap<String, String> queryParams = uriComponents.getQueryParams();
+    String token = queryParams.getFirst(TOKEN_QUERY_PARAM);
+
+    if (token != null) {
+      return token;
+    }
+
+    HttpHeaders headers = request.getHeaders();
+    String authHeader = headers.getFirst(HttpHeaders.AUTHORIZATION);
+
+    boolean authHeaderPresent = authHeader != null;
+    if (!authHeaderPresent) {
+      return null;
+    }
+
+    boolean bearerHeaderPresent = authHeader.startsWith(BEARER_PREFIX);
+    if (!bearerHeaderPresent) {
+      return null;
+    }
+
+    int bearerPrefixLength = BEARER_PREFIX.length();
+    String bearerToken = authHeader.substring(bearerPrefixLength);
+    return bearerToken;
+  }
 }

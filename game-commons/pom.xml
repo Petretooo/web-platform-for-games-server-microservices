@@ -11,42 +11,127 @@
 	<description>Shared library: WebSocket handshake JWT authentication (used by all four STOMP services).</description>
 	<packaging>jar</packaging>
 
+	<properties>
+		<!-- Same jjwt stack as api-gateway; declared once per module. -->
+		<jjwt.version>0.11.5</jjwt.version>
+	</properties>
+
 	<dependencies>
+		<!-- WebSocket handshake SPI: HandshakeInterceptor, WebSocketHandler. -->
 		<dependency>
 			<groupId>org.springframework</groupId>
 			<artifactId>spring-websocket</artifactId>
 		</dependency>
+		<!-- HTTP abstractions used on the handshake request: ServerHttpRequest/
+		     Response, HttpHeaders, HttpStatus, UriComponentsBuilder. -->
 		<dependency>
 			<groupId>org.springframework</groupId>
 			<artifactId>spring-web</artifactId>
 		</dependency>
+		<!-- @AutoConfiguration and the conditional annotations. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-autoconfigure</artifactId>
 		</dependency>
-		<!-- Declare what we use: the interceptor logs via slf4j (implementations
-		     come from each service's starter-logging at runtime). -->
+		<!-- Logging API only; the runtime binding comes from each consuming
+		     service's starter-logging. -->
 		<dependency>
 			<groupId>org.slf4j</groupId>
 			<artifactId>slf4j-api</artifactId>
 		</dependency>
-		<!-- P1: JWT validation for WebSocket handshakes (same 0.11.5 stack as api-gateway). -->
+		<!-- JWT parsing for handshake validation. impl and jackson are
+		     runtime-only; the API artifact is enough to compile against. -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-api</artifactId>
-			<version>0.11.5</version>
+			<version>${jjwt.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-impl</artifactId>
-			<version>0.11.5</version>
+			<version>${jjwt.version}</version>
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-jackson</artifactId>
-			<version>0.11.5</version>
+			<version>${jjwt.version}</version>
 			<scope>runtime</scope>
 		</dependency>
 	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- Formats every Java source with google-java-format (Google Java
+			     Style). Use 'mvn spotless:apply' to format; the check goal is
+			     bound to validate so unformatted code fails the build. -->
+			<plugin>
+				<groupId>com.diffplug.spotless</groupId>
+				<artifactId>spotless-maven-plugin</artifactId>
+				<version>2.43.0</version>
+				<configuration>
+					<java>
+						<googleJavaFormat>
+							<formatJavadoc>false</formatJavadoc>
+						</googleJavaFormat>
+						<removeUnusedImports />
+						<importOrder />
+					</java>
+				</configuration>
+				<executions>
+					<execution>
+						<id>spotless-check</id>
+						<phase>validate</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- Measures test coverage and fails the build when the module's line
+			     coverage drops below 80% (rule 35). Report lands in
+			     target/site/jacoco after the test phase. -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.12</version>
+				<executions>
+					<execution>
+						<id>jacoco-prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>jacoco-report</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>jacoco-check-80-percent</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.80</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
 </project>

@@ -1,63 +1,96 @@
 package aggregation.util;
 
+import aggregation.dto.GameRecord;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Map;
-
 import org.apache.kafka.common.serialization.Deserializer;
 import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serializer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import aggregation.dto.GameRecord;
-
+/**
+ * The stream serde configured as the default value serde in application.yml: game records travel
+ * through the Kafka Streams topology as JSON.
+ */
 public class GameRecordSerde implements Serde<GameRecord> {
-	
-	private final ObjectMapper objectMapper = new ObjectMapper();
 
+  /**
+   * JSON mapper shared by the inner serializer and deserializer.
+   */
+  private final ObjectMapper objectMapper = new ObjectMapper();
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void configure(Map<String, ?> configs, boolean isKey) {}
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Serializer<GameRecord> serializer() {
+    return new GameRecordJsonSerializer();
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Deserializer<GameRecord> deserializer() {
+    return new GameRecordJsonDeserializer();
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void close() {}
+
+  /**
+   * Writes game records as JSON for the streams topology.
+   */
+  private class GameRecordJsonSerializer implements Serializer<GameRecord> {
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void configure(Map<String, ?> configs, boolean isKey) {
-        // Nothing to configure
-    }
+    public byte[] serialize(String topic, GameRecord data) {
 
+      byte[] serializedRecord;
+      try {
+        serializedRecord = objectMapper.writeValueAsBytes(data);
+      } catch (IOException exception) {
+        throw new RuntimeException(exception);
+      }
+      return serializedRecord;
+    }
+  }
+
+  /**
+   * Reads game records from the JSON of the streams topology, null-safe for tombstones.
+   */
+  private class GameRecordJsonDeserializer implements Deserializer<GameRecord> {
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public Serializer<GameRecord> serializer() {
-        return new GameRecordSerializer();
-    }
+    public GameRecord deserialize(String topic, byte[] data) {
 
-    @Override
-    public Deserializer<GameRecord> deserializer() {
-        return new GameRecordDeserializer();
-    }
+      boolean dataPresent = data != null;
+      if (!dataPresent) {
+        return null;
+      }
 
-    @Override
-    public void close() {
-        // Nothing to do
+      GameRecord gameRecord;
+      try {
+        gameRecord = objectMapper.readValue(data, GameRecord.class);
+      } catch (IOException exception) {
+        throw new RuntimeException(exception);
+      }
+      return gameRecord;
     }
-
-    private class GameRecordSerializer implements Serializer<GameRecord> {
-        @Override
-        public byte[] serialize(String topic, GameRecord data) {
-            try {
-                return objectMapper.writeValueAsBytes(data);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        }
-    }
-
-    private class GameRecordDeserializer implements Deserializer<GameRecord> {
-        @Override
-        public GameRecord deserialize(String topic, byte[] data) {
-            if (data == null) {
-                return null;
-            }
-            try {
-                return objectMapper.readValue(data, GameRecord.class);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        }
-    }
-
+  }
 }

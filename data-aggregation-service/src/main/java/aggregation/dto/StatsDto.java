@@ -1,15 +1,30 @@
 package aggregation.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data
+/**
+ * The aggregated stats of one game title and mode, served by the stats API with the popularity
+ * counters of the group summed.
+ */
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class StatsDto {
 
-	private String gameTitle;
-	private String gameMode;
-	private int popularityCounter;
+  /**
+   * The game the aggregated rows belong to.
+   */
+  private String gameTitle;
+
+  /**
+   * The game mode the aggregated rows happened in.
+   */
+  private String gameMode;
+
+  /**
+   * Popularity summed over the rows of the title-and-mode group.
+   */
+  private int popularityCounter;
 }

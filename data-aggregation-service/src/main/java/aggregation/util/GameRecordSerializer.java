@@ -1,23 +1,33 @@
 package aggregation.util;
 
+import aggregation.dto.GameRecord;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.serialization.Serializer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import aggregation.dto.GameRecord;
-
+/**
+ * Kafka value serializer writing game records as JSON for the record topics and the status topic.
+ */
 public class GameRecordSerializer implements Serializer<GameRecord> {
 
-	@Override
-	public byte[] serialize(String topic, GameRecord data) {
-		ObjectMapper mapper = new ObjectMapper();
-		try {
-			return mapper.writeValueAsBytes(data);
-		} catch (JsonProcessingException e) {
-			throw new SerializationException("Error serializing GameRecord", e);
-		}
-	}
+  /**
+   * JSON mapper writing the records.
+   */
+  private final ObjectMapper objectMapper = new ObjectMapper();
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public byte[] serialize(String topic, GameRecord data) {
+
+    byte[] serializedRecord;
+    try {
+      serializedRecord = objectMapper.writeValueAsBytes(data);
+    } catch (JsonProcessingException exception) {
+      throw new SerializationException("Error serializing GameRecord", exception);
+    }
+    return serializedRecord;
+  }
 }

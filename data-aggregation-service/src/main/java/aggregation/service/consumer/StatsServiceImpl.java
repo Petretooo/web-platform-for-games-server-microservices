@@ -1,94 +1,143 @@
 package aggregation.service.consumer;
 
+import aggregation.dto.StatsDto;
+import aggregation.model.Stats;
+import aggregation.repository.StatsRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import aggregation.dto.StatsDto;
-import aggregation.model.Stats;
-import aggregation.repository.StatsRepository;
-
+/**
+ * Stats service backed by the JPA repository: every persisted row counts one game event, and reads
+ * group the rows by title and mode, summing the popularity counters into one dto per group.
+ */
 @Service
 @Transactional
 public class StatsServiceImpl implements StatsService {
 
-	@Autowired
-	private StatsRepository statsRepository;
+  /**
+   * Repository persisting and retrieving the stats rows.
+   */
+  private final StatsRepository statsRepository;
 
-	@Override
-	public void saveStats(Stats stats) {
-		this.statsRepository.save(stats);
-	}
+  /**
+   * Constructs the stats service over the repository storing the stats rows.
+   *
+   * @param statsRepository the repository storing and retrieving stats rows
+   */
+  public StatsServiceImpl(StatsRepository statsRepository) {
+    this.statsRepository = statsRepository;
+  }
 
-	@Override
-	public List<StatsDto> findAll() {
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void saveStats(Stats stats) {
+    statsRepository.save(stats);
+  }
 
-		List<StatsDto> retrievedStats = this.statsRepository.findAll().stream().map(stats -> mapToStatsDto(stats))
-				.toList();
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<StatsDto> findAll() {
 
-		List<StatsDto> calculatedStats = new ArrayList<>();
+    List<Stats> storedStats = statsRepository.findAll();
+    List<StatsDto> retrievedStats = mapToStatsDtos(storedStats);
+    return calculatePopularity(retrievedStats);
+  }
 
-		Map<String, List<StatsDto>> groupedByTitle = retrievedStats.stream()
-				.collect(Collectors.groupingBy(StatsDto::getGameTitle));
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<StatsDto> findAllByGameTitle(String gameTitle) {
 
-		groupedByTitle.entrySet().forEach(entry -> groupedByMode(entry.getValue(), calculatedStats));
+    List<Stats> storedStats = statsRepository.findAllByGameTitle(gameTitle);
+    List<StatsDto> retrievedStats = mapToStatsDtos(storedStats);
+    return calculatePopularity(retrievedStats);
+  }
 
-		return calculatedStats;
-	}
+  /**
+   * Maps persisted rows to their dtos.
+   *
+   * @param storedStats the rows to map
+   * @return the dto of every row
+   */
+  private List<StatsDto> mapToStatsDtos(List<Stats> storedStats) {
 
-	@Override
-	public List<StatsDto> findAllByGameTtitle(String gameTitle) {
+    List<StatsDto> retrievedStats = storedStats.stream().map(this::mapToStatsDto).toList();
+    return retrievedStats;
+  }
 
-		List<StatsDto> retrievedStats = this.statsRepository.findAllByGameTitle(gameTitle).stream()
-				.map(stats -> mapToStatsDto(stats)).toList();
+  /**
+   * Groups the dtos by title and mode and sums the popularity counters into one dto per group,
+   * keeping the insertion order of titles and modes.
+   *
+   * @param retrievedStats the dtos mapped from the persisted rows
+   * @return one dto per title-and-mode group carrying the summed popularity
+   */
+  private List<StatsDto> calculatePopularity(List<StatsDto> retrievedStats) {
 
-		List<StatsDto> calculatedStats = new ArrayList<>();
+    Map<String, List<StatsDto>> groupedByTitle =
+        retrievedStats.stream().collect(Collectors.groupingBy(StatsDto::getGameTitle));
 
-		Map<String, List<StatsDto>> groupedByTitle = retrievedStats.stream()
-				.collect(Collectors.groupingBy(StatsDto::getGameTitle));
+    List<StatsDto> calculatedStats = new ArrayList<>();
+    groupedByTitle.forEach(
+        (title, titleStats) -> calculateStatsForMode(titleStats, calculatedStats));
+    return calculatedStats;
+  }
 
-		groupedByTitle.entrySet().forEach(entry -> groupedByMode(entry.getValue(), calculatedStats));
+  /**
+   * Sums the popularity of every mode group of one title.
+   *
+   * @param titleStats the dtos of one title
+   * @param calculatedStats the accumulator collecting the summed dtos
+   */
+  private void calculateStatsForMode(List<StatsDto> titleStats, List<StatsDto> calculatedStats) {
 
-		return calculatedStats;
+    Map<String, List<StatsDto>> groupedByMode =
+        titleStats.stream().collect(Collectors.groupingBy(StatsDto::getGameMode));
+    groupedByMode.forEach((mode, modeStats) -> sumPopularity(modeStats, calculatedStats));
+  }
 
-	}
+  /**
+   * Sums the popularity counters of one mode group into its first dto and collects it.
+   *
+   * @param modeStats the dtos of one title-and-mode group
+   * @param calculatedStats the accumulator collecting the summed dtos
+   */
+  private void sumPopularity(List<StatsDto> modeStats, List<StatsDto> calculatedStats) {
 
-	private void groupedByMode(List<StatsDto> groupedByTitle, List<StatsDto> calculatedStats) {
+    boolean modeStatsPresent = !modeStats.isEmpty();
+    if (!modeStatsPresent) {
+      return;
+    }
 
-		Map<String, List<StatsDto>> groupedByMode = groupedByTitle.stream()
-				.collect(Collectors.groupingBy(StatsDto::getGameMode));
+    int popularitySum =
+        modeStats.stream().map(StatsDto::getPopularityCounter).reduce(0, Integer::sum);
 
-		groupedByMode.entrySet().forEach(entry -> calculateStats(entry.getValue(), calculatedStats));
+    StatsDto firstStats = modeStats.get(0);
+    firstStats.setPopularityCounter(popularitySum);
+    calculatedStats.add(firstStats);
+  }
 
-	}
+  /**
+   * Maps one persisted row to its dto.
+   *
+   * @param stats the row to map
+   * @return the dto carrying the title, mode and popularity counter of the row
+   */
+  private StatsDto mapToStatsDto(Stats stats) {
 
-	private void calculateStats(List<StatsDto> groupedByMode, List<StatsDto> calculatedStats) {
-
-		int popularitySum = groupedByMode.stream().reduce(0,
-				(partialAgeResult, user) -> partialAgeResult + user.getPopularityCounter(), Integer::sum);
-
-		if (!groupedByMode.isEmpty()) {
-
-			StatsDto dto = groupedByMode.get(0);
-			dto.setPopularityCounter(popularitySum);
-
-			calculatedStats.add(dto);
-		}
-	}
-
-	private StatsDto mapToStatsDto(Stats stats) {
-
-		StatsDto dto = new StatsDto();
-		dto.setGameMode(stats.getGameMode());
-		dto.setGameTitle(stats.getGameTitle());
-		dto.setPopularityCounter(stats.getPopularityCounter());
-
-		return dto;
-	}
-
+    StatsDto dto = new StatsDto();
+    dto.setGameTitle(stats.getGameTitle());
+    dto.setGameMode(stats.getGameMode());
+    dto.setPopularityCounter(stats.getPopularityCounter());
+    return dto;
+  }
 }

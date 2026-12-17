@@ -4,45 +4,42 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-
-import org.hibernate.annotations.GenericGenerator;
-
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
+/**
+ * A counted game event: one row per record the streaming topology consumes, carrying the game
+ * title, the mode and the popularity weight the row contributes to the aggregates.
+ */
 @Entity
 @Setter
 @Getter
 @NoArgsConstructor
-@AllArgsConstructor
 public class Stats {
 
-	@Id
-	@GeneratedValue(generator = "UUID")
-	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-	@Column(name = "stats_id")
-	@JsonProperty
-	private String id;
+  /**
+   * Generated UUID identifying the stats row, persisted as stats_id.
+   */
+  @Id
+  @GeneratedValue(generator = "UUID")
+  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+  @Column(name = "stats_id")
+  private String id;
 
-	@Column
-	@JsonProperty
-	private String gameTitle;
+  /**
+   * The game the counted event belongs to, stored by enum name.
+   */
+  @Column private String gameTitle;
 
-	@Column
-	@JsonProperty
-	private String gameMode;
+  /**
+   * The game mode the counted event happened in, stored by enum name.
+   */
+  @Column private String gameMode;
 
-	@Column
-	@JsonProperty
-	private int popularityCounter;
-
-	@Override
-	public String toString() {
-		return "Stats{" + "id='" + this.id + '\'' + ", gameTitle='" + this.gameTitle + '\'' + ", gameMode='"
-				+ this.gameMode + '\'' + ", popularityCounter=" + this.popularityCounter + '}';
-	}
+  /**
+   * Popularity weight of the row; every counted event contributes exactly one.
+   */
+  @Column private int popularityCounter;
 }

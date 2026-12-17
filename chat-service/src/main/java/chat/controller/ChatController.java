@@ -1,55 +1,61 @@
 package chat.controller;
 
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
+import chat.dto.Message;
+import chat.dto.MessageDiscussion;
+import chat.service.ChatService;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 
-import chat.dto.Message;
-import chat.dto.MessageDiscussion;
-import chat.service.ChatService;
-import chat.util.GameRoomStatus;
-
+/**
+ * STOMP entry point of the room chat: clients send chat room status events to the room's message
+ * destination, and every subscriber of the room topic receives the discussion the chat service
+ * produced. The handler stays thin — it parses the destination and payload, delegates the event,
+ * and hands the discussion straight back for broadcasting.
+ */
 @Controller
 public class ChatController {
 
-	@Autowired
-	private ChatService chatService;
+  /**
+   * STOMP destination clients send chat messages to, carrying the room id.
+   */
+  private static final String MESSAGE_DESTINATION = "/message/{roomId}";
 
-	// P1: incremental broadcast - every MESSAGE previously re-sent the whole
-	// room history to every subscriber. Now:
-	//  - JOIN   -> full history (catch-up for the newcomer),
-	//  - MESSAGE-> only the newly persisted message,
-	//  - LEAVE  -> deletes the room's persisted history and broadcasts nothing
-	//              but an empty list with LEAVE status.
-	// Null/unknown statuses are ignored instead of NPE-ing on equals().
-	@MessageMapping("/message/{roomId}")
-	@SendTo("/chatroom/{roomId}")
-	public MessageDiscussion receiveMessage(@DestinationVariable String roomId, @Payload Message message){
+  /**
+   * STOMP destination every subscriber of a room receives the room's discussions on.
+   */
+  private static final String CHATROOM_DESTINATION = "/chatroom/{roomId}";
 
-		GameRoomStatus status = message.getStatus();
-		MessageDiscussion discussion = new MessageDiscussion();
+  /**
+   * Chat service that turns status events into room discussions.
+   */
+  private final ChatService chatService;
 
-		if (status == GameRoomStatus.MESSAGE) {
-			Message saved = chatService.addMessageToGameRoomChat(roomId, message);
-			discussion.setStatus(GameRoomStatus.MESSAGE);
-			discussion.setMessages(List.of(saved));
-		} else if (status == GameRoomStatus.JOIN) {
-			discussion.setStatus(GameRoomStatus.JOIN);
-			discussion.setMessages(chatService.getMessagesByGameRoom(roomId));
-		} else if (status == GameRoomStatus.LEAVE) {
-			chatService.deleteChat(roomId);
-			discussion.setStatus(GameRoomStatus.LEAVE);
-			discussion.setMessages(List.of());
-		} else {
-			// null or unknown status: ignore, do not broadcast.
-			return null;
-		}
+  /**
+   * Constructs the chat controller over the chat service.
+   *
+   * @param chatService the service that handles the chat room status events
+   */
+  public ChatController(ChatService chatService) {
+    this.chatService = chatService;
+  }
 
-		return discussion;
-	}
+  /**
+   * Handles one chat room status event for the room and returns the discussion to broadcast to
+   * the room's subscribers; a null status produces no discussion and nothing is broadcast.
+   *
+   * @param roomId the id of the game room the event belongs to
+   * @param message the chat message carrying the status event
+   * @return the discussion to broadcast, or null when nothing should be broadcast
+   */
+  @MessageMapping(MESSAGE_DESTINATION)
+  @SendTo(CHATROOM_DESTINATION)
+  public MessageDiscussion receiveMessage(
+      @DestinationVariable String roomId, @Payload Message message) {
+
+    MessageDiscussion discussion = chatService.handleChatMessage(roomId, message);
+    return discussion;
+  }
 }

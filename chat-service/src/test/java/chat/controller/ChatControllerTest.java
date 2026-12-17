@@ -1,0 +1,56 @@
+package chat.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import chat.dto.Message;
+import chat.dto.MessageDiscussion;
+import chat.service.ChatService;
+import chat.util.GameRoomStatus;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/**
+ * Unit tests for {@link ChatController}: the STOMP handler delegates the room's status event to
+ * the chat service and hands its discussion straight back for broadcasting.
+ */
+@ExtendWith(MockitoExtension.class)
+class ChatControllerTest {
+
+  private static final String ROOM_ID = "roomId";
+
+  @Mock private ChatService chatService;
+
+  @InjectMocks private ChatController chatController;
+
+  @Test
+  void testReceiveMessageDelegatesTheEventAndBroadcastsTheDiscussion() {
+
+    Message incomingMessage = new Message();
+    List<Message> noMessages = List.of();
+    MessageDiscussion expectedDiscussion =
+        new MessageDiscussion(GameRoomStatus.MESSAGE, noMessages);
+    when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(expectedDiscussion);
+
+    MessageDiscussion discussion = chatController.receiveMessage(ROOM_ID, incomingMessage);
+
+    verify(chatService).handleChatMessage(ROOM_ID, incomingMessage);
+    assertThat(discussion).isSameAs(expectedDiscussion);
+  }
+
+  @Test
+  void testReceiveMessageBroadcastsNothingWhenTheServiceIgnoresTheEvent() {
+
+    Message incomingMessage = new Message();
+    when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(null);
+
+    MessageDiscussion discussion = chatController.receiveMessage(ROOM_ID, incomingMessage);
+
+    assertThat(discussion).isNull();
+  }
+}

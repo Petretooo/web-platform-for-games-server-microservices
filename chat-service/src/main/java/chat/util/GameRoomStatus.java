@@ -1,7 +1,22 @@
 package chat.util;
 
+/**
+ * The chat room status events that travel with every chat message over the room's STOMP topic.
+ */
 public enum GameRoomStatus {
-    JOIN,
-    MESSAGE,
-    LEAVE
+
+  /**
+   * A client joins the room; the room's full history is sent back as catch-up.
+   */
+  JOIN,
+
+  /**
+   * A client sends a new message to the room.
+   */
+  MESSAGE,
+
+  /**
+   * A client leaves the room; the room's persisted history is deleted.
+   */
+  LEAVE
 }

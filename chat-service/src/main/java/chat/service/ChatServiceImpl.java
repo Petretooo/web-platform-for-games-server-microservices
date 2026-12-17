@@ -1,66 +1,170 @@
 package chat.service;
 
+import chat.dto.Message;
+import chat.dto.MessageDiscussion;
+import chat.repository.MessageRepository;
+import chat.util.GameRoomStatus;
 import java.time.Instant;
 import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import chat.dto.Message;
-import chat.repository.MessageRepository;
-
+/**
+ * Chat service backed by MongoDB as the single source of truth for room histories: it dispatches
+ * the chat room status events and serves the persisted-history operations behind them.
+ */
 @Service
-public class ChatServiceImpl implements ChatService{
+public class ChatServiceImpl implements ChatService {
 
-	@Autowired
-	private MessageRepository messageRepository;
+  /**
+   * Repository persisting and deleting the room chat histories.
+   */
+  private final MessageRepository messageRepository;
 
-	// P1: removed the dead in-memory 'chat' map - MongoDB is the single source
-	// of truth (the map was never read, and its @Deprecated methods were no-ops
-	// as far as persistence was concerned).
+  /**
+   * Constructs the chat service over the repository that persists the room histories.
+   *
+   * @param messageRepository the repository storing and deleting room chat histories
+   */
+  public ChatServiceImpl(MessageRepository messageRepository) {
+    this.messageRepository = messageRepository;
+  }
 
-	@Override
-	public List<Message> getMessagesByGameRoom(String roomId) {
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A null status is ignored: the message is dropped and nothing is broadcast.
+   */
+  @Override
+  public MessageDiscussion handleChatMessage(String roomId, Message message) {
 
-		List<chat.model.Message> messages = messageRepository.findAllByRoomIdOrderByTimestampAsc(roomId);
+    GameRoomStatus status = message.getStatus();
 
-		return messages.stream()
-				.map(m -> mapToResponseMessages(m))
-				.toList();
-	}
+    if (status == GameRoomStatus.MESSAGE) {
+      return messageDiscussionForNewMessage(roomId, message);
+    }
 
-	@Override
-	public Message addMessageToGameRoomChat(String roomId, Message message) {
+    if (status == GameRoomStatus.JOIN) {
+      return messageDiscussionForRoomHistory(roomId);
+    }
 
-		chat.model.Message m = new chat.model.Message();
-		m.setRoomId(roomId);
-		m.setSender(message.getSenderName());
-		m.setRecipient(message.getReceiverName());
-		m.setMessage(message.getMessage());
-		// P1: persist the send time instead of dropping the dto's 'date'.
-		m.setTimestamp(Instant.now());
+    if (status == GameRoomStatus.LEAVE) {
+      return messageDiscussionAfterLeave(roomId);
+    }
 
-		messageRepository.save(m);
+    // Null status: the message is ignored and nothing is broadcast.
+    return null;
+  }
 
-		return mapToResponseMessages(m);
-	}
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<Message> getMessagesByGameRoom(String roomId) {
 
-	@Override
-	public void deleteChat(String roomId) {
-		// P1: LEAVE now really deletes the room's persisted history;
-		// the old implementation only removed from the unused in-memory map.
-		messageRepository.deleteByRoomId(roomId);
-	}
+    List<chat.model.Message> storedMessages =
+        messageRepository.findAllByRoomIdOrderByTimestampAsc(roomId);
+    List<Message> responseMessages =
+        storedMessages.stream().map(this::mapToResponseMessage).toList();
+    return responseMessages;
+  }
 
-	private Message mapToResponseMessages(chat.model.Message message) {
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Message addMessageToGameRoomChat(String roomId, Message message) {
 
-		Message responseMessage = new Message();
-		responseMessage.setMessage(message.getMessage());
-		responseMessage.setSenderName(message.getSender());
-		responseMessage.setReceiverName(message.getRecipient());
-		responseMessage.setDate(message.getTimestamp() == null ? null : message.getTimestamp().toString());
+    chat.model.Message storedMessage = new chat.model.Message();
+    storedMessage.setRoomId(roomId);
+    storedMessage.setSender(message.getSenderName());
+    storedMessage.setRecipient(message.getReceiverName());
+    storedMessage.setMessage(message.getMessage());
+    Instant sendTime = Instant.now();
+    storedMessage.setTimestamp(sendTime);
 
-		return responseMessage;
-	}
+    messageRepository.save(storedMessage);
+    Message savedMessage = mapToResponseMessage(storedMessage);
+    return savedMessage;
+  }
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void deleteChat(String roomId) {
+    messageRepository.deleteByRoomId(roomId);
+  }
+
+  /**
+   * Builds the discussion for a new message: the persisted message alone is broadcast, so
+   * subscribers apply only the increment instead of the whole history.
+   */
+  private MessageDiscussion messageDiscussionForNewMessage(String roomId, Message message) {
+
+    Message savedMessage = addMessageToGameRoomChat(roomId, message);
+    List<Message> newMessages = List.of(savedMessage);
+    MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.MESSAGE, newMessages);
+    return discussion;
+  }
+
+  /**
+   * Builds the discussion for a join: the newcomer receives the room's full history as catch-up.
+   */
+  private MessageDiscussion messageDiscussionForRoomHistory(String roomId) {
+
+    List<Message> roomHistory = getMessagesByGameRoom(roomId);
+    MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.JOIN, roomHistory);
+    return discussion;
+  }
+
+  /**
+   * Builds the discussion for a leave: the room's persisted history is deleted first, and an
+   * empty message set is broadcast so subscribers can clear their local view.
+   */
+  private MessageDiscussion messageDiscussionAfterLeave(String roomId) {
+
+    deleteChat(roomId);
+    List<Message> noMessages = List.of();
+    MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.LEAVE, noMessages);
+    return discussion;
+  }
+
+  /**
+   * Builds the discussion carrying the given status event and message set.
+   */
+  private MessageDiscussion buildMessageDiscussion(GameRoomStatus status, List<Message> messages) {
+
+    MessageDiscussion discussion = new MessageDiscussion(status, messages);
+    return discussion;
+  }
+
+  /**
+   * Maps a persisted message to the dto clients receive.
+   */
+  private Message mapToResponseMessage(chat.model.Message storedMessage) {
+
+    Instant timestamp = storedMessage.getTimestamp();
+    String date = toDateString(timestamp);
+
+    Message responseMessage = new Message();
+    responseMessage.setMessage(storedMessage.getMessage());
+    responseMessage.setSenderName(storedMessage.getSender());
+    responseMessage.setReceiverName(storedMessage.getRecipient());
+    responseMessage.setDate(date);
+    return responseMessage;
+  }
+
+  /**
+   * Renders the send time as the ISO-8601 string clients receive; messages persisted before
+   * timestamps existed have none.
+   */
+  private static String toDateString(Instant timestamp) {
+
+    if (timestamp == null) {
+      return null;
+    }
+
+    String date = timestamp.toString();
+    return date;
+  }
 }

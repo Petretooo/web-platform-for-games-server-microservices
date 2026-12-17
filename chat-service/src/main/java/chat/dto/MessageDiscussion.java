@@ -1,16 +1,35 @@
 package chat.dto;
 
-import java.util.List;
-
 import chat.util.GameRoomStatus;
+import java.util.List;
 import lombok.Getter;
-import lombok.Setter;
 
+/**
+ * One chat broadcast for a game room: the status event that produced it plus the messages
+ * subscribers should apply (full history on JOIN, the single new message on MESSAGE, nothing on
+ * LEAVE). Built once by the chat service and serialized to the room's subscribers.
+ */
 @Getter
-@Setter
 public class MessageDiscussion {
-	
-	private GameRoomStatus status;
-	private List<Message> messages;
 
+  /**
+   * The chat room status event this discussion was produced by.
+   */
+  private final GameRoomStatus status;
+
+  /**
+   * The messages subscribers should apply after the event.
+   */
+  private final List<Message> messages;
+
+  /**
+   * Constructs a discussion for the given status event and message set.
+   *
+   * @param status the chat room status event that produced this discussion
+   * @param messages the messages subscribers should apply after the event
+   */
+  public MessageDiscussion(GameRoomStatus status, List<Message> messages) {
+    this.status = status;
+    this.messages = messages;
+  }
 }

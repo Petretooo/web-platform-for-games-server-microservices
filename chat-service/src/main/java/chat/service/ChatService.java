@@ -1,18 +1,49 @@
 package chat.service;
 
+import chat.dto.Message;
+import chat.dto.MessageDiscussion;
 import java.util.List;
 
-import chat.dto.Message;
-
+/**
+ * Chat operations for a game room: the status-event dispatch behind the room's STOMP topic, plus
+ * the persisted-history operations behind it.
+ */
 public interface ChatService {
 
-	public List<Message> getMessagesByGameRoom(String roomId);
+  /**
+   * Handles one chat room status event for the room: a MESSAGE event persists the new message and
+   * returns it for broadcast, a JOIN event returns the room's full history as catch-up, and a
+   * LEAVE event deletes the room's persisted history.
+   *
+   * @param roomId id of the game room the event belongs to
+   * @param message the chat message carrying the status event
+   * @return the discussion to broadcast to the room's subscribers, or null when the status is
+   *     null and nothing should be broadcast
+   */
+  MessageDiscussion handleChatMessage(String roomId, Message message);
 
-	/**
-	 * Persists the message and returns the stored dto (including its
-	 * timestamp) so the controller can broadcast only the new message.
-	 */
-	public Message addMessageToGameRoomChat(String roomId, Message message);
+  /**
+   * Returns the persisted history of the room, oldest first.
+   *
+   * @param roomId id of the game room
+   * @return the room's messages, oldest first
+   */
+  List<Message> getMessagesByGameRoom(String roomId);
 
-	public void deleteChat(String roomId);
+  /**
+   * Persists the message and returns the stored dto (including its timestamp) so the controller
+   * can broadcast only the new message.
+   *
+   * @param roomId id of the game room the message belongs to
+   * @param message the chat message to persist
+   * @return the stored message dto, including its send time
+   */
+  Message addMessageToGameRoomChat(String roomId, Message message);
+
+  /**
+   * Deletes the persisted history of the room.
+   *
+   * @param roomId id of the game room whose history is deleted
+   */
+  void deleteChat(String roomId);
 }

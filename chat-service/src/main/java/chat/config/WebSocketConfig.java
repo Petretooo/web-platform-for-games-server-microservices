@@ -1,33 +1,88 @@
 package chat.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import platform.common.security.JwtHandshakeInterceptor;
-	import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import platform.common.security.JwtHandshakeInterceptor;
 
+/**
+ * STOMP-over-WebSocket configuration of the chat service: registers the authenticated chat
+ * endpoint and the broker destinations the room discussions are broadcast on.
+ */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-	// P1 fix: reject WebSocket handshakes without a valid platform JWT.
-	@Autowired
-	private JwtHandshakeInterceptor jwtHandshakeInterceptor;
+  /**
+   * STOMP endpoint clients open their WebSocket connection on.
+   */
+  static final String CHAT_ENDPOINT = "/chat-ws";
 
-	@Override
-	public void registerStompEndpoints(StompEndpointRegistry registry) {
-		registry.addEndpoint("/chat-ws")
-				.addInterceptors(jwtHandshakeInterceptor)
-				.setAllowedOriginPatterns("*")
-				.withSockJS();
-	}
+  /**
+   * Origin pattern the chat endpoint accepts; the JWT handshake check is the real gate.
+   */
+  static final String ALLOWED_ORIGIN_PATTERN = "*";
 
-	@Override
-	public void configureMessageBroker(MessageBrokerRegistry registry) {
-		registry.setApplicationDestinationPrefixes("/app");
-		registry.enableSimpleBroker("/chatroom", "/hangman", "/tictactoe", "/user");
-		registry.setUserDestinationPrefix("/user");
-	}
+  /**
+   * Prefix of the destinations clients send chat messages to.
+   */
+  static final String APPLICATION_DESTINATION_PREFIX = "/app";
+
+  /**
+   * Destinations the simple broker delivers room discussions and user messages on.
+   */
+  static final String[] SIMPLE_BROKER_DESTINATIONS = {
+    "/chatroom", "/hangman", "/tictactoe", "/user"
+  };
+
+  /**
+   * Prefix of the destinations addressed to a single user.
+   */
+  static final String USER_DESTINATION_PREFIX = "/user";
+
+  /**
+   * Interceptor rejecting WebSocket handshakes without a valid platform JWT.
+   */
+  private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
+
+  /**
+   * Constructs the WebSocket configuration over the shared handshake interceptor.
+   *
+   * @param jwtHandshakeInterceptor the interceptor validating the platform JWT on handshakes
+   */
+  public WebSocketConfig(JwtHandshakeInterceptor jwtHandshakeInterceptor) {
+    this.jwtHandshakeInterceptor = jwtHandshakeInterceptor;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The chat endpoint carries the JWT handshake interceptor and SockJS support for browser
+   * clients that cannot open a raw WebSocket.
+   */
+  @Override
+  public void registerStompEndpoints(StompEndpointRegistry registry) {
+
+    registry
+        .addEndpoint(CHAT_ENDPOINT)
+        .addInterceptors(jwtHandshakeInterceptor)
+        .setAllowedOriginPatterns(ALLOWED_ORIGIN_PATTERN)
+        .withSockJS();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Clients send to the application prefix; the simple broker serves the room discussions
+   * (and the other services' topics registered on the same broker) plus per-user destinations.
+   */
+  @Override
+  public void configureMessageBroker(MessageBrokerRegistry registry) {
+
+    registry.setApplicationDestinationPrefixes(APPLICATION_DESTINATION_PREFIX);
+    registry.enableSimpleBroker(SIMPLE_BROKER_DESTINATIONS);
+    registry.setUserDestinationPrefix(USER_DESTINATION_PREFIX);
+  }
 }

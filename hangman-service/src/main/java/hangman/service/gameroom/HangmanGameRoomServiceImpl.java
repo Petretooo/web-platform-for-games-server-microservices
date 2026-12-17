@@ -216,6 +216,13 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 		
 		for (String currentUserId : userIds) {
 			
+			// A freshly created room has no players yet; skip empty slots
+			// instead of calling user-service with a null id (which 404s and
+			// aborts the whole join).
+			if (currentUserId == null) {
+				continue;
+			}
+			
 			User currentUser = null;
 			
 			try {

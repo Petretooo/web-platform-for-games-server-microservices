@@ -1,33 +1,78 @@
 package multiplayer.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import platform.common.security.JwtHandshakeInterceptor;
-	import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import platform.common.security.JwtHandshakeInterceptor;
 
+/**
+ * The STOMP wiring of the service: game clients connect over the JWT-guarded {@code
+ * /dotsandboxes-ws} endpoint, send messages under the {@code /app} prefix and receive room
+ * broadcasts from the simple broker.
+ */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-	// P1 fix: reject WebSocket handshakes without a valid platform JWT.
-	@Autowired
-	private JwtHandshakeInterceptor jwtHandshakeInterceptor;
+  /**
+   * The STOMP endpoint game clients connect to.
+   */
+  static final String STOMP_ENDPOINT = "/dotsandboxes-ws";
 
-	@Override
-	public void registerStompEndpoints(StompEndpointRegistry registry) {
-		registry.addEndpoint("/dotsandboxes-ws")
-				.addInterceptors(jwtHandshakeInterceptor)
-				.setAllowedOriginPatterns("*")
-				.withSockJS();
-	}
+  /**
+   * The prefix of destinations clients send messages to.
+   */
+  static final String APPLICATION_DESTINATION_PREFIX = "/app";
 
-	@Override
-	public void configureMessageBroker(MessageBrokerRegistry registry) {
-		registry.setApplicationDestinationPrefixes("/app");
-		registry.enableSimpleBroker("/chatroom", "/hangman", "/tictactoe", "/dotsandboxes", "/user");
-		registry.setUserDestinationPrefix("/user");
-	}
+  /**
+   * The broker destinations serving the room broadcasts. Wire contract: must not change.
+   */
+  static final String[] BROKER_DESTINATIONS = {
+    "/chatroom", "/hangman", "/tictactoe", "/dotsandboxes", "/user"
+  };
+
+  /**
+   * The prefix of user-specific destinations.
+   */
+  static final String USER_DESTINATION_PREFIX = "/user";
+
+  /**
+   * The interceptor rejecting handshakes without a valid platform JWT.
+   */
+  private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
+
+  /**
+   * Constructs the WebSocket configuration over the shared JWT handshake interceptor.
+   *
+   * @param jwtHandshakeInterceptor the interceptor rejecting unauthenticated handshakes
+   */
+  public WebSocketConfig(JwtHandshakeInterceptor jwtHandshakeInterceptor) {
+    this.jwtHandshakeInterceptor = jwtHandshakeInterceptor;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void registerStompEndpoints(StompEndpointRegistry registry) {
+
+    registry
+        .addEndpoint(STOMP_ENDPOINT)
+        .addInterceptors(jwtHandshakeInterceptor)
+        .setAllowedOriginPatterns("*")
+        .withSockJS();
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void configureMessageBroker(MessageBrokerRegistry registry) {
+
+    registry.setApplicationDestinationPrefixes(APPLICATION_DESTINATION_PREFIX);
+    registry.enableSimpleBroker(BROKER_DESTINATIONS);
+    registry.setUserDestinationPrefix(USER_DESTINATION_PREFIX);
+  }
 }

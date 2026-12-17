@@ -2,40 +2,62 @@ package multiplayer.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * The room a dots-and-boxes game is played in, deserialized from the dots-and-boxes game service:
+ * the room identity, its two occupants with their board symbols, and the game currently in
+ * progress.
+ */
 @Setter
 @Getter
 @NoArgsConstructor
 public class GameRoom {
-	
-	@JsonProperty
-	private String gameRoomId;
 
-	@JsonProperty
-	private String gameRoomName;
+  /**
+   * The identifier of the room.
+   */
+  @JsonProperty private String gameRoomId;
 
-	@JsonProperty
-	private String gameTitle;
+  /**
+   * The name of the room.
+   */
+  @JsonProperty private String gameRoomName;
 
-	@JsonProperty
-	private boolean active;
+  /**
+   * The title of the game played in the room.
+   */
+  @JsonProperty private String gameTitle;
 
-	@JsonIgnore
-	private Game game;
+  /**
+   * True while the room accepts players and tries.
+   */
+  @JsonProperty private boolean active;
 
-	@JsonProperty
-	private String firstUser;
+  /**
+   * The game currently in progress in the room; excluded from the JSON wire contract.
+   */
+  @JsonIgnore private Game game;
 
-	@JsonProperty
-	private String firstUserSymbol;
+  /**
+   * The id of the first user occupying the room.
+   */
+  @JsonProperty private String firstUser;
 
-	@JsonProperty
-	private String secondUser;
+  /**
+   * The board symbol of the first user.
+   */
+  @JsonProperty private String firstUserSymbol;
 
-	@JsonProperty
-	private String secondUserSymbol;
+  /**
+   * The id of the second user occupying the room.
+   */
+  @JsonProperty private String secondUser;
+
+  /**
+   * The board symbol of the second user.
+   */
+  @JsonProperty private String secondUserSymbol;
 }

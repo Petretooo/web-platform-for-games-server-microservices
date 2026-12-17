@@ -4,11 +4,22 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
 
+/**
+ * The HTTP client the multiplayer service calls the dots-and-boxes game service with: room
+ * lookups and game-check posts travel over this template.
+ */
 @Configuration
 public class RestTemplateConfig {
 
-	@Bean
-	public RestTemplate restTemplate() {
-		return new RestTemplate();
-	}
+  /**
+   * Creates the REST template used by the multiplayer service layer.
+   *
+   * @return the template calling the dots-and-boxes game service
+   */
+  @Bean
+  public RestTemplate restTemplate() {
+
+    RestTemplate restTemplate = new RestTemplate();
+    return restTemplate;
+  }
 }

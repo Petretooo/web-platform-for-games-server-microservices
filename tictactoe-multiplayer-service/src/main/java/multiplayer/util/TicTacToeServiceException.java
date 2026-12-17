@@ -1,14 +1,22 @@
 package multiplayer.util;
 
-public class TicTacToeServiceException extends RuntimeException{
-	
-	/**
-	 * 
-	 */
-	private static final long serialVersionUID = 1L;
+/**
+ * Raised when the tictactoe game service cannot be reached or fails a request made on behalf of a
+ * WebSocket client.
+ */
+public class TicTacToeServiceException extends RuntimeException {
 
-	public TicTacToeServiceException(String message) {
-		super(message);
-	}
+  /**
+   * Serial version UID of the exception.
+   */
+  private static final long serialVersionUID = 1L;
 
+  /**
+   * Constructs the exception carrying the failure message of the upstream call.
+   *
+   * @param message the message describing the upstream failure
+   */
+  public TicTacToeServiceException(String message) {
+    super(message);
+  }
 }

@@ -1,28 +1,43 @@
 package multiplayer.model;
 
-import java.io.Serializable;
-
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.io.Serializable;
+import lombok.Getter;
+import lombok.Setter;
 
-import lombok.Data;
-
-@Data
+/**
+ * The composite key pairing a user with the tic-tac-toe game they play.
+ */
+@Setter
+@Getter
 public class TicTacToeGameUserId implements Serializable {
 
-	/**
-	 * 
-	 */
-	private static final long serialVersionUID = 1L;
+  /**
+   * Serial version UID of the composite key.
+   */
+  private static final long serialVersionUID = 1L;
 
-	private String gameId;
+  /**
+   * The identifier of the game.
+   */
+  private String gameId;
 
-	private String userId;
+  /**
+   * The identifier of the user.
+   */
+  private String userId;
 
-	@JsonCreator
-	public TicTacToeGameUserId(@JsonProperty("gameId") String gameId, @JsonProperty("userId") String userId) {
-		this.gameId = gameId;
-		this.userId = userId;
-	}
-
+  /**
+   * Constructs the composite key deserialized from JSON.
+   *
+   * @param gameId the identifier of the game
+   * @param userId the identifier of the user
+   */
+  @JsonCreator
+  public TicTacToeGameUserId(
+      @JsonProperty("gameId") String gameId, @JsonProperty("userId") String userId) {
+    this.gameId = gameId;
+    this.userId = userId;
+  }
 }

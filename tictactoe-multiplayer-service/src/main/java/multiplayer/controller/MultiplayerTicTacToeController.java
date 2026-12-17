@@ -1,102 +1,66 @@
 package multiplayer.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import multiplayer.dto.LobbyDto;
+import multiplayer.dto.TicTacToeDto;
+import multiplayer.dto.TicTacToeResultDto;
+import multiplayer.service.MultiplayerTicTacToeService;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.client.RestTemplate;
 
-import multiplayer.dto.LobbyDto;
-import multiplayer.dto.TicTacToeDto;
-import multiplayer.dto.TicTacToeResultDto;
-import multiplayer.dto.TicTacToeTryDto;
-import multiplayer.model.TicTacToeGameRoom;
-import multiplayer.util.TicTacToeServiceException;
-
+/**
+ * The STOMP surface of the tictactoe multiplayer service: game tries and lobby messages arrive on
+ * the {@code /message} destinations and are broadcast back on the room's topic. The handlers stay
+ * thin — the multiplayer service performs the room lookups, game checks and slot assignments.
+ */
 @Controller
 public class MultiplayerTicTacToeController {
-	
-	@Autowired
-	private RestTemplate restTemplate;
-	
-	@MessageMapping("/message/tictactoe/{gameRoomId}")
-	@SendTo("/tictactoe/{gameRoomId}")
-	public TicTacToeResultDto receiveHangmanTry(@DestinationVariable String gameRoomId, @Payload TicTacToeDto message) {
-		
-		TicTacToeGameRoom room = null;
-		
-		try {
-			room = restTemplate.getForObject("http://localhost:8083/api/v1/multiplayer/tictactoe/{gameRoomId}", TicTacToeGameRoom.class, gameRoomId);
-		} catch (Exception e) {
-			throw new TicTacToeServiceException(e.getMessage());
-		}
 
-		TicTacToeResultDto resultsDto = new TicTacToeResultDto();
-		
-		if(message.getMessage() == null) {
-					
-			resultsDto.setSenderId(room.getFirstUser());
-			return  resultsDto;
-		}
-		
-		TicTacToeTryDto tryDto = new TicTacToeTryDto();
-		tryDto.setRoom(room);
-		tryDto.setMessage(message);
-		
-		try {
-			resultsDto = 
-					restTemplate.postForEntity("http://localhost:8083/api/v1/multiplayer/tictactoe/checkgame", tryDto, TicTacToeResultDto.class).getBody();
-		} catch (Exception e) {
-			throw new TicTacToeServiceException(e.getMessage());
-		}
-		
-		return resultsDto;
-	}
-	
-	@MessageMapping("/message/tictactoe/lobby/{gameRoomId}")
-	@SendTo("/tictactoe/public/lobby/{gameRoomId}")
-	public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+  /**
+   * The service processing game tries and assigning lobby slots.
+   */
+  private final MultiplayerTicTacToeService multiplayerTicTacToeService;
 
-		// P1 fix: the old READY branch compared getFirstUserUsername() to ITSELF
-		// (always true -> firstUserStatus overwritten by whoever sent READY) and
-		// compared a status against a username; a null senderStatus NPEd. Slot
-		// assignment is now keyed on the sender's identity, and the constants
-		// lead every equalsIgnoreCase call so nulls cannot throw.
-		String senderStatus = message.getSenderStatus();
-		String senderUsername = message.getSenderUsername();
+  /**
+   * Constructs the controller over the multiplayer service.
+   *
+   * @param multiplayerTicTacToeService the service processing tries and lobby messages
+   */
+  public MultiplayerTicTacToeController(MultiplayerTicTacToeService multiplayerTicTacToeService) {
+    this.multiplayerTicTacToeService = multiplayerTicTacToeService;
+  }
 
-		if("JOIN".equalsIgnoreCase(senderStatus)) {
-			if(senderUsername == null) {
-				return message;
-			}
-			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-				// re-join (e.g. reconnect): refresh the sender's own slot status
-				message.setFirstUserStatus(senderStatus);
-			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-				message.setSecondUserStatus(senderStatus);
-			} else if(message.getFirstUserUsername() == null || message.getFirstUserUsername().isBlank()) {
-				message.setFirstUserUsername(senderUsername);
-				message.setFirstUserStatus(senderStatus);
-			} else if(message.getSecondUserUsername() == null || message.getSecondUserUsername().isBlank()) {
-				message.setSecondUserUsername(senderUsername);
-				message.setSecondUserStatus(senderStatus);
-			}
-			// room already full: the join is ignored
-		} else if("READY".equalsIgnoreCase(senderStatus)) {
-			if(senderUsername == null) {
-				return message;
-			}
-			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-				message.setFirstUserStatus(senderStatus);
-			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-				message.setSecondUserStatus(senderStatus);
-			}
-			// a sender occupying no slot cannot mark readiness
-		}
+  /**
+   * Processes one game try received from a room client and returns the result to broadcast.
+   *
+   * @param gameRoomId the id of the room the try was sent to
+   * @param message the try received from a client
+   * @return the result broadcast back to the room
+   */
+  @MessageMapping("/message/tictactoe/{gameRoomId}")
+  @SendTo("/tictactoe/{gameRoomId}")
+  public TicTacToeResultDto receiveTry(
+      @DestinationVariable String gameRoomId, @Payload TicTacToeDto message) {
 
-		return message;
-	}
+    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(gameRoomId, message);
+    return resultsDto;
+  }
 
+  /**
+   * Assigns the sender of a lobby message to a lobby slot and returns it to broadcast. The room id
+   * in the destination routes the broadcast; the lobby state travels inside the message.
+   *
+   * @param gameRoomId the id of the lobby the message was sent to
+   * @param message the lobby message received from a client
+   * @return the lobby message broadcast back to the lobby
+   */
+  @MessageMapping("/message/tictactoe/lobby/{gameRoomId}")
+  @SendTo("/tictactoe/public/lobby/{gameRoomId}")
+  public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+
+    LobbyDto assignedMessage = multiplayerTicTacToeService.assignLobbySlot(message);
+    return assignedMessage;
+  }
 }

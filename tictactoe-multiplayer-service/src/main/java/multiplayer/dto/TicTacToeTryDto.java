@@ -1,13 +1,26 @@
 package multiplayer.dto;
 
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import multiplayer.model.TicTacToeGameRoom;
 
-@Data
+/**
+ * The request posted to the tictactoe game service's game check: the room carrying the current
+ * game state together with the try played in it.
+ */
+@Setter
+@Getter
 @NoArgsConstructor
 public class TicTacToeTryDto {
-	
-	private TicTacToeGameRoom room;
-	private TicTacToeDto message;
+
+  /**
+   * The room carrying the current game state.
+   */
+  private TicTacToeGameRoom room;
+
+  /**
+   * The try played in the room.
+   */
+  private TicTacToeDto message;
 }

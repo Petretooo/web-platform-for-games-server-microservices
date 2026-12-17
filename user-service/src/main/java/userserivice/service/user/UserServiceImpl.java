@@ -2,54 +2,86 @@ package userserivice.service.user;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import lombok.AllArgsConstructor;
 import userserivice.model.Role;
 import userserivice.model.User;
 import userserivice.repository.user.UserRepository;
 import userserivice.util.RoleEnum;
 
+/**
+ * User service backed by the JPA repository: every new account gets the default {@code ROLE_USER}
+ * role, and lookups return optionals so callers map absence to their own response contract.
+ */
 @Service
-@AllArgsConstructor
 @Transactional
 public class UserServiceImpl implements UserService {
 
-	@Autowired
-	private UserRepository userRepository;
+  /**
+   * Repository persisting and retrieving users.
+   */
+  private final UserRepository userRepository;
 
-	@Override
-	public void remove(String uesrId) {
-		userRepository.deleteById(uesrId);
-	}
+  /**
+   * Constructs the user service over the repository that persists users.
+   *
+   * @param userRepository the repository storing and retrieving users
+   */
+  public UserServiceImpl(UserRepository userRepository) {
+    this.userRepository = userRepository;
+  }
 
-	@Override
-	public List<User> getAllUsers() {
-		return userRepository.findAll();
-	}
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public User createUser(User user) {
 
-	@Override
-	public User getUser(String uesrId) {
-		return userRepository.findById(uesrId).get();
-	}
+    Set<Role> defaultRoles = new HashSet<>();
+    defaultRoles.add(new Role(RoleEnum.ROLE_USER));
+    user.setRoles(defaultRoles);
 
-	@Override
-	public User getUserByName(String name) {
-		return userRepository.findByUsername(name).get();
-	}
+    User savedUser = userRepository.save(user);
+    return savedUser;
+  }
 
-	@Override
-	public User createUser(User user) {
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void remove(String userId) {
+    userRepository.deleteById(userId);
+  }
 
-		Set<Role> roles = new HashSet<>();
-		roles.add(new Role(RoleEnum.ROLE_USER));
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<User> getAllUsers() {
 
-		user.setRoles(roles);
-		return userRepository.save(user);
-	}
+    List<User> users = userRepository.findAll();
+    return users;
+  }
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Optional<User> findUserById(String userId) {
+
+    Optional<User> user = userRepository.findById(userId);
+    return user;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Optional<User> findUserByName(String username) {
+
+    Optional<User> user = userRepository.findByUsername(username);
+    return user;
+  }
 }

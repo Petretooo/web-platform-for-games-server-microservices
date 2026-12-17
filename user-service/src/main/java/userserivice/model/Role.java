@@ -1,37 +1,63 @@
 package userserivice.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import java.util.Set;
-
-import jakarta.persistence.*;
-
-import org.hibernate.annotations.GenericGenerator;
-
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 import userserivice.util.RoleEnum;
 
+/**
+ * A platform role: one of the {@link RoleEnum} values, granting the permissions of its
+ * role_permission join.
+ */
 @Entity
-@Setter
 @Getter
+@Setter
 @NoArgsConstructor
 public class Role {
 
-	@Id
-	@GeneratedValue(generator = "UUID")
-	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-	@Column
-	private String roleId;
+  /**
+   * Generated UUID identifying the role.
+   */
+  @Id
+  @GeneratedValue(generator = "UUID")
+  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+  @Column
+  private String roleId;
 
-	@Enumerated(EnumType.STRING)
-	@Column(length = 20)
-	private RoleEnum role;
+  /**
+   * The role name, persisted as its enum constant.
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(length = 20)
+  private RoleEnum role;
 
-	@ManyToMany
-	@JoinTable(name = "role_permission", joinColumns = @JoinColumn(name = "role_id"), inverseJoinColumns = @JoinColumn(name = "permission_id"))
-	Set<Permission> permissions;
+  /**
+   * Permissions granted by this role, mapped through the role_permission join table.
+   */
+  @ManyToMany
+  @JoinTable(
+      name = "role_permission",
+      joinColumns = @JoinColumn(name = "role_id"),
+      inverseJoinColumns = @JoinColumn(name = "permission_id"))
+  private Set<Permission> permissions;
 
-	public Role(RoleEnum role) {
-		this.role = role;
-	}
+  /**
+   * Constructs a role for the given role name.
+   *
+   * @param role the role name
+   */
+  public Role(RoleEnum role) {
+    this.role = role;
+  }
 }

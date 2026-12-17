@@ -1,108 +1,162 @@
 package userserivice.service.user;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-
+import org.mockito.junit.jupiter.MockitoExtension;
+import userserivice.model.Role;
 import userserivice.model.User;
 import userserivice.repository.user.UserRepository;
+import userserivice.util.RoleEnum;
 
+/**
+ * Unit tests for {@link UserServiceImpl}: account creation with the default role, deletion,
+ * listing and the optional lookups, all against a mocked repository.
+ */
+@ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {
 
-    private static final int SIZE_OF_RETRIEVED_LIST = 2;
-	private static final String PASSWORD_JOHN = "123456789John";
-	private static final String EMAIL_JOHN = "john@gmail.com";
-	private static final String USERNAME_JOHN = "John";
-	private static final String PASSWORD_PETER = "123456789";
-	private static final String EMAIL_PETER = "peter@gmail.com";
-	private static final String USERNAME_PETER = "Peter";
-	private static final String USER_ID = "123";
+  private static final String USERNAME = "smoketest";
 
-	@Mock
-    private UserRepository userRepository;
+  private static final String OTHER_USERNAME = "otheruser";
 
-    @InjectMocks
-    private UserServiceImpl userService;
+  private static final String EMAIL = "smoketest@example.com";
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  private static final String PASSWORD = "Passw0rd!";
 
-    @Test
-    void shouldRemoveUser() {
-        String userId = USER_ID;
-        
-        userService.remove(userId);
-        
-        verify(userRepository).deleteById(userId);
-    }
+  private static final String USER_ID = "userId";
 
-    @Test
-    void shouldGetAllUsers() {
-    	
-        List<User> users = new ArrayList<>();
-        users.add(new User(USERNAME_PETER, EMAIL_PETER, PASSWORD_PETER));
-        users.add(new User(USERNAME_JOHN, EMAIL_JOHN, PASSWORD_JOHN));
+  private static final RoleEnum DEFAULT_ROLE = RoleEnum.ROLE_USER;
 
-        when(userRepository.findAll()).thenReturn(users);
+  private static final int SINGLE_ELEMENT_COUNT = 1;
 
-        List<User> result = userService.getAllUsers();
+  private static final int TWO_ELEMENT_COUNT = 2;
 
-        verify(userRepository).findAll();
-        assertNotNull(result);
-        assertEquals(result.size(), SIZE_OF_RETRIEVED_LIST);
-        assertEquals(users, result);
-    }
+  @Mock private UserRepository userRepository;
 
-    @Test
-    void shouldGetUser() {
-    	
-        String userId = USER_ID;
-        User user = new User(USERNAME_PETER, EMAIL_PETER, PASSWORD_PETER);
+  @InjectMocks private UserServiceImpl userService;
 
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+  @Test
+  void testCreateUserAssignsTheDefaultRoleAndPersists() {
 
-        User result = userService.getUser(userId);
+    User incomingUser = newUser(USERNAME);
+    when(userRepository.save(incomingUser)).thenReturn(incomingUser);
 
-        verify(userRepository).findById(userId);
-        assertEquals(user, result);
-    }
+    User createdUser = userService.createUser(incomingUser);
 
-    @Test
-    void shouldGetUserByName() {
-    	
-        User user = new User(USERNAME_PETER, EMAIL_PETER, PASSWORD_PETER);
+    ArgumentCaptor<User> savedUserCaptor = ArgumentCaptor.forClass(User.class);
+    verify(userRepository).save(savedUserCaptor.capture());
 
-        when(userRepository.findByUsername(USERNAME_PETER)).thenReturn(Optional.of(user));
+    User savedUser = savedUserCaptor.getValue();
+    Set<Role> assignedRoles = savedUser.getRoles();
+    int roleCount = assignedRoles.size();
+    assertThat(roleCount).isEqualTo(SINGLE_ELEMENT_COUNT);
 
-        User result = userService.getUserByName(USERNAME_PETER);
+    var roleIterator = assignedRoles.iterator();
+    Role assignedRole = roleIterator.next();
+    RoleEnum assignedRoleName = assignedRole.getRole();
+    assertThat(assignedRoleName).isEqualTo(DEFAULT_ROLE);
 
-        verify(userRepository).findByUsername(USERNAME_PETER);
-        assertEquals(user, result);
-    }
+    assertThat(createdUser).isSameAs(incomingUser);
+  }
 
-    @Test
-    void testCreateUser() {
-    	
-        User user = new User(USERNAME_PETER, EMAIL_PETER, PASSWORD_PETER);
+  @Test
+  void testRemoveDeletesTheUserById() {
 
-        when(userRepository.save(user)).thenReturn(user);
+    userService.remove(USER_ID);
 
-        User result = userService.createUser(user);
+    verify(userRepository).deleteById(USER_ID);
+  }
 
-        verify(userRepository).save(user);
-        assertEquals(user, result);
-    }
+  @Test
+  void testGetAllUsersReturnsEveryPersistedUser() {
+
+    User firstUser = newUser(USERNAME);
+    User secondUser = newUser(OTHER_USERNAME);
+    List<User> persistedUsers = List.of(firstUser, secondUser);
+    when(userRepository.findAll()).thenReturn(persistedUsers);
+
+    List<User> users = userService.getAllUsers();
+
+    verify(userRepository).findAll();
+    int userCount = users.size();
+    assertThat(userCount).isEqualTo(TWO_ELEMENT_COUNT);
+  }
+
+  @Test
+  void testFindUserByIdReturnsTheUserWhenPresent() {
+
+    User persistedUser = newUser(USERNAME);
+    Optional<User> foundUser = Optional.of(persistedUser);
+    when(userRepository.findById(USER_ID)).thenReturn(foundUser);
+
+    Optional<User> user = userService.findUserById(USER_ID);
+
+    verify(userRepository).findById(USER_ID);
+    boolean userPresent = user.isPresent();
+    assertThat(userPresent).isTrue();
+
+    User foundUserResult = user.get();
+    String foundUsername = foundUserResult.getUsername();
+    assertThat(foundUsername).isEqualTo(USERNAME);
+  }
+
+  @Test
+  void testFindUserByIdIsEmptyWhenNoUserHasTheId() {
+
+    Optional<User> noUser = Optional.empty();
+    when(userRepository.findById(USER_ID)).thenReturn(noUser);
+
+    Optional<User> user = userService.findUserById(USER_ID);
+
+    boolean userPresent = user.isPresent();
+    assertThat(userPresent).isFalse();
+  }
+
+  @Test
+  void testFindUserByNameReturnsTheUserWhenPresent() {
+
+    User persistedUser = newUser(USERNAME);
+    Optional<User> foundUser = Optional.of(persistedUser);
+    when(userRepository.findByUsername(USERNAME)).thenReturn(foundUser);
+
+    Optional<User> user = userService.findUserByName(USERNAME);
+
+    verify(userRepository).findByUsername(USERNAME);
+    boolean userPresent = user.isPresent();
+    assertThat(userPresent).isTrue();
+
+    User foundUserResult = user.get();
+    String foundUsername = foundUserResult.getUsername();
+    assertThat(foundUsername).isEqualTo(USERNAME);
+  }
+
+  @Test
+  void testFindUserByNameIsEmptyWhenNoUserHasTheName() {
+
+    Optional<User> noUser = Optional.empty();
+    when(userRepository.findByUsername(USERNAME)).thenReturn(noUser);
+
+    Optional<User> user = userService.findUserByName(USERNAME);
+
+    boolean userPresent = user.isPresent();
+    assertThat(userPresent).isFalse();
+  }
+
+  /**
+   * Builds a user with the given username and the shared fixture credentials.
+   */
+  private static User newUser(String username) {
+    User user = new User(username, EMAIL, PASSWORD);
+    return user;
+  }
 }

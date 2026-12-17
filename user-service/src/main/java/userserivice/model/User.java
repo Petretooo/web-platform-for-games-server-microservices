@@ -1,8 +1,6 @@
 package userserivice.model;
 
-import java.util.HashSet;
-import java.util.Set;
-
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,65 +15,84 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-
-import org.hibernate.annotations.GenericGenerator;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import lombok.AllArgsConstructor;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import userserivice.dto.RankingDto;
-import userserivice.dto.UserStatsDto;
+import org.hibernate.annotations.GenericGenerator;
 
+/**
+ * A platform account: unique username and email, the BCrypt password hash (write-only on the wire)
+ * and the roles granting the account its permissions.
+ */
 @Entity
-@Table(uniqueConstraints = { @UniqueConstraint(columnNames = "username"), @UniqueConstraint(columnNames = "email") })
-@Setter
+@Table(
+    uniqueConstraints = {
+      @UniqueConstraint(columnNames = "username"),
+      @UniqueConstraint(columnNames = "email")
+    })
 @Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class User {
 
-	@Id
-	@GeneratedValue(generator = "UUID")
-	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-	@Column
-	private String userId;
+  /**
+   * Generated UUID identifying the account.
+   */
+  @Id
+  @GeneratedValue(generator = "UUID")
+  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+  @Column
+  private String userId;
 
-	@NotBlank
-	@Size(max = 20)
-	@Column
-	private String username;
+  /**
+   * Unique login name, at most 20 characters.
+   */
+  @NotBlank
+  @Size(max = 20)
+  @Column
+  private String username;
 
-	@NotBlank
-	@Size(max = 50)
-	@Email
-	@Column
-	private String email;
+  /**
+   * Unique email address, at most 50 characters.
+   */
+  @NotBlank
+  @Size(max = 50)
+  @Email
+  @Column
+  private String email;
 
-	@NotBlank
-	// Never serialize the password hash in API responses; still accepted on
-	// inbound POST bodies (signup) thanks to WRITE_ONLY.
-	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-	@Column
-	private String password;
+  /**
+   * BCrypt password hash. Never serialized in API responses; still accepted on inbound POST
+   * bodies (signup) thanks to WRITE_ONLY.
+   */
+  @NotBlank
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  @Column
+  private String password;
 
-	@ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-	@JoinTable(name = "user_role", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
-	private Set<Role> roles = new HashSet<>();
+  /**
+   * Roles granting the account its permissions; loaded lazily and persisted with the account.
+   */
+  @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+  @JoinTable(
+      name = "user_role",
+      joinColumns = @JoinColumn(name = "user_id"),
+      inverseJoinColumns = @JoinColumn(name = "role_id"))
+  private Set<Role> roles = new HashSet<>();
 
-	@JsonIgnore
-	private transient Set<UserStatsDto> userStats;
-
-	@JsonIgnore
-	private transient Set<RankingDto> rank;
-	
-	public User(String username, String email, String password) {
-		this.username = username;
-		this.email = email;
-		this.password = password;
-	}
-
+  /**
+   * Constructs an account from its signup fields; the id and roles are filled in by persistence
+   * and the user service.
+   *
+   * @param username unique login name
+   * @param email unique email address
+   * @param password BCrypt password hash
+   */
+  public User(String username, String email, String password) {
+    this.username = username;
+    this.email = email;
+    this.password = password;
+  }
 }

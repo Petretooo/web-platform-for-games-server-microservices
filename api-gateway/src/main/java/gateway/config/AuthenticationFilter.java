@@ -31,10 +31,14 @@ import reactor.core.publisher.Mono;
 @Component
 public class AuthenticationFilter implements GatewayFilterFactory<AuthenticationFilter.Config> {
 
-  /** Prefix an authorization header must carry before the bearer token itself. */
+  /**
+   * Prefix an authorization header must carry before the bearer token itself.
+   */
   private static final String BEARER_PREFIX = "Bearer ";
 
-  /** Paths of the public authentication endpoints (signin, signup). */
+  /**
+   * Paths of the public authentication endpoints (signin, signup).
+   */
   private static final String AUTH_PATH_PREFIX = "/api/auth/";
 
   /**
@@ -43,10 +47,14 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
    */
   private static final String INTERNAL_USERS_PATH_PREFIX = "/api/v1/users/internal/";
 
-  /** Path of the user collection; bulk listing and admin deletion are blocked externally. */
+  /**
+   * Path of the user collection; bulk listing and admin deletion are blocked externally.
+   */
   private static final String USERS_PATH = "/api/v1/users";
 
-  /** Signing key derived from the shared platform JWT secret; fixed after construction. */
+  /**
+   * Signing key derived from the shared platform JWT secret; fixed after construction.
+   */
   private final Key signingKey;
 
   /**

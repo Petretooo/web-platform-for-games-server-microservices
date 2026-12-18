@@ -7,94 +7,90 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-
 import tictactoe.model.TicTacToeGame;
 import tictactoe.repository.game.TicTacToeGameRepository;
 
 class TicTacToeGameServiceImplTest {
 
-    private static final String WINNER_OF_GAME = "Peter";
-	private static final String GAME_TEST_ID = "gameTestId";
+  private static final String WINNER_OF_GAME = "Peter";
+  private static final String GAME_TEST_ID = "gameTestId";
 
-	@Mock
-    private TicTacToeGameRepository gameRepository;
+  @Mock private TicTacToeGameRepository gameRepository;
 
-    @InjectMocks
-    private TicTacToeGameServiceImpl gameService;
+  @InjectMocks private TicTacToeGameServiceImpl gameService;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-    @Test
-    void shouldCreateGame() {
-    	
-        TicTacToeGame game = new TicTacToeGame();
-        game.setId(GAME_TEST_ID);
-        game.setWinnerUsername(WINNER_OF_GAME);
-        
-        when(gameRepository.save(game)).thenReturn(game);
+  @Test
+  void shouldCreateGame() {
 
-        TicTacToeGame result = gameService.createGame();
+    TicTacToeGame game = new TicTacToeGame();
+    game.setId(GAME_TEST_ID);
+    game.setWinnerUsername(WINNER_OF_GAME);
 
-        verify(gameRepository).save(game);
-        assertEquals(game, result);
-    }
+    when(gameRepository.save(game)).thenReturn(game);
 
-    @SuppressWarnings("deprecation")
-	@Test
-    void shouldGetGame() {
+    TicTacToeGame result = gameService.createGame();
 
-    	TicTacToeGame game = new TicTacToeGame();
+    verify(gameRepository).save(game);
+    assertEquals(game, result);
+  }
 
-        when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
+  @SuppressWarnings("deprecation")
+  @Test
+  void shouldGetGame() {
 
-        TicTacToeGame result = gameService.getGame(GAME_TEST_ID);
+    TicTacToeGame game = new TicTacToeGame();
 
-        verify(gameRepository).findById(GAME_TEST_ID);
-        assertEquals(game, result);
-    }
+    when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
 
-    @Test
-    void shouldDeleteGame() {
-    	
-        gameService.deleteGame(GAME_TEST_ID);
+    TicTacToeGame result = gameService.getGame(GAME_TEST_ID);
 
-        verify(gameRepository).deleteById(GAME_TEST_ID);
-    }
+    verify(gameRepository).findById(GAME_TEST_ID);
+    assertEquals(game, result);
+  }
 
-    @Test
-    void shouldUpdateGameWinner() {
+  @Test
+  void shouldDeleteGame() {
 
-        TicTacToeGame game = new TicTacToeGame();
+    gameService.deleteGame(GAME_TEST_ID);
 
-        when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
+    verify(gameRepository).deleteById(GAME_TEST_ID);
+  }
 
-        gameService.updateGameWinner(GAME_TEST_ID, WINNER_OF_GAME);
+  @Test
+  void shouldUpdateGameWinner() {
 
-        verify(gameRepository).findById(GAME_TEST_ID);
-        assertEquals(WINNER_OF_GAME, game.getWinnerUsername());
-    }
+    TicTacToeGame game = new TicTacToeGame();
 
-    @Test
-    void shouldGetAllGames() {
-    	
-        List<TicTacToeGame> games = new ArrayList<>();
-        games.add(new TicTacToeGame());
-        games.add(new TicTacToeGame());
+    when(gameRepository.findById(GAME_TEST_ID)).thenReturn(Optional.of(game));
 
-        when(gameRepository.findAll()).thenReturn(games);
+    gameService.updateGameWinner(GAME_TEST_ID, WINNER_OF_GAME);
 
-        List<TicTacToeGame> result = gameService.getAllGames();
+    verify(gameRepository).findById(GAME_TEST_ID);
+    assertEquals(WINNER_OF_GAME, game.getWinnerUsername());
+  }
 
-        verify(gameRepository).findAll();
-        assertEquals(games, result);
-    }
+  @Test
+  void shouldGetAllGames() {
+
+    List<TicTacToeGame> games = new ArrayList<>();
+    games.add(new TicTacToeGame());
+    games.add(new TicTacToeGame());
+
+    when(gameRepository.findAll()).thenReturn(games);
+
+    List<TicTacToeGame> result = gameService.getAllGames();
+
+    verify(gameRepository).findAll();
+    assertEquals(games, result);
+  }
 }

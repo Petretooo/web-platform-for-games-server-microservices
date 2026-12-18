@@ -1,6 +1,17 @@
 package tictactoe.utils;
 
+/**
+ * The mode a game of the platform is played in.
+ */
 public enum GameMode {
-	MULTIPLAYER,
-	SINGLEPLAYER
+
+  /**
+   * The game is played against another player.
+   */
+  MULTIPLAYER,
+
+  /**
+   * The game is played against the computer.
+   */
+  SINGLEPLAYER
 }

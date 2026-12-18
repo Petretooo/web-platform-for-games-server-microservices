@@ -1,7 +1,7 @@
 package tictactoe.model;
 
-import java.util.Set;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,17 +11,17 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-
-import org.hibernate.annotations.GenericGenerator;
-import org.springframework.hateoas.RepresentationModel;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
+import java.util.Set;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
+import org.springframework.hateoas.RepresentationModel;
 
+/**
+ * One standalone tic-tac-toe game. The HATEOAS {@link RepresentationModel} base is part of the
+ * wire contract: the entity serializes with its HATEOAS shape and must keep extending it.
+ */
 @Entity
 @Table(name = "tictactoe_game")
 @Setter
@@ -29,30 +29,43 @@ import lombok.Setter;
 @NoArgsConstructor
 public class TicTacToeGame extends RepresentationModel<TicTacToeGame> {
 
-	public static final String EMPTY_BOARD = ".........";
+  /**
+   * The board of a fresh game: nine empty cells.
+   */
+  public static final String EMPTY_BOARD = ".........";
 
-	@Id
-	@GeneratedValue(generator = "UUID")
-	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-	@Column(name = "game_id")
-	@JsonProperty
-	private String id;
-	
-	@Column
-	@JsonProperty
-	private String winnerUsername;
+  /**
+   * The id of the game.
+   */
+  @Id
+  @GeneratedValue(generator = "UUID")
+  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+  @Column(name = "game_id")
+  @JsonProperty
+  private String id;
 
-	// P1 fix: server-authoritative board state ('.' = empty cell). The board
-	// used to live only on the client and was shipped with every move, so any
-	// client could fabricate a winning position. Column added by Flyway V1.0.3
-	// with a matching NOT NULL DEFAULT.
-	@Column(nullable = false, length = 9)
-	@JsonProperty
-	private String board = EMPTY_BOARD;
+  /**
+   * The username of the winner; null while the game is undecided.
+   */
+  @Column @JsonProperty private String winnerUsername;
 
-	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
-	@JoinColumn(name = "game_id")
-	@JsonIgnore
-	private Set<TicTacToeGameUser> users;
+  // P1 fix: server-authoritative board state ('.' = empty cell). The board
+  // used to live only on the client and was shipped with every move, so any
+  // client could fabricate a winning position. Column added by Flyway V1.0.3
+  // with a matching NOT NULL DEFAULT.
 
+  /**
+   * The authoritative board of nine cells; '.' marks an empty square.
+   */
+  @Column(nullable = false, length = 9)
+  @JsonProperty
+  private String board = EMPTY_BOARD;
+
+  /**
+   * The users playing the game; never serialized.
+   */
+  @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+  @JoinColumn(name = "game_id")
+  @JsonIgnore
+  private Set<TicTacToeGameUser> users;
 }

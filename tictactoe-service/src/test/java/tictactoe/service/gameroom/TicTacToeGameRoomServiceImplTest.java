@@ -15,281 +15,276 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
-import org.assertj.core.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.web.client.RestTemplate;
-
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.User;
 import tictactoe.model.TicTacToeGame;
 import tictactoe.model.TicTacToeGameRoom;
 import tictactoe.model.TicTacToeGameUser;
 import tictactoe.model.TicTacToeGameUserId;
-import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
 import tictactoe.repository.gameroom.TicTacToeGameRoomRepository;
+import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
 import tictactoe.service.game.TicTacToeGameService;
 import tictactoe.utils.GameTitle;
 
 class TicTacToeGameRoomServiceImplTest {
 
-    private static final String SECOND_USER_PASSWORD = "12345679";
-	private static final String SECOND_USER_EMAIL = "second.user@gmail.com";
-	private static final String FIRST_USER_PASSWORD = "123456789";
-	private static final String FIRST_USER_EMAIL = "first.user@gmail.com";
-	private static final String SECOND_USER_ID = "second-user-id";
-	private static final String FIRST_USER_ID = "first-user-id";
-	private static final String SECOND_USER_SYMBOL_O = "O";
-	private static final String SECOND_USER = "John";
-	private static final String ROOM_NAME = "room-name";
-	private static final String TIC_TAC_TOE_GAME_ROOM_ONE_ID = "tic-tac-toe-game-room-one";
-	private static final String FIRST_USER_SYMBOL_X = "X";
-	private static final String FIRST_USER = "Peter";
-	private static final String TIC_TAC_TOE_GAME__FIRST_ID = "tic-tac-toe-first-game-id";
-	private static final String TIC_TAC_TOE_GAME_SECOND_ID = "tic-tac-toe-second-game-id";
-	
-	@Mock
-    private TicTacToeGameRoomRepository gameRoomRepository;
+  private static final String SECOND_USER_PASSWORD = "12345679";
+  private static final String SECOND_USER_EMAIL = "second.user@gmail.com";
+  private static final String FIRST_USER_PASSWORD = "123456789";
+  private static final String FIRST_USER_EMAIL = "first.user@gmail.com";
+  private static final String SECOND_USER_ID = "second-user-id";
+  private static final String FIRST_USER_ID = "first-user-id";
+  private static final String SECOND_USER_SYMBOL_O = "O";
+  private static final String SECOND_USER = "John";
+  private static final String ROOM_NAME = "room-name";
+  private static final String TIC_TAC_TOE_GAME_ROOM_ONE_ID = "tic-tac-toe-game-room-one";
+  private static final String FIRST_USER_SYMBOL_X = "X";
+  private static final String FIRST_USER = "Peter";
+  private static final String TIC_TAC_TOE_GAME__FIRST_ID = "tic-tac-toe-first-game-id";
+  private static final String TIC_TAC_TOE_GAME_SECOND_ID = "tic-tac-toe-second-game-id";
 
-    @Mock
-    private TicTacToeGameService gameService;
+  @Mock private TicTacToeGameRoomRepository gameRoomRepository;
 
-    @Mock
-    private RestTemplate restTemplate;
+  @Mock private TicTacToeGameService gameService;
 
-    // P1 fix: leaveGameRoom now deletes the join row explicitly via this repository.
-    @Mock
-    private TicTacToeGameUserRepository ticTacToeGameUserRepository;
+  @Mock private RestTemplate restTemplate;
 
-    @InjectMocks
-    private TicTacToeGameRoomServiceImpl gameRoomService;
+  // P1 fix: leaveGameRoom now deletes the join row explicitly via this repository.
+  @Mock private TicTacToeGameUserRepository ticTacToeGameUserRepository;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  @InjectMocks private TicTacToeGameRoomServiceImpl gameRoomService;
 
-    @Test
-    void shouldGetAllRooms() {
-    	
-    	TicTacToeGame firstGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
-    	TicTacToeGame secondGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME_SECOND_ID);
-    	
-    	TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(FIRST_USER);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(firstGame);
-    	gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    	gameRoomOne.setSecondUser(SECOND_USER);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
-    	
-    	TicTacToeGameRoom gameRoomTwo = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(FIRST_USER);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(secondGame);
-    	gameRoomOne.setGameRoomId("tic-tac-toe-game-room-two");
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle("TICTACTOE");
-    	gameRoomOne.setSecondUser(SECOND_USER);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
-    	
-    	
-        List<TicTacToeGameRoom> gameRooms = new ArrayList<>();
-        gameRooms.add(gameRoomOne);
-        gameRooms.add(gameRoomTwo);
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-        when(gameRoomRepository.findByActiveTrue()).thenReturn(gameRooms);
+  @Test
+  void shouldGetAllRooms() {
 
-        List<TicTacToeGameRoom> result = gameRoomService.getAllRooms();
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
+    TicTacToeGame secondGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME_SECOND_ID);
 
-        verify(gameRoomRepository).findByActiveTrue();
-        assertEquals(gameRooms, result);
-    }
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
+    gameRoomOne.setSecondUser(SECOND_USER);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-    @Test
-    void shouldGetGameRoom() {
-    	
-        TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+    TicTacToeGameRoom gameRoomTwo = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(secondGame);
+    gameRoomOne.setGameRoomId("tic-tac-toe-game-room-two");
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle("TICTACTOE");
+    gameRoomOne.setSecondUser(SECOND_USER);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-        when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    List<TicTacToeGameRoom> gameRooms = new ArrayList<>();
+    gameRooms.add(gameRoomOne);
+    gameRooms.add(gameRoomTwo);
 
-        TicTacToeGameRoom result = gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    when(gameRoomRepository.findByActiveTrue()).thenReturn(gameRooms);
 
-        verify(gameRoomRepository).findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-        assertEquals(gameRoom, result);
-    }
+    List<TicTacToeGameRoom> result = gameRoomService.getAllRooms();
 
-    @Test
-    void shouldCreateTicTacToeGameRoom() {
-    	
-    	TicTacToeGame firstGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
-    	
-    	TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(null);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(firstGame);
-    	gameRoomOne.setGameRoomId(null);
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    	gameRoomOne.setSecondUser(null);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
-    	
-        when(gameService.createGame()).thenReturn(firstGame);
-        when(gameRoomRepository.save(gameRoomOne)).thenReturn(gameRoomOne);
+    verify(gameRoomRepository).findByActiveTrue();
+    assertEquals(gameRooms, result);
+  }
 
-        TicTacToeGameRoom result = gameRoomService.createTicTacToeGameRoom(ROOM_NAME);
+  @Test
+  void shouldGetGameRoom() {
 
-        verify(gameService).createGame();
+    TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
 
-        assertNull(result.getFirstUser());
-        assertNull(result.getSecondUser());
-        assertNotNull(result.getGame());
-    }
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    @Test
-    void shouldDeleteGameRoom() {
-    	
-        gameRoomService.deleteGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    TicTacToeGameRoom result = gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
-        verify(gameRoomRepository).deleteById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-    }
+    verify(gameRoomRepository).findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    assertEquals(gameRoom, result);
+  }
 
-    @Test
-    void shouldJoinGameRoom() {
-    	
-        TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
-        firstUserDto.setUserId(FIRST_USER_ID);
-        firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
-        
-        TicTacToePlayerDto secondUserDto = new TicTacToePlayerDto();
-        secondUserDto.setUserId(SECOND_USER_ID);
-        secondUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
-        
-    	TicTacToeGame firstGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
-    	
-    	TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(FIRST_USER);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(firstGame);
-    	gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    	gameRoomOne.setSecondUser(SECOND_USER);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
-        
-        User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-        User secondUser = new User(SECOND_USER_ID, SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
+  @Test
+  void shouldCreateTicTacToeGameRoom() {
 
-        when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
-        when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
-        when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
-        when(restTemplate.getForObject(anyString(), eq(User.class), eq(SECOND_USER_ID))).thenReturn(secondUser);
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
 
-        gameRoomService.joinGameRoom(firstUserDto);
-        gameRoomService.joinGameRoom(secondUserDto);
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(null);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(null);
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
+    gameRoomOne.setSecondUser(null);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
+    when(gameService.createGame()).thenReturn(firstGame);
+    when(gameRoomRepository.save(gameRoomOne)).thenReturn(gameRoomOne);
 
-        verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    TicTacToeGameRoom result = gameRoomService.createTicTacToeGameRoom(ROOM_NAME);
 
-        assertEquals(2, gameRoomOne.getGame().getUsers().size());
-        assertEquals(FIRST_USER, gameRoomOne.getFirstUser());
-        assertEquals(SECOND_USER, gameRoomOne.getSecondUser());
-    }
+    verify(gameService).createGame();
 
-    @SuppressWarnings("deprecation")
-	@Test
-    void shouldLeaveGameRoom() {
-    	
-        User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-    	        
-        TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
-        firstUserDto.setUserId(FIRST_USER_ID);
-        firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-        
-        TicTacToePlayerDto secondUserDto = new TicTacToePlayerDto();
-        secondUserDto.setUserId(SECOND_USER_ID);
-        secondUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-        
-        TicTacToeGameUser ticTacToeGameUser = new TicTacToeGameUser();
-        TicTacToeGameUserId gameUserId = new TicTacToeGameUserId();
-        gameUserId.setUserId(FIRST_USER_ID);
-        gameUserId.setGameId(TIC_TAC_TOE_GAME__FIRST_ID);
-        ticTacToeGameUser.setTictactoeGameUserId(gameUserId);
-        
-    	TicTacToeGame firstGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
-    	
-    	Set<TicTacToeGameUser> setGameUsers = new HashSet<TicTacToeGameUser>();
-    	setGameUsers.add(ticTacToeGameUser);
-    	firstGame.setUsers(setGameUsers);
-    	
-    	TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(FIRST_USER_ID);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(firstGame);
-    	gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    	gameRoomOne.setSecondUser(SECOND_USER_ID);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
+    assertNull(result.getFirstUser());
+    assertNull(result.getSecondUser());
+    assertNotNull(result.getGame());
+  }
 
-    	
-        when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(Optional.of(gameRoomOne));
-        when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
-        // P1 fix: the join row must be deleted explicitly - the old
-        // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
-        when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
+  @Test
+  void shouldDeleteGameRoom() {
 
-        gameRoomService.leaveGameRoom(firstUserDto);
+    gameRoomService.deleteGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
-        verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
-        verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
+    verify(gameRoomRepository).deleteById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+  }
 
-        assertNull(gameRoomOne.getFirstUser());
-    }
+  @Test
+  void shouldJoinGameRoom() {
 
-    @Test
-    void shouldUpdateGameRoom() {
-    	
-    	TicTacToeGame firstGame = new TicTacToeGame();
-    	firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
-    	
-    	TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
-    	gameRoomOne.setActive(true);
-    	gameRoomOne.setFirstUser(FIRST_USER);
-    	gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
-    	gameRoomOne.setGame(firstGame);
-    	gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
-    	gameRoomOne.setGameRoomName(ROOM_NAME);
-    	gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    	gameRoomOne.setSecondUser(SECOND_USER);
-    	gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
 
-        when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(Optional.of(gameRoomOne));
-        when(gameService.getGame(firstGame.getId())).thenReturn(firstGame);
+    TicTacToePlayerDto secondUserDto = new TicTacToePlayerDto();
+    secondUserDto.setUserId(SECOND_USER_ID);
+    secondUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
 
-        gameRoomService.updateGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
 
-        verify(gameRoomRepository).findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
+    gameRoomOne.setSecondUser(SECOND_USER);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-        verify(gameService).getGame(firstGame.getId());
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    User secondUser =
+        new User(SECOND_USER_ID, SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
 
-        assertFalse(gameRoomOne.isActive());
-        assertEquals(FIRST_USER, firstGame.getWinnerUsername());
-    }
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+        .thenReturn(firstUser);
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(SECOND_USER_ID)))
+        .thenReturn(secondUser);
+
+    gameRoomService.joinGameRoom(firstUserDto);
+    gameRoomService.joinGameRoom(secondUserDto);
+
+    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+
+    assertEquals(2, gameRoomOne.getGame().getUsers().size());
+    assertEquals(FIRST_USER, gameRoomOne.getFirstUser());
+    assertEquals(SECOND_USER, gameRoomOne.getSecondUser());
+  }
+
+  @SuppressWarnings("deprecation")
+  @Test
+  void shouldLeaveGameRoom() {
+
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    TicTacToePlayerDto secondUserDto = new TicTacToePlayerDto();
+    secondUserDto.setUserId(SECOND_USER_ID);
+    secondUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    TicTacToeGameUser ticTacToeGameUser = new TicTacToeGameUser();
+    TicTacToeGameUserId gameUserId = new TicTacToeGameUserId();
+    gameUserId.setUserId(FIRST_USER_ID);
+    gameUserId.setGameId(TIC_TAC_TOE_GAME__FIRST_ID);
+    ticTacToeGameUser.setTictactoeGameUserId(gameUserId);
+
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
+
+    Set<TicTacToeGameUser> setGameUsers = new HashSet<TicTacToeGameUser>();
+    setGameUsers.add(ticTacToeGameUser);
+    firstGame.setUsers(setGameUsers);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER_ID);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
+    gameRoomOne.setSecondUser(SECOND_USER_ID);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
+
+    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(Optional.of(gameRoomOne));
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+        .thenReturn(firstUser);
+    // P1 fix: the join row must be deleted explicitly - the old
+    // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
+    when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
+
+    gameRoomService.leaveGameRoom(firstUserDto);
+
+    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
+
+    assertNull(gameRoomOne.getFirstUser());
+  }
+
+  @Test
+  void shouldUpdateGameRoom() {
+
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER);
+    gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoomOne.setGameRoomName(ROOM_NAME);
+    gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
+    gameRoomOne.setSecondUser(SECOND_USER);
+    gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
+
+    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(Optional.of(gameRoomOne));
+    when(gameService.getGame(firstGame.getId())).thenReturn(firstGame);
+
+    gameRoomService.updateGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
+
+    verify(gameRoomRepository).findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    verify(gameService).getGame(firstGame.getId());
+
+    assertFalse(gameRoomOne.isActive());
+    assertEquals(FIRST_USER, firstGame.getWinnerUsername());
+  }
 }

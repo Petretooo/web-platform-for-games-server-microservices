@@ -1,8 +1,6 @@
 package tictactoe.api;
 
 import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -11,50 +9,69 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import tictactoe.kafka.GameRecordProducerService;
 import tictactoe.model.TicTacToeGame;
 import tictactoe.service.game.TicTacToeGameService;
 
+/**
+ * The REST surface over the standalone tic-tac-toe games: a game is created, listed and read by
+ * its id. The handlers stay thin — the game service performs all the game logic.
+ */
 @RestController
 @RequestMapping("/api/v1/games/tictactoe")
 public class TicTacToeGameApi {
-	
-	String ENDPOINT = "/api/v1/games/tictactoe/";
 
-	@Autowired
-	private TicTacToeGameService gameService;
-	
-//	@Autowired
-//	private GameRecordProducerService gameRecordProducerService;
+  /**
+   * The service managing the tic-tac-toe games.
+   */
+  private final TicTacToeGameService gameService;
 
-	@GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<TicTacToeGame> getGame(@PathVariable String gameId) {
-		
-		TicTacToeGame game = this.gameService.getGame(gameId);
-		
-//		String endpointGet = ENDPOINT + gameId;
-//		gameRecordProducerService.sendGameRecord(endpointGet);
-		
-		return ResponseEntity.ok(game);
-	}
+  /**
+   * Constructs the controller over the game service.
+   *
+   * @param gameService the service managing the tic-tac-toe games
+   */
+  public TicTacToeGameApi(TicTacToeGameService gameService) {
 
-	@PostMapping
-	public ResponseEntity<String> createGame() {
-		
-		TicTacToeGame game = this.gameService.createGame();
-		
-//		gameRecordProducerService.sendGameRecord(ENDPOINT);
-		return new ResponseEntity<>(game.getId(), HttpStatus.CREATED);
-	}
+    this.gameService = gameService;
+  }
 
-	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<List<TicTacToeGame>> getRunningGames() {
+  /**
+   * Returns one game by its id.
+   *
+   * @param gameId the id of the game to load
+   * @return the game with the given id
+   */
+  @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<TicTacToeGame> getGame(@PathVariable String gameId) {
 
-		List<TicTacToeGame> games = this.gameService.getAllGames();
-		
-//		gameRecordProducerService.sendGameRecord(ENDPOINT);
-		return ResponseEntity.ok(games);
-	}
+    TicTacToeGame game = gameService.getGame(gameId);
+    return ResponseEntity.ok(game);
+  }
 
+  /**
+   * Creates a new empty game.
+   *
+   * @return the id of the created game
+   */
+  @PostMapping
+  public ResponseEntity<String> createGame() {
+
+    TicTacToeGame game = gameService.createGame();
+    String gameId = game.getId();
+
+    ResponseEntity<String> created = new ResponseEntity<>(gameId, HttpStatus.CREATED);
+    return created;
+  }
+
+  /**
+   * Returns every game.
+   *
+   * @return the list of all games
+   */
+  @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<TicTacToeGame>> getRunningGames() {
+
+    List<TicTacToeGame> games = gameService.getAllGames();
+    return ResponseEntity.ok(games);
+  }
 }

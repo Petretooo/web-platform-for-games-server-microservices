@@ -1,0 +1,70 @@
+package tictactoe.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import tictactoe.model.TicTacToeGame;
+import tictactoe.service.game.TicTacToeGameService;
+
+/**
+ * Unit tests for {@link TicTacToeGameApi}: every handler delegates to the game service and hands
+ * the result straight back; the creation handler answers CREATED with the new game's id.
+ */
+@ExtendWith(MockitoExtension.class)
+class TicTacToeGameApiTest {
+
+  private static final String GAME_ID = "game-1";
+
+  @Mock private TicTacToeGameService gameService;
+
+  @InjectMocks private TicTacToeGameApi controller;
+
+  @Test
+  void testGetGameDelegatesToTheService() {
+
+    TicTacToeGame game = new TicTacToeGame();
+    when(gameService.getGame(GAME_ID)).thenReturn(game);
+
+    ResponseEntity<TicTacToeGame> response = controller.getGame(GAME_ID);
+
+    verify(gameService).getGame(GAME_ID);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isSameAs(game);
+  }
+
+  @Test
+  void testCreateGameReturnsTheNewGameIdAsCreated() {
+
+    TicTacToeGame game = new TicTacToeGame();
+    game.setId(GAME_ID);
+    when(gameService.createGame()).thenReturn(game);
+
+    ResponseEntity<String> response = controller.createGame();
+
+    verify(gameService).createGame();
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(response.getBody()).isEqualTo(GAME_ID);
+  }
+
+  @Test
+  void testGetRunningGamesDelegatesToTheService() {
+
+    List<TicTacToeGame> games = List.of(new TicTacToeGame());
+    when(gameService.getAllGames()).thenReturn(games);
+
+    ResponseEntity<List<TicTacToeGame>> response = controller.getRunningGames();
+
+    verify(gameService).getAllGames();
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isSameAs(games);
+  }
+}

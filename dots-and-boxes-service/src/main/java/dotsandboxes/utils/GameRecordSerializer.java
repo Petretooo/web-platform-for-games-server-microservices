@@ -1,23 +1,34 @@
 package dotsandboxes.utils;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dotsandboxes.dto.GameRecord;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.serialization.Serializer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import dotsandboxes.dto.GameRecord;
-
+/**
+ * Kafka value serializer writing game records as JSON to the record topics. Referenced by class
+ * name from the Kafka producer configuration — the class name must not change.
+ */
 public class GameRecordSerializer implements Serializer<GameRecord> {
 
-	@Override
-	public byte[] serialize(String topic, GameRecord data) {
-		ObjectMapper mapper = new ObjectMapper();
-		try {
-			return mapper.writeValueAsBytes(data);
-		} catch (JsonProcessingException e) {
-			throw new SerializationException("Error serializing GameRecord", e);
-		}
-	}
+  /**
+   * JSON mapper writing the records.
+   */
+  private final ObjectMapper objectMapper = new ObjectMapper();
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public byte[] serialize(String topic, GameRecord data) {
+
+    byte[] recordBytes;
+    try {
+      recordBytes = objectMapper.writeValueAsBytes(data);
+    } catch (JsonProcessingException exception) {
+      throw new SerializationException("Error serializing GameRecord", exception);
+    }
+    return recordBytes;
+  }
 }

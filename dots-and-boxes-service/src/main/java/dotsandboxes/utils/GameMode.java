@@ -1,6 +1,14 @@
 package dotsandboxes.utils;
 
+/**
+ * The game modes of the platform: a game is played either against the service itself or against
+ * another player in a room.
+ */
 public enum GameMode {
-	MULTIPLAYER,
-	SINGLEPLAYER
+
+  /** A game played against another player in a room. */
+  MULTIPLAYER,
+
+  /** A game played without an opponent. */
+  SINGLEPLAYER
 }

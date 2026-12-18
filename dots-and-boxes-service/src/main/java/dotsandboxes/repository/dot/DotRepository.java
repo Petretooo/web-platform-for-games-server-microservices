@@ -1,9 +1,9 @@
 package dotsandboxes.repository.dot;
 
+import dotsandboxes.model.Dot;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import dotsandboxes.model.Dot;
-
-public interface DotRepository extends JpaRepository<Dot, String>{
-
-}
+/**
+ * The persistence access to the dots of the boards.
+ */
+public interface DotRepository extends JpaRepository<Dot, String> {}

@@ -1,34 +1,61 @@
 package dotsandboxes.kafka;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.stereotype.Component;
-
 import dotsandboxes.dto.GameRecord;
 import dotsandboxes.utils.GameMode;
 import dotsandboxes.utils.GameTitle;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
 
+/**
+ * The producer publishing one stats record per dots-and-boxes endpoint hit. Wire contract: the
+ * topic name, the record key and the record payload must not change.
+ */
 @Component
 public class GameRecordProducerService {
 
-	private static final String GAME_STATS_DATA_TOPIC = "dotsAndBoxesStatsDataTopic";
-	private static final String SUCCESS_STATUS = "SUCCESS";
+  /**
+   * The topic every dots-and-boxes stats record is published to. Wire contract: must not change.
+   */
+  static final String GAME_STATS_DATA_TOPIC = "dotsAndBoxesStatsDataTopic";
 
-	@Autowired
-	private KafkaTemplate<String, GameRecord> kafkaTemplate;
+  /**
+   * The record key every dots-and-boxes record is published under.
+   */
+  static final String DOTS_AND_BOXES_RECORD_KEY = "DOTSANDBOXES";
 
-	public void sendGameRecord(String endpoint) {
-		
-		String dotsAndBoxesKey = GameTitle.DOTSANDBOXES.name();
-		
-		GameRecord gameRecord = new GameRecord(
-				GameTitle.DOTSANDBOXES, 
-				GameMode.MULTIPLAYER, 
-				null, 
-				endpoint,
-				SUCCESS_STATUS);
-		
-		kafkaTemplate.send(GAME_STATS_DATA_TOPIC, dotsAndBoxesKey, gameRecord);
-	}
+  /**
+   * The status reported for a published record.
+   */
+  static final String SUCCESS_STATUS = "SUCCESS";
 
+  /**
+   * The producer sending the records.
+   */
+  private final KafkaTemplate<String, GameRecord> kafkaTemplate;
+
+  /**
+   * Constructs the producer over the Kafka template.
+   *
+   * @param kafkaTemplate the template publishing the records
+   */
+  public GameRecordProducerService(KafkaTemplate<String, GameRecord> kafkaTemplate) {
+
+    this.kafkaTemplate = kafkaTemplate;
+  }
+
+  /**
+   * Publishes one SUCCESS record for the given endpoint.
+   *
+   * @param endpoint the endpoint the record is published for
+   */
+  public void sendGameRecord(String endpoint) {
+
+    String dotsAndBoxesKey = GameTitle.DOTSANDBOXES.name();
+
+    GameRecord gameRecord =
+        new GameRecord(
+            GameTitle.DOTSANDBOXES, GameMode.MULTIPLAYER, null, endpoint, SUCCESS_STATUS);
+
+    kafkaTemplate.send(GAME_STATS_DATA_TOPIC, dotsAndBoxesKey, gameRecord);
+  }
 }

@@ -1,14 +1,5 @@
 package dotsandboxes.service.game;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import jakarta.persistence.EntityNotFoundException;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
 import dotsandboxes.model.Edge;
@@ -20,172 +11,328 @@ import dotsandboxes.repository.dot.DotRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
 import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import dotsandboxes.repository.gamebox.GameBoxRepository;
+import jakarta.persistence.EntityNotFoundException;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * The persistence operations on the dots-and-boxes games. Creating a game materialises the whole
+ * board: one box row per board box and four edges per box, wired to the dots of the board.
+ */
 @Service
 @Transactional
 public class GameServiceImpl implements GameService {
 
-	@Autowired
-	private BoxRepository boxRepository;
+  /**
+   * The message of the error raised for an unknown game id.
+   */
+  private static final String GAME_NOT_FOUND_MESSAGE = "Game not found: ";
 
-	@Autowired
-	private GameBoxRepository gameBoxRepository;
+  /**
+   * The render order of the top edge of a box.
+   */
+  private static final int TOP_EDGE_ORDER = 1;
 
-	@Autowired
-	private EdgeRepository edgeRepository;
+  /**
+   * The render order of the bottom edge of a box.
+   */
+  private static final int BOTTOM_EDGE_ORDER = 2;
 
-	@Autowired
-	private DotRepository dotRepository;
+  /**
+   * The render order of the left edge of a box.
+   */
+  private static final int LEFT_EDGE_ORDER = 3;
 
-	@Autowired
-	private DotsAndBoxesGameRepository gameRepository;
+  /**
+   * The render order of the right edge of a box.
+   */
+  private static final int RIGHT_EDGE_ORDER = 4;
 
-	@Override
-	public Game createGame() {
+  /**
+   * The index of the first letter of a dot coordinate inside a box name.
+   */
+  private static final int FIRST_DOT_LETTER_INDEX = 0;
 
-		Game game = saveGame();
+  /**
+   * The index of the first number of a dot coordinate inside a box name.
+   */
+  private static final int FIRST_DOT_NUMBER_INDEX = 1;
 
-		List<GameBox> gameBoxes = createBoxes(game);
+  /**
+   * The index of the second letter of a dot coordinate inside a box name.
+   */
+  private static final int SECOND_DOT_LETTER_INDEX = 2;
 
-		createEdges(gameBoxes, game.getId());
+  /**
+   * The index of the second number of a dot coordinate inside a box name.
+   */
+  private static final int SECOND_DOT_NUMBER_INDEX = 3;
 
-		return game;
-	}
+  /**
+   * The index of the third letter of a dot coordinate inside a box name.
+   */
+  private static final int THIRD_DOT_LETTER_INDEX = 4;
 
-	private void createEdges(List<GameBox> gameBoxes, String gameId) {
+  /**
+   * The index of the third number of a dot coordinate inside a box name.
+   */
+  private static final int THIRD_DOT_NUMBER_INDEX = 5;
 
-		List<Dot> dots = dotRepository.findAll();
+  /**
+   * The index of the fourth letter of a dot coordinate inside a box name.
+   */
+  private static final int FOURTH_DOT_LETTER_INDEX = 6;
 
-		List<Box> boxes = gameBoxes.stream().map(gameBox -> gameBox.getBox()).toList();
+  /**
+   * The index of the fourth number of a dot coordinate inside a box name.
+   */
+  private static final int FOURTH_DOT_NUMBER_INDEX = 7;
 
-		List<Edge> edges = new ArrayList<Edge>();
+  /**
+   * The repository persisting the boxes of the board.
+   */
+  private final BoxRepository boxRepository;
 
-		for (Box box : boxes) {
+  /**
+   * The repository persisting the box join rows of the games.
+   */
+  private final GameBoxRepository gameBoxRepository;
 
-			String gameBoxName = box.getBoxName();
+  /**
+   * The repository persisting the edges of the boards.
+   */
+  private final EdgeRepository edgeRepository;
 
-			String firstXAxisLetter = String.valueOf(gameBoxName.charAt(0));
-			String firstYAxisNumber = String.valueOf(gameBoxName.charAt(1));
+  /**
+   * The repository persisting the dots of the board.
+   */
+  private final DotRepository dotRepository;
 
-			Dot firstDot = dots.stream()
-					.filter(d -> d.getXAxis().equals(firstXAxisLetter) && d.getYAxis().equals(firstYAxisNumber))
-					.findFirst().orElseThrow();
+  /**
+   * The repository persisting the games.
+   */
+  private final DotsAndBoxesGameRepository gameRepository;
 
-			String secondXAxisLetter = String.valueOf(gameBoxName.charAt(2));
-			String secondYAxisNumber = String.valueOf(gameBoxName.charAt(3));
+  /**
+   * Constructs the game service over the five board repositories.
+   *
+   * @param boxRepository the repository persisting the boxes of the board
+   * @param gameBoxRepository the repository persisting the box join rows of the games
+   * @param edgeRepository the repository persisting the edges of the boards
+   * @param dotRepository the repository persisting the dots of the board
+   * @param gameRepository the repository persisting the games
+   */
+  public GameServiceImpl(
+      BoxRepository boxRepository,
+      GameBoxRepository gameBoxRepository,
+      EdgeRepository edgeRepository,
+      DotRepository dotRepository,
+      DotsAndBoxesGameRepository gameRepository) {
 
-			Dot secondDot = dots.stream()
-					.filter(d -> d.getXAxis().equals(secondXAxisLetter) && d.getYAxis().equals(secondYAxisNumber))
-					.findFirst().orElseThrow();
+    this.boxRepository = boxRepository;
+    this.gameBoxRepository = gameBoxRepository;
+    this.edgeRepository = edgeRepository;
+    this.dotRepository = dotRepository;
+    this.gameRepository = gameRepository;
+  }
 
-			String thirdXAxisLetter = String.valueOf(gameBoxName.charAt(4));
-			String thirdYAxisNumber = String.valueOf(gameBoxName.charAt(5));
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Game createGame() {
 
-			Dot thirdDot = dots.stream()
-					.filter(d -> d.getXAxis().equals(thirdXAxisLetter) && d.getYAxis().equals(thirdYAxisNumber))
-					.findFirst().orElseThrow();
+    Game game = saveGame();
 
-			String fourthXAxisLetter = String.valueOf(gameBoxName.charAt(6));
-			String fourthYAxisNumber = String.valueOf(gameBoxName.charAt(7));
+    List<GameBox> gameBoxes = createBoxes(game);
 
-			Dot fourthDot = dots.stream()
-					.filter(d -> d.getXAxis().equals(fourthXAxisLetter) && d.getYAxis().equals(fourthYAxisNumber))
-					.findFirst().orElseThrow();
+    createEdges(gameBoxes, game.getId());
 
+    return game;
+  }
 
-			Edge topEdge = new Edge();
-			topEdge.setBox(box);
-			topEdge.setEdgeAvailable(true);
-			topEdge.setFromDot(firstDot);
-			topEdge.setToDot(secondDot);
-			topEdge.setGameId(gameId);
-			topEdge.setOrderEdge(1);
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public Game getGame(String id) {
 
-			Edge bottomEdge = new Edge();
-			bottomEdge.setBox(box);
-			bottomEdge.setEdgeAvailable(true);
-			bottomEdge.setFromDot(thirdDot);
-			bottomEdge.setToDot(fourthDot);
-			bottomEdge.setGameId(gameId);
-			bottomEdge.setOrderEdge(2);
+    return this.gameRepository
+        .findById(id)
+        .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+  }
 
-			Edge leftEdge = new Edge();
-			leftEdge.setBox(box);
-			leftEdge.setEdgeAvailable(true);
-			leftEdge.setFromDot(firstDot);
-			leftEdge.setToDot(thirdDot);
-			leftEdge.setGameId(gameId);
-			leftEdge.setOrderEdge(3);
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void deleteGame(String id) {
 
-			Edge rightEdge = new Edge();
-			rightEdge.setBox(box);
-			rightEdge.setEdgeAvailable(true);
-			rightEdge.setFromDot(secondDot);
-			rightEdge.setToDot(fourthDot);
-			rightEdge.setGameId(gameId);
-			rightEdge.setOrderEdge(4);
+    this.gameRepository.deleteById(id);
+  }
 
-			edges.add(topEdge);
-			edges.add(bottomEdge);
-			edges.add(leftEdge);
-			edges.add(rightEdge);
-		}
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void updateGameWinner(String id, String username) {
 
-		edgeRepository.saveAll(edges);
-	}
+    Game game =
+        this.gameRepository
+            .findById(id)
+            .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+    game.setWinnerUsername(username);
+  }
 
-	private List<GameBox> createBoxes(Game game) {
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<Game> getAllGames() {
 
-		List<Box> boxes = boxRepository.findAll();
+    return this.gameRepository.findAll();
+  }
 
-		List<GameBox> gameBoxes = new ArrayList<GameBox>();
+  /**
+   * Wires the four edges of every box to the dots of the board and stores them.
+   *
+   * @param gameBoxes the box rows of the game
+   * @param gameId the id of the game the edges belong to
+   */
+  private void createEdges(List<GameBox> gameBoxes, String gameId) {
 
-		for (Box b : boxes) {
+    List<Dot> dots = dotRepository.findAll();
 
-			GameBoxId gameBoxId = new GameBoxId();
-			gameBoxId.setBoxId(b.getBoxId());
-			gameBoxId.setGameId(game.getId());
+    List<Box> boxes = gameBoxes.stream().map(GameBox::getBox).toList();
 
-			GameBox gameBox = new GameBox();
-			gameBox.setGameBoxId(gameBoxId);
-			gameBox.setBoxAvailable(true);
-			gameBox.setGame(game);
-			gameBox.setBox(b);
+    List<Edge> edges = new ArrayList<>();
 
-			gameBoxes.add(gameBox);
-		}
+    for (Box box : boxes) {
 
-		return gameBoxRepository.saveAll(gameBoxes);
-	}
+      edges.addAll(createBoxEdges(box, dots, gameId));
+    }
 
-	private Game saveGame() {
-		Game game = new Game();
-		this.gameRepository.save(game);
-		return game;
-	}
+    edgeRepository.saveAll(edges);
+  }
 
-	@Override
-	public Game getGame(String id) {
-		return this.gameRepository.findById(id)
-			.orElseThrow(() -> new EntityNotFoundException("Game not found: " + id));
-	}
+  /**
+   * Builds the top, bottom, left and right edge of one box, wired to the four dots encoded in its
+   * name.
+   *
+   * @param box the box whose edges are built
+   * @param dots every dot of the board
+   * @param gameId the id of the game the edges belong to
+   * @return the four edges of the box, in top, bottom, left, right order
+   */
+  private List<Edge> createBoxEdges(Box box, List<Dot> dots, String gameId) {
 
-	@Override
-	public void deleteGame(String id) {
-		this.gameRepository.deleteById(id);
-	}
+    String boxName = box.getBoxName();
 
-	@Override
-	public void updateGameWinner(String id, String username) {
+    Dot firstDot =
+        findDot(
+            dots, boxName.charAt(FIRST_DOT_LETTER_INDEX), boxName.charAt(FIRST_DOT_NUMBER_INDEX));
+    Dot secondDot =
+        findDot(
+            dots, boxName.charAt(SECOND_DOT_LETTER_INDEX), boxName.charAt(SECOND_DOT_NUMBER_INDEX));
+    Dot thirdDot =
+        findDot(
+            dots, boxName.charAt(THIRD_DOT_LETTER_INDEX), boxName.charAt(THIRD_DOT_NUMBER_INDEX));
+    Dot fourthDot =
+        findDot(
+            dots, boxName.charAt(FOURTH_DOT_LETTER_INDEX), boxName.charAt(FOURTH_DOT_NUMBER_INDEX));
 
-		Game game = this.gameRepository.findById(id)
-				.orElseThrow(() -> new EntityNotFoundException("Game not found: " + id));
-		game.setWinnerUsername(username);
-	}
+    List<Edge> boxEdges = new ArrayList<>();
 
-	@Override
-	public List<Game> getAllGames() {
-		return this.gameRepository.findAll();
-	}
+    boxEdges.add(createEdge(box, gameId, firstDot, secondDot, TOP_EDGE_ORDER));
+    boxEdges.add(createEdge(box, gameId, thirdDot, fourthDot, BOTTOM_EDGE_ORDER));
+    boxEdges.add(createEdge(box, gameId, firstDot, thirdDot, LEFT_EDGE_ORDER));
+    boxEdges.add(createEdge(box, gameId, secondDot, fourthDot, RIGHT_EDGE_ORDER));
 
+    return boxEdges;
+  }
+
+  /**
+   * Builds one undrawn edge of a box between two dots.
+   *
+   * @param box the box the edge bounds
+   * @param gameId the id of the game the edge belongs to
+   * @param fromDot the dot the edge starts at
+   * @param toDot the dot the edge ends at
+   * @param order the render order of the edge
+   * @return the built edge, not yet stored
+   */
+  private Edge createEdge(Box box, String gameId, Dot fromDot, Dot toDot, int order) {
+
+    Edge edge = new Edge();
+    edge.setBox(box);
+    edge.setEdgeAvailable(true);
+    edge.setFromDot(fromDot);
+    edge.setToDot(toDot);
+    edge.setGameId(gameId);
+    edge.setOrderEdge(order);
+    return edge;
+  }
+
+  /**
+   * Finds the board dot addressed by the given axis coordinates.
+   *
+   * @param dots every dot of the board
+   * @param xAxis the column coordinate (letter) of the dot
+   * @param yAxis the row coordinate (number) of the dot
+   * @return the dot with the given coordinates
+   */
+  private Dot findDot(List<Dot> dots, char xAxis, char yAxis) {
+
+    String xAxisLetter = String.valueOf(xAxis);
+    String yAxisNumber = String.valueOf(yAxis);
+
+    return dots.stream()
+        .filter(dot -> dot.getXAxis().equals(xAxisLetter) && dot.getYAxis().equals(yAxisNumber))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Creates one box row per board box of the game and stores them.
+   *
+   * @param game the game whose board is materialised
+   * @return the stored box rows of the game
+   */
+  private List<GameBox> createBoxes(Game game) {
+
+    List<Box> boxes = boxRepository.findAll();
+
+    List<GameBox> gameBoxes = new ArrayList<>();
+
+    for (Box box : boxes) {
+
+      GameBoxId gameBoxId = new GameBoxId();
+      gameBoxId.setBoxId(box.getBoxId());
+      gameBoxId.setGameId(game.getId());
+
+      GameBox gameBox = new GameBox();
+      gameBox.setGameBoxId(gameBoxId);
+      gameBox.setBoxAvailable(true);
+      gameBox.setGame(game);
+      gameBox.setBox(box);
+
+      gameBoxes.add(gameBox);
+    }
+
+    return gameBoxRepository.saveAll(gameBoxes);
+  }
+
+  /**
+   * Stores one empty game and returns it.
+   *
+   * @return the stored game
+   */
+  private Game saveGame() {
+
+    Game game = new Game();
+    this.gameRepository.save(game);
+    return game;
+  }
 }

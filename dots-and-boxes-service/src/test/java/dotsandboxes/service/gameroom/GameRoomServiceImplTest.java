@@ -9,17 +9,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
-
 import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.User;
 import dotsandboxes.model.Game;
@@ -29,146 +18,151 @@ import dotsandboxes.repository.gamebox.GameBoxRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import dotsandboxes.service.game.GameService;
 import dotsandboxes.utils.GameTitle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.web.client.RestTemplate;
 
 public class GameRoomServiceImplTest {
-	
-    private static final String FIRST_USER_ID = "firstUserId";
-    private static final String FIRST_USER = "firstUser";
-    private static final String FIRST_USER_EMAIL = "firstUserEmail";
-    private static final String FIRST_USER_PASSWORD = "firstUserPassword";
 
-	@Mock
-	private DotsAndBoxesGameRoomRepository gameRoomRepository;
+  private static final String FIRST_USER_ID = "firstUserId";
+  private static final String FIRST_USER = "firstUser";
+  private static final String FIRST_USER_EMAIL = "firstUserEmail";
+  private static final String FIRST_USER_PASSWORD = "firstUserPassword";
 
-	@Mock
-	private GameBoxRepository gameBoxRepository;
+  @Mock private DotsAndBoxesGameRoomRepository gameRoomRepository;
 
-	@Mock
-	private EdgeRepository edgeRepository;
+  @Mock private GameBoxRepository gameBoxRepository;
 
-	@Mock
-	private GameService gameService;
+  @Mock private EdgeRepository edgeRepository;
 
-	@Mock
-	private RestTemplate restTemplate;
+  @Mock private GameService gameService;
 
-	@InjectMocks
-	private GameRoomServiceImpl service;
+  @Mock private RestTemplate restTemplate;
 
-	@BeforeEach
-	public void setup() {
-		MockitoAnnotations.openMocks(this);
-	}
+  @InjectMocks private GameRoomServiceImpl service;
 
-	@Test
-	public void shouldGetAllRooms() {
+  @BeforeEach
+  public void setup() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-		List<GameRoom> rooms = new ArrayList<>();
-		when(gameRoomRepository.findByActiveTrue()).thenReturn(rooms);
+  @Test
+  public void shouldGetAllRooms() {
 
-		List<GameRoom> result = service.getAllRooms();
+    List<GameRoom> rooms = new ArrayList<>();
+    when(gameRoomRepository.findByActiveTrue()).thenReturn(rooms);
 
-		assertEquals(rooms, result);
-		verify(gameRoomRepository).findByActiveTrue();
-	}
+    List<GameRoom> result = service.getAllRooms();
 
-	@Test
-	public void shouldGetGameRoom() {
+    assertEquals(rooms, result);
+    verify(gameRoomRepository).findByActiveTrue();
+  }
 
-		String gameRoomId = "room1";
-		GameRoom gameRoom = new GameRoom();
-		when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+  @Test
+  public void shouldGetGameRoom() {
 
-		GameRoom result = service.getGameRoom(gameRoomId);
+    String gameRoomId = "room1";
+    GameRoom gameRoom = new GameRoom();
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
 
-		assertEquals(gameRoom, result);
-		verify(gameRoomRepository).findByGameRoomId(gameRoomId);
-	}
+    GameRoom result = service.getGameRoom(gameRoomId);
 
-	@Test
-	public void shouldCreateTicTacToeGameRoom() {
+    assertEquals(gameRoom, result);
+    verify(gameRoomRepository).findByGameRoomId(gameRoomId);
+  }
 
-		String gameRoomName = "Room 1";
-		GameRoom gameRoom = new GameRoom();
-		Game game = new Game();
-		when(gameService.createGame()).thenReturn(game);
-		when(gameRoomRepository.save(any(GameRoom.class))).thenReturn(gameRoom);
+  @Test
+  public void shouldCreateTicTacToeGameRoom() {
 
-		GameRoom result = service.createTicTacToeGameRoom(gameRoomName);
+    String gameRoomName = "Room 1";
+    GameRoom gameRoom = new GameRoom();
+    Game game = new Game();
+    when(gameService.createGame()).thenReturn(game);
+    when(gameRoomRepository.save(any(GameRoom.class))).thenReturn(gameRoom);
 
-		assertEquals(gameRoomName, result.getGameRoomName());
-		assertEquals(GameTitle.DOTSANDBOXES.name(), result.getGameTitle());
-		assertEquals(game, result.getGame());
-		assertTrue(result.isActive());
-		assertEquals("X", result.getFirstUserSymbol());
-		assertEquals("O", result.getSecondUserSymbol());
-		verify(gameService).createGame();
-		verify(gameRoomRepository).save(any(GameRoom.class));
-	}
+    GameRoom result = service.createTicTacToeGameRoom(gameRoomName);
 
-	@Test
-	public void shouldDeleteGameRoom() {
+    assertEquals(gameRoomName, result.getGameRoomName());
+    assertEquals(GameTitle.DOTSANDBOXES.name(), result.getGameTitle());
+    assertEquals(game, result.getGame());
+    assertTrue(result.isActive());
+    assertEquals("X", result.getFirstUserSymbol());
+    assertEquals("O", result.getSecondUserSymbol());
+    verify(gameService).createGame();
+    verify(gameRoomRepository).save(any(GameRoom.class));
+  }
 
-		String gameRoomId = "room1";
+  @Test
+  public void shouldDeleteGameRoom() {
 
-		service.deleteGameRoom(gameRoomId);
+    String gameRoomId = "room1";
 
-		verify(gameRoomRepository).deleteById(gameRoomId);
-	}
+    service.deleteGameRoom(gameRoomId);
 
-	@Test
-	public void shouldJoinGameRoomPlayerNotJoined() {
+    verify(gameRoomRepository).deleteById(gameRoomId);
+  }
 
-		String gameRoomId = "room1";
-		
-		GameRoom gameRoom = new GameRoom();
-		gameRoom.setGame(new Game());
-		gameRoom.setGameRoomId(gameRoomId);
-		gameRoom.setFirstUser(null);
-		gameRoom.setSecondUser(null);
-		when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+  @Test
+  public void shouldJoinGameRoomPlayerNotJoined() {
 
-		User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-		firstUser.setUserId(FIRST_USER_ID);
-		
-		when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
+    String gameRoomId = "room1";
 
-		DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
-		roomPlayerDto.setGameRoomId(gameRoomId);
-		roomPlayerDto.setUserId(FIRST_USER_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(new Game());
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(null);
+    gameRoom.setSecondUser(null);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
 
-		service.joinGameRoom(roomPlayerDto);
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
 
-		verify(gameRoomRepository).findByGameRoomId(gameRoomId);
-		verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
-	}
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+        .thenReturn(firstUser);
 
-	@Test
-	public void shouldLeaveGameRoomFirstUserLeaves() {
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
 
-		String gameRoomId = "room1";
-		
-		GameRoom gameRoom = new GameRoom();
-		gameRoom.setGame(new Game());
-		gameRoom.setGameRoomId(gameRoomId);
-		gameRoom.setFirstUser(null);
-		gameRoom.setSecondUser(null);
-		when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    service.joinGameRoom(roomPlayerDto);
 
-		User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-		firstUser.setUserId(FIRST_USER_ID);
+    verify(gameRoomRepository).findByGameRoomId(gameRoomId);
+    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+  }
 
-		when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
-		when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID))).thenReturn(firstUser);
+  @Test
+  public void shouldLeaveGameRoomFirstUserLeaves() {
 
-		DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
-		roomPlayerDto.setGameRoomId(gameRoomId);
-		roomPlayerDto.setUserId(FIRST_USER_ID);
+    String gameRoomId = "room1";
 
-		service.leaveGameRoom(roomPlayerDto);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(new Game());
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(null);
+    gameRoom.setSecondUser(null);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
 
-		verify(gameRoomRepository).findById(gameRoomId);
-		verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
-		assertNull(gameRoom.getFirstUser());
-	}
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+        .thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    service.leaveGameRoom(roomPlayerDto);
+
+    verify(gameRoomRepository).findById(gameRoomId);
+    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    assertNull(gameRoom.getFirstUser());
+  }
 }

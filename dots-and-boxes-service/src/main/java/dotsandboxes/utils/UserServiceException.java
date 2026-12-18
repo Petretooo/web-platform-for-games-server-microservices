@@ -1,14 +1,22 @@
 package dotsandboxes.utils;
 
-public class UserServiceException extends RuntimeException{
-	
-	/**
-	 * 
-	 */
-	private static final long serialVersionUID = 1L;
+/**
+ * The error raised when the user service could not be reached or failed to answer.
+ */
+public class UserServiceException extends RuntimeException {
 
-	public UserServiceException(String message) {
-		super(message);
-	}
+  /**
+   * The serialization version id of the exception.
+   */
+  private static final long serialVersionUID = 1L;
 
+  /**
+   * Constructs the exception carrying the failure message of the user service call.
+   *
+   * @param message the message describing why the user service call failed
+   */
+  public UserServiceException(String message) {
+
+    super(message);
+  }
 }

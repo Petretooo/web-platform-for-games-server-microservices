@@ -1,8 +1,8 @@
 package dotsandboxes.api;
 
+import dotsandboxes.model.Game;
+import dotsandboxes.service.game.GameService;
 import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,44 +12,66 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import dotsandboxes.model.Game;
-import dotsandboxes.service.game.GameService;
-
+/**
+ * The REST surface over the standalone dots-and-boxes games: a game is created, listed and read
+ * by its id. The handlers stay thin — the game service performs all the game logic.
+ */
 @RestController
 @RequestMapping("/api/v1/games/dotsandboxes")
 public class DotsAndBoxesApi {
-	
-	
-	@Autowired
-	private GameService gameService;
 
-	@GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<Game> getGame(@PathVariable String gameId) {
-		
-		Game game = this.gameService.getGame(gameId);
-		
-//		String endpointGet = ENDPOINT + gameId;
-//		gameRecordProducerService.sendGameRecord(endpointGet);
-		
-		return ResponseEntity.ok(game);
-	}
+  /**
+   * The service managing the dots-and-boxes games.
+   */
+  private final GameService gameService;
 
-	@PostMapping
-	public ResponseEntity<String> createGame() {
+  /**
+   * Constructs the controller over the game service.
+   *
+   * @param gameService the service managing the dots-and-boxes games
+   */
+  public DotsAndBoxesApi(GameService gameService) {
 
-		Game game = this.gameService.createGame();
-		
-//		gameRecordProducerService.sendGameRecord(ENDPOINT);
-		return new ResponseEntity<>(game.getId(), HttpStatus.CREATED);
-	}
+    this.gameService = gameService;
+  }
 
-	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<List<Game>> getRunningGames() {
+  /**
+   * Reads one game by its id.
+   *
+   * @param gameId the id of the game to read
+   * @return the game with the given id
+   */
+  @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<Game> getGame(@PathVariable String gameId) {
 
-		List<Game> games = this.gameService.getAllGames();
-		
-//		gameRecordProducerService.sendGameRecord(ENDPOINT);
-		return ResponseEntity.ok(games);
-	}
+    Game game = this.gameService.getGame(gameId);
 
+    return ResponseEntity.ok(game);
+  }
+
+  /**
+   * Creates one game with a fresh board.
+   *
+   * @return the id of the created game
+   */
+  @PostMapping
+  public ResponseEntity<String> createGame() {
+
+    Game game = this.gameService.createGame();
+
+    return new ResponseEntity<>(game.getId(), HttpStatus.CREATED);
+  }
+
+  /**
+   * Reads every stored game.
+   *
+   * @return all games
+   */
+  @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<Game>> getRunningGames() {
+
+    List<Game> games = this.gameService.getAllGames();
+
+    return ResponseEntity.ok(games);
+  }
 }

@@ -1,21 +1,41 @@
 package multiplayer.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lombok.ToString;
 import multiplayer.util.GameRoomStatus;
 
-@NoArgsConstructor
-@AllArgsConstructor
-@Getter
+/**
+ * One game try received from a room client over STOMP: who played, what was sent, when, and the
+ * status of the room message.
+ */
 @Setter
-@ToString
+@Getter
+@NoArgsConstructor
 public class GameRoomTryDto {
-	private String userId;
-	private String senderName;
-	private String message;
-	private String date;
-	private GameRoomStatus status;
+
+  /**
+   * The id of the user who played the try.
+   */
+  private String userId;
+
+  /**
+   * The name of the user who played the try.
+   */
+  private String senderName;
+
+  /**
+   * The try payload; null marks a lobby-only message.
+   */
+  private String message;
+
+  /**
+   * The date the try was sent.
+   */
+  private String date;
+
+  /**
+   * The status of the room message.
+   */
+  private GameRoomStatus status;
 }

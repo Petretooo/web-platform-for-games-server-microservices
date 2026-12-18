@@ -1,9 +1,16 @@
 package multiplayer.util;
 
+/**
+ * Raised when the hangman game service cannot be reached or fails a room lookup or game check.
+ */
 public class HangmanServiceException extends RuntimeException {
-	
-	public HangmanServiceException(String message) {
-		super(message);
-	}
 
+  /**
+   * Constructs the exception over the upstream failure message.
+   *
+   * @param message the message describing the upstream failure
+   */
+  public HangmanServiceException(String message) {
+    super(message);
+  }
 }

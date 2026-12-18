@@ -1,106 +1,66 @@
 package multiplayer.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import multiplayer.dto.GameRoomResultsDto;
+import multiplayer.dto.GameRoomTryDto;
+import multiplayer.dto.LobbyDto;
+import multiplayer.service.MultiplayerHangmanService;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.client.RestTemplate;
 
-import multiplayer.dto.GameRoomDto;
-import multiplayer.dto.GameRoomInfoDto;
-import multiplayer.dto.GameRoomResultsDto;
-import multiplayer.dto.GameRoomTryDto;
-import multiplayer.dto.LobbyDto;
-import multiplayer.util.HangmanServiceException;
-
+/**
+ * The STOMP surface of the hangman multiplayer service: game tries and lobby messages arrive on
+ * the {@code /message} destinations and are broadcast back on the room's topic. The handlers stay
+ * thin — the multiplayer service performs the room lookups, game checks and slot assignments.
+ */
 @Controller
 public class MultiplayerHangmanController {
 
-	@Autowired
-	private SimpMessagingTemplate simpMessagingTemplate;
-	
-	@Autowired
-	private RestTemplate restTemplate;
-	
-	@MessageMapping("/message/hangman/{gameRoomId}")
-	@SendTo("/hangman/{gameRoomId}")
-	public GameRoomResultsDto receiveHangmanTry(@DestinationVariable String gameRoomId, @Payload GameRoomTryDto message) {
-		
-		if(message.getMessage() == null) {
-			return new GameRoomResultsDto();
-		}
-		
-		GameRoomInfoDto room = null;
-		
-		try {
-			room = this.restTemplate
-					.getForEntity("http://localhost:8082/api/v1/multiplayer/hangman/{gameRoomId}", GameRoomInfoDto.class, gameRoomId).getBody();
-		} catch (Exception e) {
-			throw new HangmanServiceException(e.getMessage());
-		}
-		
-		GameRoomDto gameRoomDto = new GameRoomDto();
-		gameRoomDto.setGameRoomInfoDto(room);
-		gameRoomDto.setGameRoomTryDto(message);
-		
-		GameRoomResultsDto resultsDto = null;
-		
-		try {
-			resultsDto = this.restTemplate
-					.postForEntity("http://localhost:8082/api/v1/multiplayer/hangman/check/game", gameRoomDto, GameRoomResultsDto.class).getBody();
-		} catch (Exception e) {
-			throw new HangmanServiceException(e.getMessage());
-		}
-		
+  /**
+   * The service processing game tries and assigning lobby slots.
+   */
+  private final MultiplayerHangmanService multiplayerHangmanService;
 
+  /**
+   * Constructs the controller over the multiplayer service.
+   *
+   * @param multiplayerHangmanService the service processing tries and lobby messages
+   */
+  public MultiplayerHangmanController(MultiplayerHangmanService multiplayerHangmanService) {
+    this.multiplayerHangmanService = multiplayerHangmanService;
+  }
 
-		return resultsDto;
-	}
-	
-	@MessageMapping("/message/hangman/lobby/{gameRoomId}")
-	@SendTo("/hangman/public/lobby/{gameRoomId}")
-	public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+  /**
+   * Processes one game try received from a room client and returns the result to broadcast.
+   *
+   * @param gameRoomId the id of the room the try was sent to
+   * @param message the try received from a client
+   * @return the result broadcast back to the room
+   */
+  @MessageMapping("/message/hangman/{gameRoomId}")
+  @SendTo("/hangman/{gameRoomId}")
+  public GameRoomResultsDto receiveHangmanTry(
+      @DestinationVariable String gameRoomId, @Payload GameRoomTryDto message) {
 
-		// P1 fix: the old READY branch compared getFirstUserUsername() to ITSELF
-		// (always true -> firstUserStatus overwritten by whoever sent READY) and
-		// compared a status against a username; a null senderStatus NPEd. Slot
-		// assignment is now keyed on the sender's identity, and the constants
-		// lead every equalsIgnoreCase call so nulls cannot throw.
-		String senderStatus = message.getSenderStatus();
-		String senderUsername = message.getSenderUsername();
+    GameRoomResultsDto resultsDto = multiplayerHangmanService.processTry(gameRoomId, message);
+    return resultsDto;
+  }
 
-		if("JOIN".equalsIgnoreCase(senderStatus)) {
-			if(senderUsername == null) {
-				return message;
-			}
-			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-				// re-join (e.g. reconnect): refresh the sender's own slot status
-				message.setFirstUserStatus(senderStatus);
-			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-				message.setSecondUserStatus(senderStatus);
-			} else if(message.getFirstUserUsername() == null || message.getFirstUserUsername().isBlank()) {
-				message.setFirstUserUsername(senderUsername);
-				message.setFirstUserStatus(senderStatus);
-			} else if(message.getSecondUserUsername() == null || message.getSecondUserUsername().isBlank()) {
-				message.setSecondUserUsername(senderUsername);
-				message.setSecondUserStatus(senderStatus);
-			}
-			// room already full: the join is ignored
-		} else if("READY".equalsIgnoreCase(senderStatus)) {
-			if(senderUsername == null) {
-				return message;
-			}
-			if(senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-				message.setFirstUserStatus(senderStatus);
-			} else if(senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-				message.setSecondUserStatus(senderStatus);
-			}
-			// a sender occupying no slot cannot mark readiness
-		}
+  /**
+   * Assigns the sender of a lobby message to a lobby slot and returns it to broadcast. The room id
+   * in the destination routes the broadcast; the lobby state travels inside the message.
+   *
+   * @param gameRoomId the id of the lobby the message was sent to
+   * @param message the lobby message received from a client
+   * @return the lobby message broadcast back to the lobby
+   */
+  @MessageMapping("/message/hangman/lobby/{gameRoomId}")
+  @SendTo("/hangman/public/lobby/{gameRoomId}")
+  public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
 
-		return message;
-	}
+    LobbyDto assignedMessage = multiplayerHangmanService.assignLobbySlot(message);
+    return assignedMessage;
+  }
 }

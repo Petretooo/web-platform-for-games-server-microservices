@@ -4,27 +4,32 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * The result of one game try, broadcast back to the room: who ran out of tries, who won or lost,
+ * and whether the game ended in a draw.
+ */
 @Setter
 @Getter
 @NoArgsConstructor
 public class GameRoomResultsDto {
-	
-	private String userOutOfTriesId;
-	private String winnerId;
-	private String loserId;
-	private boolean isDraw;
-	
-	public GameRoomResultsDto(boolean isDraw) {
-		this.isDraw = isDraw;
-	}
-	
-	public GameRoomResultsDto(String userOutOfTriesId) {
-		this.userOutOfTriesId = userOutOfTriesId;
-	}
-	
-	public GameRoomResultsDto(String winnerId, String loserId) {
-		this.winnerId = winnerId;
-		this.loserId = loserId;
-		this.isDraw = false;
-	}
+
+  /**
+   * The id of the user who ran out of tries.
+   */
+  private String userOutOfTriesId;
+
+  /**
+   * The id of the winner, when the try decided the game.
+   */
+  private String winnerId;
+
+  /**
+   * The id of the loser, when the try decided the game.
+   */
+  private String loserId;
+
+  /**
+   * True when the try ended the game in a draw.
+   */
+  private boolean isDraw;
 }

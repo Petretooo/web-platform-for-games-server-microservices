@@ -1,129 +1,119 @@
 package security.api;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
-import security.config.SessionSecurityContextRepository;
 import security.dto.request.LoginForm;
 import security.dto.request.SignUpForm;
 import security.dto.response.JwtResponse;
 import security.dto.response.ResponseMessage;
-import security.model.Role;
-import security.model.User;
-import security.service.jwt.JwtProvider;
-import security.util.RoleEnum;
-import security.util.UserServiceException;
+import security.service.AuthService;
+import security.service.SignUpOutcome;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import java.util.HashSet;
-import java.util.Set;
-
-@CrossOrigin(origins = "*", maxAge = 3600)
+/**
+ * The authentication surface of the platform: sign-in issues the platform JWT, sign-up creates the
+ * user through the user service, and the context endpoint reports the current username. The
+ * endpoints stay thin — the authentication service performs the authentication, the registration
+ * and the context lookup.
+ */
+@CrossOrigin(origins = "*", maxAge = AuthApi.CROSS_ORIGIN_MAX_AGE_SECONDS)
 @RestController
 @RequestMapping("/api/auth")
 public class AuthApi {
 
-	@Autowired
-	AuthenticationManager authenticationManager;
-	
-	@Autowired
-	RestTemplate restTemplate;
+  /**
+   * The CORS preflight cache duration in seconds for the auth endpoints. Wire contract: the browser
+   * clients cache the preflight for this long; must not change.
+   */
+  static final long CROSS_ORIGIN_MAX_AGE_SECONDS = 3600L;
 
-	@Autowired
-	PasswordEncoder encoder;
+  /**
+   * The message template reporting a successful registration; the username fills the placeholder.
+   * Wire contract: the client shows this exact text; must not change.
+   */
+  static final String USER_REGISTERED_MESSAGE_TEMPLATE = "User %s is registered successfully!";
 
-	@Autowired
-	JwtProvider jwtProvider;
-	
-    @Autowired
-    private SessionSecurityContextRepository securityContextRepository;
+  /**
+   * The message refusing a registration whose username is already taken. Wire contract: the client
+   * shows this exact text; must not change.
+   */
+  static final String USERNAME_TAKEN_MESSAGE = "Fail -> Username is already taken!";
 
-	@PostMapping("/signin")
-	public ResponseEntity<?> authenticateUser(@RequestBody LoginForm loginRequest, HttpServletRequest request, HttpServletResponse response) {
+  /**
+   * The service authenticating sign-ins, registering sign-ups and reading the context.
+   */
+  private final AuthService authService;
 
-		Authentication authentication = authenticationManager.authenticate(
-				new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
-				
-		SecurityContext context = SecurityContextHolder.getContext();
-		context.setAuthentication(authentication);
-		
-		securityContextRepository.saveContext(context, request, response);
-		
-		String jwt = jwtProvider.generateJwtToken(authentication);
-		UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-				
-		User user = null;
-		
-		try {
-			// INTERNAL endpoint: public /api/v1/users/{username} no longer returns the password hash.
-			user = restTemplate.getForObject("http://user-service/api/v1/users/internal/{username}", User.class, userDetails.getUsername());
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
+  /**
+   * Constructs the controller over the authentication service.
+   *
+   * @param authService the service authenticating, registering and reading the context
+   */
+  public AuthApi(AuthService authService) {
+    this.authService = authService;
+  }
 
-		return ResponseEntity.ok(new JwtResponse(jwt, user.getUserId(), userDetails.getUsername(), userDetails.getAuthorities()));
-	}
+  /**
+   * Authenticates the login form and returns the platform JWT for the authenticated user.
+   *
+   * @param loginRequest the username and password pair sent by the client
+   * @param request the current HTTP request, used to locate the session
+   * @param response the current HTTP response, used to write the session cookie
+   * @return the 200 response carrying the JWT response
+   */
+  @PostMapping("/signin")
+  public ResponseEntity<JwtResponse> authenticateUser(
+      @RequestBody LoginForm loginRequest,
+      HttpServletRequest request,
+      HttpServletResponse response) {
 
-	@PostMapping("/signup")
-	public ResponseEntity<?> registerUser(@RequestBody SignUpForm signUpRequest) {
-		
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, signUpRequest.getUsername());
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		if(user == null) {
-			User newUser = new User(signUpRequest.getUsername(), signUpRequest.getEmail(),
-					encoder.encode(signUpRequest.getPassword()));
+    JwtResponse jwtResponse = authService.authenticateUser(loginRequest, request, response);
+    return ResponseEntity.ok(jwtResponse);
+  }
 
-			Set<Role> roles = new HashSet<>();
-			
-			roles.add(new Role(RoleEnum.ROLE_USER));
-						
-			try {
-				restTemplate.postForObject("http://user-service/api/v1/users", newUser, User.class);
-			} catch (Exception e) {
-				throw new UserServiceException(e.getMessage());
-			}
-			
-			return new ResponseEntity<>(
-					new ResponseMessage("User " + signUpRequest.getUsername() + " is registered successfully!"),
-					HttpStatus.OK);
-		} else {
-			return new ResponseEntity<>(new ResponseMessage("Fail -> Username is already taken!"),
-			HttpStatus.BAD_REQUEST);
-		}
-	}
-	
-	@GetMapping("/context/username")
-	public ResponseEntity<String> getContextUser(HttpServletRequest request, HttpServletResponse response) {
-		
-		Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-		try {
-			String username = ((UserDetails)principal).getUsername();
-			System.out.println(username);
-			return ResponseEntity.ok(username);
-		} catch (ClassCastException e) {
-			System.out.println("nullllllll");
-			return ResponseEntity.ok(null);
-		}
-	}
+  /**
+   * Registers the sign-up form through the user service and reports the outcome: a free username
+   * registers with a 200, a taken username is refused with a 400.
+   *
+   * @param signUpRequest the username, email and password chosen at sign-up
+   * @return the 200 or 400 response carrying the registration message
+   */
+  @PostMapping("/signup")
+  public ResponseEntity<ResponseMessage> registerUser(@RequestBody SignUpForm signUpRequest) {
+
+    SignUpOutcome signUpOutcome = authService.registerUser(signUpRequest);
+
+    boolean usernameTaken = signUpOutcome == SignUpOutcome.USERNAME_TAKEN;
+    if (usernameTaken) {
+      return new ResponseEntity<>(
+          new ResponseMessage(USERNAME_TAKEN_MESSAGE), HttpStatus.BAD_REQUEST);
+    }
+
+    String registeredMessage =
+        String.format(USER_REGISTERED_MESSAGE_TEMPLATE, signUpRequest.getUsername());
+    return new ResponseEntity<>(new ResponseMessage(registeredMessage), HttpStatus.OK);
+  }
+
+  /**
+   * Returns the username of the currently authenticated principal; a principal without user details
+   * yields a 200 with an empty body.
+   *
+   * @param request the current HTTP request
+   * @param response the current HTTP response
+   * @return the 200 response carrying the current username, or an empty body
+   */
+  @GetMapping("/context/username")
+  public ResponseEntity<String> getContextUser(
+      HttpServletRequest request, HttpServletResponse response) {
+
+    String username = authService.getCurrentUsername();
+    return ResponseEntity.ok(username);
+  }
 }

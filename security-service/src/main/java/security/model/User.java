@@ -1,53 +1,95 @@
 package security.model;
 
-import java.util.HashSet;
-import java.util.Set;
-
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
+import java.util.HashSet;
+import java.util.Set;
 import lombok.Data;
 import security.dto.RankingDto;
 import security.dto.UserStatsDto;
 
+/**
+ * The user of the platform as exchanged with the user service: the identity fields, the password
+ * hash and the roles. The stats and the ranking sets travel with the wire shape but stay transient
+ * for Java serialization.
+ */
 @Data
 public class User {
 
-	private String userId;
+  /**
+   * The id of the user, assigned by the user service.
+   */
+  private String userId;
 
-	private String username;
+  /**
+   * The username of the user; unique across the platform.
+   */
+  private String username;
 
-	private String email;
+  /**
+   * The email of the user.
+   */
+  private String email;
 
-	private String password;
+  /**
+   * The password hash of the user; only the internal endpoint returns it.
+   */
+  private String password;
 
-	private Set<Role> roles = new HashSet<>();
+  /**
+   * The roles granted to the user.
+   */
+  private Set<Role> roles = new HashSet<>();
 
-	private transient Set<UserStatsDto> userStats;
+  /**
+   * The statistics of the user; transient for Java serialization.
+   */
+  private transient Set<UserStatsDto> userStats;
 
-	private transient Set<RankingDto> rank;
-	
-	public User(String username, String email, String password) {
-		this.username = username;
-		this.email = email;
-		this.password = password;
-	}
-	
-    @JsonCreator
-    public User(@JsonProperty("userId") String userId,
-                @JsonProperty("username") String username,
-                @JsonProperty("email") String email,
-                @JsonProperty("password") String password,
-                @JsonProperty("roles") Set<Role> roles,
-                @JsonProperty("userStats") Set<UserStatsDto> userStats,
-                @JsonProperty("rank") Set<RankingDto> rank) {
-        this.userId = userId;
-        this.username = username;
-        this.email = email;
-        this.password = password;
-        this.roles = roles;
-        this.userStats = userStats;
-        this.rank = rank;
-    }
+  /**
+   * The ranking of the user; transient for Java serialization.
+   */
+  private transient Set<RankingDto> rank;
 
+  /**
+   * Constructs the user for creation: the identity fields carry the password hash already encoded.
+   *
+   * @param username the username chosen at sign-up
+   * @param email the email chosen at sign-up
+   * @param password the encoded password
+   */
+  public User(String username, String email, String password) {
+    this.username = username;
+    this.email = email;
+    this.password = password;
+  }
+
+  /**
+   * Constructs the user from the wire shape; the creator of the JSON contract.
+   *
+   * @param userId the id assigned by the user service
+   * @param username the username of the user
+   * @param email the email of the user
+   * @param password the password hash, present only on the internal endpoint
+   * @param roles the roles granted to the user
+   * @param userStats the statistics of the user
+   * @param rank the ranking of the user
+   */
+  @JsonCreator
+  public User(
+      @JsonProperty("userId") String userId,
+      @JsonProperty("username") String username,
+      @JsonProperty("email") String email,
+      @JsonProperty("password") String password,
+      @JsonProperty("roles") Set<Role> roles,
+      @JsonProperty("userStats") Set<UserStatsDto> userStats,
+      @JsonProperty("rank") Set<RankingDto> rank) {
+    this.userId = userId;
+    this.username = username;
+    this.email = email;
+    this.password = password;
+    this.roles = roles;
+    this.userStats = userStats;
+    this.rank = rank;
+  }
 }

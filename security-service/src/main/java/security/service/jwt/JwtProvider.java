@@ -1,15 +1,5 @@
 package security.service.jwt;
 
-import java.nio.charset.StandardCharsets;
-import java.security.Key;
-import java.util.Date;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Component;
-
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
@@ -17,68 +7,122 @@ import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SecurityException;
+import java.nio.charset.StandardCharsets;
+import java.security.Key;
+import java.util.Date;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
 import security.service.userdetails.UserPrinciple;
 
 /**
- * Issues and validates the platform JWTs (HS512, shared secret with api-gateway).
+ * Issues and validates the platform JWTs (HS512, shared secret with the api-gateway).
  *
- * platform.app.jwtExpiration is expressed in MILLISECONDS (86400000 = 24h).
- * The previous implementation multiplied it by 1000 again, which made tokens
- * valid for ~1000 days; that unit bug is fixed here.
+ * <p>platform.app.jwtExpiration is expressed in MILLISECONDS (86400000 = 24h). The previous
+ * implementation multiplied it by 1000 again, which made tokens valid for ~1000 days; that unit bug
+ * is fixed here.
  */
 @Component
 public class JwtProvider {
 
-	private static final Logger logger = LoggerFactory.getLogger(JwtProvider.class);
+  /**
+   * The signature algorithm of the platform tokens; the secret must be at least 512 bits.
+   */
+  private static final SignatureAlgorithm SIGNATURE_ALGORITHM = SignatureAlgorithm.HS512;
 
-	@Value("${platform.app.jwtSecret}")
-	private String jwtSecret;
+  /**
+   * The logger reporting the rejected tokens.
+   */
+  private static final Logger logger = LoggerFactory.getLogger(JwtProvider.class);
 
-	@Value("${platform.app.jwtExpiration}")
-	private long jwtExpiration;
+  /**
+   * The shared signing secret, overridden by JWT_SECRET in any real deployment.
+   */
+  @Value("${platform.app.jwtSecret}")
+  private String jwtSecret;
 
-	private Key getSigningKey() {
-		return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-	}
+  /**
+   * The token lifetime in milliseconds.
+   */
+  @Value("${platform.app.jwtExpiration}")
+  private long jwtExpiration;
 
-	public String generateJwtToken(Authentication authentication) {
+  /**
+   * Derives the signing key from the shared secret.
+   *
+   * @return the HS512 signing key
+   */
+  private Key getSigningKey() {
 
-		UserPrinciple userPrincipal = (UserPrinciple) authentication.getPrincipal();
+    Key signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+    return signingKey;
+  }
 
-		return Jwts.builder()
-				.setSubject(userPrincipal.getUsername())
-				.setIssuedAt(new Date())
-				.setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
-				.signWith(getSigningKey(), SignatureAlgorithm.HS512)
-				.compact();
-	}
+  /**
+   * Issues a token for the authenticated principal: subject = username, issued now, expiring after
+   * the configured lifetime.
+   *
+   * @param authentication the authentication whose principal carries the username
+   * @return the signed platform JWT
+   */
+  public String generateJwtToken(Authentication authentication) {
 
-	public boolean validateJwtToken(String authToken) {
-		try {
-			Jwts.parserBuilder()
-					.setSigningKey(getSigningKey())
-					.build()
-					.parseClaimsJws(authToken);
-			return true;
-		} catch (ExpiredJwtException e) {
-			logger.error("Expired JWT token -> Message: {}", e.getMessage());
-		} catch (UnsupportedJwtException e) {
-			logger.error("Unsupported JWT token -> Message: {}", e.getMessage());
-		} catch (MalformedJwtException e) {
-			logger.error("Invalid JWT token -> Message: {}", e.getMessage());
-		} catch (SecurityException | IllegalArgumentException e) {
-			logger.error("Invalid JWT signature or claims -> Message: {}", e.getMessage());
-		}
+    UserPrinciple userPrincipal = (UserPrinciple) authentication.getPrincipal();
 
-		return false;
-	}
+    Date issuedAt = new Date();
+    Date expiration = new Date(System.currentTimeMillis() + jwtExpiration);
 
-	public String getUserNameFromJwtToken(String token) {
-		return Jwts.parserBuilder()
-				.setSigningKey(getSigningKey())
-				.build()
-				.parseClaimsJws(token)
-				.getBody()
-				.getSubject();
-	}
+    String jwtToken =
+        Jwts.builder()
+            .setSubject(userPrincipal.getUsername())
+            .setIssuedAt(issuedAt)
+            .setExpiration(expiration)
+            .signWith(getSigningKey(), SIGNATURE_ALGORITHM)
+            .compact();
+    return jwtToken;
+  }
+
+  /**
+   * Validates a token against the signing key; every rejection is logged and reported as false.
+   *
+   * @param authToken the token carried by the request
+   * @return true when the token is valid, false otherwise
+   */
+  public boolean validateJwtToken(String authToken) {
+
+    try {
+      Jwts.parserBuilder().setSigningKey(getSigningKey()).build().parseClaimsJws(authToken);
+      return true;
+    } catch (ExpiredJwtException exception) {
+      logger.error("Expired JWT token -> Message: {}", exception.getMessage());
+    } catch (UnsupportedJwtException exception) {
+      logger.error("Unsupported JWT token -> Message: {}", exception.getMessage());
+    } catch (MalformedJwtException exception) {
+      logger.error("Invalid JWT token -> Message: {}", exception.getMessage());
+    } catch (SecurityException | IllegalArgumentException exception) {
+      logger.error("Invalid JWT signature or claims -> Message: {}", exception.getMessage());
+    }
+
+    return false;
+  }
+
+  /**
+   * Reads the username (the subject) out of a valid token.
+   *
+   * @param token the token carrying the subject
+   * @return the username the token was issued for
+   */
+  public String getUserNameFromJwtToken(String token) {
+
+    String username =
+        Jwts.parserBuilder()
+            .setSigningKey(getSigningKey())
+            .build()
+            .parseClaimsJws(token)
+            .getBody()
+            .getSubject();
+    return username;
+  }
 }

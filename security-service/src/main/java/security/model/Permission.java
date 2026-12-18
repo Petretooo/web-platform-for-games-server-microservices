@@ -2,12 +2,19 @@ package security.model;
 
 import lombok.Data;
 
+/**
+ * The permission attached to a role.
+ */
 @Data
-
 public class Permission {
 
+  /**
+   * The id of the permission, assigned by the user service.
+   */
+  private String permissionId;
 
-	private String permissionId;
-	private String permission;
-	
+  /**
+   * The name of the permission.
+   */
+  private String permission;
 }

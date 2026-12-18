@@ -1,6 +1,5 @@
 package security.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -8,65 +7,148 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
 import security.service.jwt.JwtAuthEntryPoint;
 import security.service.jwt.JwtAuthTokenFilter;
+import security.service.jwt.JwtProvider;
 
 /**
- * P3: migrated from the removed {@code WebSecurityConfigurerAdapter} (Spring
- * Security 5) to the Boot 3 / Security 6 component style: a
- * {@link SecurityFilterChain} bean plus an {@link AuthenticationManager}
- * built from the {@link AuthenticationConfiguration}.
+ * The security wiring of the platform: the JWT filter authenticates requests carrying a platform
+ * token, the auth and WebSocket endpoints stay public, and everything else requires an
+ * authentication. Migrated from the removed {@code WebSecurityConfigurerAdapter} (Spring Security
+ * 5) to the Boot 3 / Security 6 component style: a {@link SecurityFilterChain} bean plus an
+ * {@link AuthenticationManager} built from the {@link AuthenticationConfiguration}.
  *
- * The single {@code UserDetailsService} bean (UserDetailsServiceImpl) and the
- * {@link PasswordEncoder} bean below are picked up automatically by Boot's
- * AuthenticationManager auto-configuration, replacing the old
- * AuthenticationManagerBuilder override.
+ * <p>The single {@code UserDetailsService} bean (UserDetailsServiceImpl) and the
+ * {@link PasswordEncoder} bean below are picked up automatically by Boot's AuthenticationManager
+ * auto-configuration, replacing the old AuthenticationManagerBuilder override.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 public class WebSecurityConfig {
 
-	@Autowired
-	private JwtAuthEntryPoint unauthorizedHandler;
+  /**
+   * The URL patterns every client may reach without authentication: the auth endpoints, the
+   * WebSocket handshake paths and the public game rooms. Wire contract: must not change.
+   */
+  private static final String[] PUBLIC_URL_PATTERNS = {
+    "/api/auth/**",
+    "/ws/**",
+    "/chatroom/**",
+    "/hangman/**",
+    "/private-message/**",
+    "/message/**",
+    "/user/**",
+    "/private/**"
+  };
 
-	@Autowired
-	private SessionSecurityContextRepository securityContextRepository;
+  /**
+   * The entry point answering unauthenticated requests with 401.
+   */
+  private final JwtAuthEntryPoint unauthorizedHandler;
 
-	@Bean
-	public JwtAuthTokenFilter authenticationJwtTokenFilter() {
-		return new JwtAuthTokenFilter();
-	}
+  /**
+   * The repository persisting the security context into the session.
+   */
+  private final SessionSecurityContextRepository securityContextRepository;
 
-	@Bean
-	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
-	}
+  /**
+   * The provider validating the platform JWTs carried by the requests.
+   */
+  private final JwtProvider jwtProvider;
 
-	@Bean
-	public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
-		return configuration.getAuthenticationManager();
-	}
+  /**
+   * The user details service loading the user behind a validated token.
+   */
+  private final UserDetailsService userDetailsService;
 
-	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-		http.cors(cors -> { })
-				.csrf(csrf -> csrf.disable())
-				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/api/auth/**", "/ws/**", "/chatroom/**", "/hangman/**",
-								"/private-message/**", "/message/**", "/user/**", "/private/**")
-						.permitAll()
-						.anyRequest().authenticated())
-				.exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
-				.securityContext(sc -> sc.securityContextRepository(securityContextRepository));
+  /**
+   * Constructs the security wiring over its collaborators.
+   *
+   * @param unauthorizedHandler the entry point answering unauthenticated requests
+   * @param securityContextRepository the repository persisting contexts into sessions
+   * @param jwtProvider the provider validating the platform JWTs
+   * @param userDetailsService the service loading the user behind a validated token
+   */
+  public WebSecurityConfig(
+      JwtAuthEntryPoint unauthorizedHandler,
+      SessionSecurityContextRepository securityContextRepository,
+      JwtProvider jwtProvider,
+      UserDetailsService userDetailsService) {
+    this.unauthorizedHandler = unauthorizedHandler;
+    this.securityContextRepository = securityContextRepository;
+    this.jwtProvider = jwtProvider;
+    this.userDetailsService = userDetailsService;
+  }
 
-		http.addFilterBefore(authenticationJwtTokenFilter(), UsernamePasswordAuthenticationFilter.class);
+  /**
+   * Creates the filter authenticating requests carrying a platform JWT.
+   *
+   * @return the JWT filter registered before the username/password filter
+   */
+  @Bean
+  public JwtAuthTokenFilter authenticationJwtTokenFilter() {
 
-		return http.build();
-	}
+    JwtAuthTokenFilter jwtAuthTokenFilter = new JwtAuthTokenFilter(jwtProvider, userDetailsService);
+    return jwtAuthTokenFilter;
+  }
+
+  /**
+   * Creates the encoder hashing the passwords before they are stored or matched.
+   *
+   * @return the BCrypt encoder used by the authentication service
+   */
+  @Bean
+  public PasswordEncoder passwordEncoder() {
+
+    PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    return passwordEncoder;
+  }
+
+  /**
+   * Exposes the authentication manager built from the auto-configured user details service.
+   *
+   * @param configuration the authentication configuration of the application
+   * @return the manager authenticating the login forms
+   * @throws Exception when the manager cannot be built
+   */
+  @Bean
+  public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration)
+      throws Exception {
+
+    AuthenticationManager authenticationManager = configuration.getAuthenticationManager();
+    return authenticationManager;
+  }
+
+  /**
+   * Builds the filter chain: CORS and CSRF off, the public endpoints open, every other request
+   * authenticated, the session repository persisting the context and the JWT filter running before
+   * the username/password filter.
+   *
+   * @param http the security configuration of the application
+   * @return the filter chain applied to every request
+   * @throws Exception when the chain cannot be built
+   */
+  @Bean
+  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+
+    http.cors(cors -> {})
+        .csrf(csrf -> csrf.disable())
+        .authorizeHttpRequests(
+            auth ->
+                auth.requestMatchers(PUBLIC_URL_PATTERNS).permitAll().anyRequest().authenticated())
+        .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
+        .securityContext(sc -> sc.securityContextRepository(securityContextRepository));
+
+    JwtAuthTokenFilter jwtAuthTokenFilter = authenticationJwtTokenFilter();
+    http.addFilterBefore(jwtAuthTokenFilter, UsernamePasswordAuthenticationFilter.class);
+
+    SecurityFilterChain securityFilterChain = http.build();
+    return securityFilterChain;
+  }
 }

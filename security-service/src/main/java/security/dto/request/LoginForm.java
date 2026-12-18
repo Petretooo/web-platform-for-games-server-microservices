@@ -1,24 +1,22 @@
 package security.dto.request;
 
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * The sign-in request: the username and the plain password typed at the login form.
+ */
+@Getter
+@Setter
 public class LoginForm {
-	
-    private String username;
 
-    private String password;
+  /**
+   * The username typed at the login form.
+   */
+  private String username;
 
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
+  /**
+   * The plain password typed at the login form.
+   */
+  private String password;
 }

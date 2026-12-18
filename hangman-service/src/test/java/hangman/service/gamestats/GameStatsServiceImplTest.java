@@ -1,122 +1,164 @@
 package hangman.service.gamestats;
 
-import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import java.time.LocalDate;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 
 import hangman.model.HangmanGame;
 import hangman.model.HangmanGameStats;
 import hangman.repository.gamestats.GameStatsDao;
 import hangman.service.game.HangmanGameService;
 import hangman.util.GameStatus;
+import jakarta.persistence.EntityNotFoundException;
+import java.time.LocalDate;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 class GameStatsServiceImplTest {
-	
-    @Mock
-    private GameStatsDao gameStatsDao;
 
-    @Mock
-    private HangmanGameService gameService;
+  private static final String GAME_ID = "gameId";
+  private static final String GAME_STATS_ID = "gameStatsId";
 
-    @InjectMocks
-    private GameStatsServiceImpl gameStatsService;
+  private static final String NOT_FOUND_MESSAGE = "Game stats not found: " + GAME_STATS_ID;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  private static final String WIN_RESULT = "win";
+  private static final String GAME_OVER_RESULT = "gameover";
 
-    @Test
-    void shouldGetGameStats() {
+  private static final int NUMBER_TRIES_3 = 3;
+  private static final int NUMBER_TRIES_2 = 2;
 
-        String gameId = "gameId";
-        HangmanGameStats expectedStats = new HangmanGameStats();
+  private static final int EXPECTED_WRONG_TRIES_3 = 2;
+  private static final int EXPECTED_WRONG_TRIES_2 = 3;
 
-        when(gameStatsDao.findByGameId(gameId)).thenReturn(expectedStats);
+  @Mock private GameStatsDao gameStatsDao;
 
-        HangmanGameStats result = gameStatsService.getGameStats(gameId);
+  @Mock private HangmanGameService gameService;
 
-        assertNotNull(result);
-        assertEquals(expectedStats, result);
-    }
+  @InjectMocks private GameStatsServiceImpl gameStatsService;
 
-    @Test
-    void shouldSaveGameStats() {
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-        HangmanGame game = new HangmanGame();
-        HangmanGameStats expectedStats = new HangmanGameStats();
-        expectedStats.setGameStart(LocalDate.now());
-        expectedStats.setGame(game);
+  @Test
+  void shouldGetGameStats() {
 
-        HangmanGameStats result = gameStatsService.saveGameStats(game);
+    HangmanGameStats expectedStats = new HangmanGameStats();
 
-        verify(gameStatsDao, times(1)).save(expectedStats);
+    when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(expectedStats);
 
-        assertNotNull(result);
-        assertEquals(expectedStats, result);
-    }
+    HangmanGameStats result = gameStatsService.getGameStats(GAME_ID);
 
-    @Test
-    void shouldDeleteGameStats() {
+    assertNotNull(result);
+    assertEquals(expectedStats, result);
+  }
 
-        String gameStatsId = "gameStatsId";
-        HangmanGameStats stat = new HangmanGameStats();
-        when(gameStatsDao.findById(gameStatsId)).thenReturn(Optional.of(stat));
+  @Test
+  void shouldSaveGameStats() {
 
-        gameStatsService.deleteGameStats(gameStatsId);
+    HangmanGame game = new HangmanGame();
 
-        verify(gameStatsDao, times(1)).delete(stat);
-    }
+    // The stats entity is value-compared (@Data equals), so the saved object matches the
+    // expected start and game even though the service builds it internally.
+    HangmanGameStats expectedStats = new HangmanGameStats();
+    expectedStats.setGameStart(LocalDate.now());
+    expectedStats.setGame(game);
 
-    @Test
-    void shouldUpdateGameStats() {
+    HangmanGameStats result = gameStatsService.saveGameStats(game);
 
-        String gameId = "gameId";
-        HangmanGameStats gameStat = new HangmanGameStats();
-        HangmanGame game = new HangmanGame();
-        game.setNumberTries(3);
+    verify(gameStatsDao, times(1)).save(expectedStats);
 
-        when(gameService.resultWord(gameId)).thenReturn("win");
-        when(gameStatsDao.findByGameId(gameId)).thenReturn(gameStat);
-        when(gameService.getGame(gameId)).thenReturn(game);
+    assertNotNull(result);
+    assertEquals(expectedStats, result);
+  }
 
-        HangmanGameStats result = gameStatsService.updateGameStats(gameId);
+  @Test
+  void shouldDeleteGameStats() {
 
-        assertNotNull(result);
-        assertEquals(LocalDate.now(), result.getGameEnd());
-        assertEquals(2, result.getWrongTries());
-        assertEquals(true, result.isWordFound());
-    }
+    HangmanGameStats stat = new HangmanGameStats();
+    when(gameStatsDao.findById(GAME_STATS_ID)).thenReturn(Optional.of(stat));
 
-    @Test
-    void shouldUpdateGameStatsByStatus() {
-    	
-        String gameId = "gameId";
-        GameStatus status = GameStatus.START;
-        HangmanGameStats gameStat = new HangmanGameStats();
-        HangmanGame game = new HangmanGame();
-        game.setNumberTries(2);
+    gameStatsService.deleteGameStats(GAME_STATS_ID);
 
-        when(gameStatsDao.findByGameId(gameId)).thenReturn(gameStat);
-        when(gameService.getGame(gameId)).thenReturn(game);
+    verify(gameStatsDao, times(1)).delete(stat);
+  }
 
-        HangmanGameStats result = gameStatsService.updateGameStatsBuStatus(gameId, status);
+  @Test
+  void shouldThrowWhenDeleteGameStatsMissing() {
 
-        assertNotNull(result);
-        assertEquals(LocalDate.now(), result.getGameEnd());
-        assertEquals(3, result.getWrongTries());
-        assertEquals(false, result.isWordFound());
-        assertEquals(GameStatus.START.name(), result.getGameResult());
-    }
+    when(gameStatsDao.findById(GAME_STATS_ID)).thenReturn(Optional.empty());
+
+    EntityNotFoundException exception =
+        assertThrows(
+            EntityNotFoundException.class, () -> gameStatsService.deleteGameStats(GAME_STATS_ID));
+
+    assertEquals(NOT_FOUND_MESSAGE, exception.getMessage());
+  }
+
+  @Test
+  void shouldUpdateGameStatsWhenWon() {
+
+    HangmanGameStats gameStat = new HangmanGameStats();
+    HangmanGame game = new HangmanGame();
+    game.setNumberTries(NUMBER_TRIES_3);
+
+    when(gameService.resultWord(GAME_ID)).thenReturn(WIN_RESULT);
+    when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
+    when(gameService.getGame(GAME_ID)).thenReturn(game);
+
+    HangmanGameStats result = gameStatsService.updateGameStats(GAME_ID);
+
+    assertNotNull(result);
+    assertEquals(LocalDate.now(), result.getGameEnd());
+    assertEquals(EXPECTED_WRONG_TRIES_3, result.getWrongTries());
+    assertEquals(true, result.isWordFound());
+    assertEquals(GameStatus.WON.name(), result.getGameResult());
+  }
+
+  @Test
+  void shouldUpdateGameStatsWhenLost() {
+
+    HangmanGameStats gameStat = new HangmanGameStats();
+    HangmanGame game = new HangmanGame();
+    game.setNumberTries(NUMBER_TRIES_3);
+
+    when(gameService.resultWord(GAME_ID)).thenReturn(GAME_OVER_RESULT);
+    when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
+    when(gameService.getGame(GAME_ID)).thenReturn(game);
+
+    HangmanGameStats result = gameStatsService.updateGameStats(GAME_ID);
+
+    assertNotNull(result);
+    assertEquals(EXPECTED_WRONG_TRIES_3, result.getWrongTries());
+    assertEquals(false, result.isWordFound());
+    assertEquals(GameStatus.LOST.name(), result.getGameResult());
+  }
+
+  @Test
+  void shouldUpdateGameStatsByStatus() {
+
+    GameStatus status = GameStatus.START;
+    HangmanGameStats gameStat = new HangmanGameStats();
+    HangmanGame game = new HangmanGame();
+    game.setNumberTries(NUMBER_TRIES_2);
+
+    when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
+    when(gameService.getGame(GAME_ID)).thenReturn(game);
+
+    HangmanGameStats result = gameStatsService.updateGameStatsBuStatus(GAME_ID, status);
+
+    assertNotNull(result);
+    assertEquals(LocalDate.now(), result.getGameEnd());
+    assertEquals(EXPECTED_WRONG_TRIES_2, result.getWrongTries());
+    assertEquals(false, result.isWordFound());
+    assertEquals(GameStatus.START.name(), result.getGameResult());
+  }
 }

@@ -1,67 +1,99 @@
 package hangman.service.word;
 
+import hangman.model.Word;
+import hangman.repository.word.WordDao;
 import java.util.List;
 import java.util.Random;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import hangman.model.Word;
-import hangman.repository.word.WordDao;
-import lombok.AllArgsConstructor;
-
+/**
+ * The hangman word pool: the words are read page by page for the wire, one random word is drawn
+ * for every new game, and words are created and removed by their name.
+ */
 @Service
-@AllArgsConstructor
 @Transactional
 public class WordServiceImpl implements WordService {
 
-	@Autowired
-	private WordDao wordDao;
-	
-	private static final int PAGE_SIZE = 10;
+  /**
+   * The number of words every page of the pool carries. Wire contract of the pagination: must not
+   * change.
+   */
+  static final int PAGE_SIZE = 10;
 
-	@Override
-	public Word randomWordGenerator() {
-		Random random = new Random();
-		Word[] WORDSARR = new Word[findAllWords().size()];
-		WORDSARR = findAllWords().toArray(WORDSARR);
-		return WORDSARR[random.nextInt(findAllWords().size())];
-	}
+  /**
+   * The property the words of a page are ordered by. Wire contract: must not change.
+   */
+  static final String WORD_NAME_PROPERTY = "wordName";
 
-	@Override
-	public Word saveWord(String word, int levelDif) {
-		Word w = new Word();
-		w.setWordName(word);
-		w.setLevelDifficulty(levelDif);
-		return wordDao.save(w);
-	}
+  /**
+   * The data-access object persisting and reading the words.
+   */
+  private final WordDao wordDao;
 
-	@Override
-	public void deleteWord(String word) {
-		Word w = wordDao.findBywordName(word);
-		wordDao.delete(w);
-	}
+  /**
+   * Constructs the service over the word DAO.
+   *
+   * @param wordDao the data-access object persisting and reading the words
+   */
+  public WordServiceImpl(WordDao wordDao) {
 
-	@Override
-	public List<Word> findAllWords() {
-		return  wordDao.findAll();
-	}
+    this.wordDao = wordDao;
+  }
 
-	@Override
-	public List<Word> findByPage(int page) {
-		Pageable pageWords = PageRequest.of(page-1, PAGE_SIZE, Sort.by("wordName"));
-		
-		return wordDao.findAll(pageWords).toList();
-	}
+  @Override
+  public Word randomWordGenerator() {
 
-	@Override
-	public long numberPages() {
-		long wordCount = wordDao.count();
-		return wordCount % PAGE_SIZE == 0 ? wordCount / PAGE_SIZE : wordCount / PAGE_SIZE + 1;
-	}
+    List<Word> words = findAllWords();
 
+    Random random = new Random();
+    return words.get(random.nextInt(words.size()));
+  }
+
+  @Override
+  public Word saveWord(String word, int levelDif) {
+
+    Word savedWord = new Word();
+    savedWord.setWordName(word);
+    savedWord.setLevelDifficulty(levelDif);
+
+    return wordDao.save(savedWord);
+  }
+
+  @Override
+  public void deleteWord(String word) {
+
+    Word existingWord = wordDao.findBywordName(word);
+    wordDao.delete(existingWord);
+  }
+
+  @Override
+  public List<Word> findAllWords() {
+
+    return wordDao.findAll();
+  }
+
+  @Override
+  public List<Word> findByPage(int page) {
+
+    Pageable pageWords = PageRequest.of(page - 1, PAGE_SIZE, Sort.by(WORD_NAME_PROPERTY));
+
+    return wordDao.findAll(pageWords).toList();
+  }
+
+  @Override
+  public long numberPages() {
+
+    long wordCount = wordDao.count();
+
+    boolean exactFit = wordCount % PAGE_SIZE == 0;
+    if (exactFit) {
+      return wordCount / PAGE_SIZE;
+    }
+
+    return wordCount / PAGE_SIZE + 1;
+  }
 }

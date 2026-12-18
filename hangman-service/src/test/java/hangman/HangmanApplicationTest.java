@@ -1,0 +1,95 @@
+package hangman;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import hangman.repository.game.GameRepository;
+import hangman.repository.game.HangmanGameDao;
+import hangman.repository.gameroom.HangmanGameRoomRepository;
+import hangman.repository.gamestats.GameStatsDao;
+import hangman.repository.rank.RankingDao;
+import hangman.repository.symbol.SymbolDao;
+import hangman.repository.userstats.UserStatsDao;
+import hangman.repository.word.WordDao;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.TestPropertySource;
+
+/**
+ * Boots the hangman application context and verifies the core beans are wired.
+ *
+ * <p>The run is hermetic: the JDBC/JPA/Flyway auto-configurations are excluded because the
+ * application.yml points at a MySQL database that is not up in the test environment, the eight
+ * repository and DAO types the services need are mocked (the mock on the DAO interfaces replaces the
+ * implementation beans, so their injected EntityManagers are never needed), and the Kafka listener
+ * is not auto-started because no broker is up either.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestPropertySource(
+    properties = {
+      "eureka.client.enabled=false",
+      "spring.kafka.listener.auto-startup=false",
+      "spring.autoconfigure.exclude="
+          + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
+          + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
+          + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration,"
+          + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"
+    })
+class HangmanApplicationTest {
+
+  private static final String[] EXPECTED_BEAN_NAMES = {
+    "hangmanApplication",
+    "hangmanGameApi",
+    "multiplayerHangmanApi",
+    "wordApi",
+    "rankApi",
+    "gameStatsApi",
+    "alphabetApi",
+    "hangmanGameServiceImpl",
+    "hangmanGameRoomServiceImpl",
+    "hangmanMultiplayerServiceImpl",
+    "wordServiceImpl",
+    "rankServiceImpl",
+    "gameStatsServiceImpl",
+    "userStatsServiceImpl",
+    "alphabetServiceImpl",
+    "gameRecordProducerService",
+    "statusListener",
+    "restTemplateConfig"
+  };
+
+  @MockBean private GameRepository gameRepository;
+
+  @MockBean private HangmanGameDao hangmanGameDao;
+
+  @MockBean private HangmanGameRoomRepository hangmanGameRoomRepository;
+
+  @MockBean private GameStatsDao gameStatsDao;
+
+  @MockBean private RankingDao rankingDao;
+
+  @MockBean private UserStatsDao userStatsDao;
+
+  @MockBean private WordDao wordDao;
+
+  @MockBean private SymbolDao symbolDao;
+
+  @Autowired private ApplicationContext applicationContext;
+
+  @Test
+  void shouldStartTheApplicationContext() {
+
+    assertNotNull(applicationContext);
+  }
+
+  @Test
+  void shouldWireEveryCoreBean() {
+
+    for (String beanName : EXPECTED_BEAN_NAMES) {
+      assertTrue(applicationContext.containsBean(beanName), "Missing bean: " + beanName);
+    }
+  }
+}

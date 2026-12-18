@@ -1,12 +1,16 @@
 package hangman.repository.symbol;
 
-import java.util.List;
-
 import hangman.model.Symbol;
 
+/**
+ * The hand-written data access over the tried letters of the hangman games.
+ */
 public interface SymbolDao {
-	public Symbol get(String id);
-	public void remove(String id);
-	public List<Symbol> getAll();
-	public void save(Symbol entity);
+
+  /**
+   * Persists one tried letter.
+   *
+   * @param entity the tried letter to persist
+   */
+  void save(Symbol entity);
 }

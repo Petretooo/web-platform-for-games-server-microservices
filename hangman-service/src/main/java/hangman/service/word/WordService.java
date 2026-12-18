@@ -1,16 +1,56 @@
 package hangman.service.word;
 
+import hangman.model.Word;
 import java.util.List;
 
-import hangman.model.Word;
-
-
+/**
+ * The contract for the hangman word pool: generating a random word, reading the pool page by page
+ * and managing the words of the pool.
+ */
 public interface WordService {
-  public Word randomWordGenerator();
-  
-  public Word saveWord(String word, int levelDif);
-  public void deleteWord(String word);
-  public List<Word> findAllWords();
-  public List<Word> findByPage(int page);
-  public long numberPages();
+
+  /**
+   * Returns one random word from the pool.
+   *
+   * @return the random word
+   */
+  Word randomWordGenerator();
+
+  /**
+   * Saves one word into the pool.
+   *
+   * @param word the name of the word to save
+   * @param levelDif the difficulty level of the word
+   * @return the saved word
+   */
+  Word saveWord(String word, int levelDif);
+
+  /**
+   * Deletes one word from the pool by its name.
+   *
+   * @param word the name of the word to delete
+   */
+  void deleteWord(String word);
+
+  /**
+   * Returns every word of the pool.
+   *
+   * @return the list of all words
+   */
+  List<Word> findAllWords();
+
+  /**
+   * Returns one page of the word pool.
+   *
+   * @param page the 1-based number of the page to load
+   * @return the words of the page
+   */
+  List<Word> findByPage(int page);
+
+  /**
+   * Returns the total number of pages of the word pool.
+   *
+   * @return the number of pages
+   */
+  long numberPages();
 }

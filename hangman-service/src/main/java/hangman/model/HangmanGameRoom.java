@@ -1,5 +1,8 @@
 package hangman.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import hangman.dto.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,66 +11,71 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
-
-import org.hibernate.annotations.GenericGenerator;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import hangman.dto.User;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.GenericGenerator;
 
+/**
+ * A multiplayer hangman room: a named lobby that holds at most two players, each with their own
+ * game against the room's secret word.
+ */
 @Entity
 @Setter
 @Getter
 @AllArgsConstructor
 @RequiredArgsConstructor
 public class HangmanGameRoom {
-	
-	@Id
-	@GeneratedValue(generator = "UUID")
-	@GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-	@Column
-	@JsonProperty
-	private String gameRoomId;
-	
-	@Column
-	@JsonProperty
-	private String gameRoomName;
-	
-	@Column
-	@JsonProperty
-	private String gameTitle;
-	
-	@Column
-	@JsonProperty
-	private boolean active;
 
-	@Column
-	@JsonProperty
-	private String word;
-	
-	@OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
-	@JoinColumn(name = "first_user_game", referencedColumnName = "game_id")
-	@JsonIgnore 
-	private HangmanGame firstUserGame;
-	
-	@OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
-	@JoinColumn(name = "second_user_game", referencedColumnName = "game_id")
-	@JsonIgnore 
-	private HangmanGame secondUserGame;
+  /** The database identifier of the room, generated as a UUID. */
+  @Id
+  @GeneratedValue(generator = "UUID")
+  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+  @Column
+  @JsonProperty
+  private String gameRoomId;
 
-	@Column(name = "first_user_id")
-	@JsonIgnore 
-	private String firstUserId;
+  /** The display name of the room shown in the lobby. */
+  @Column @JsonProperty private String gameRoomName;
 
-	@Column(name = "second_user_id")
-	@JsonIgnore 
-	private String secondUserId;
-	
-	private transient User firstUser;
-	private transient User secondUser;
+  /** The title of the game played in this room. */
+  @Column @JsonProperty private String gameTitle;
+
+  /** Whether the room is still open for players. */
+  @Column @JsonProperty private boolean active;
+
+  /**
+   * The secret word of the room. Never serialized to clients (P0 fix): it used to leak via every
+   * room payload; win/lose evaluation is server-side only.
+   */
+  @Column @JsonProperty private String word;
+
+  /** The game of the first player, created lazily when the player joins. */
+  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  @JoinColumn(name = "first_user_game", referencedColumnName = "game_id")
+  @JsonIgnore
+  private HangmanGame firstUserGame;
+
+  /** The game of the second player, created lazily when the player joins. */
+  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  @JoinColumn(name = "second_user_game", referencedColumnName = "game_id")
+  @JsonIgnore
+  private HangmanGame secondUserGame;
+
+  /** The id of the first player, set when the player joins. */
+  @Column(name = "first_user_id")
+  @JsonIgnore
+  private String firstUserId;
+
+  /** The id of the second player, set when the player joins. */
+  @Column(name = "second_user_id")
+  @JsonIgnore
+  private String secondUserId;
+
+  /** The first player, resolved from the user service; not persisted. */
+  private transient User firstUser;
+
+  /** The second player, resolved from the user service; not persisted. */
+  private transient User secondUser;
 }

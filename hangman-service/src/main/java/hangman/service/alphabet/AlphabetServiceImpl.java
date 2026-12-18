@@ -2,85 +2,130 @@ package hangman.service.alphabet;
 
 import static java.util.Map.entry;
 
+import hangman.model.Symbol;
+import hangman.repository.symbol.SymbolDao;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import hangman.model.Symbol;
-import hangman.repository.symbol.SymbolDao;
-
+/**
+ * The in-memory alphabet of every hangman game: each game owns its own copy of the A-to-Z letter
+ * map, letters are marked used as they are tried, and the unused letters are listed from that map.
+ *
+ * <p>Known quirk (preserved on purpose): the alphabets live only in this bean's memory, so a
+ * restart forgets which letters were tried; every game state that must survive is kept on the
+ * game and symbol tables instead.
+ */
 @Service
 @Transactional
 public class AlphabetServiceImpl implements AlphabetService {
 
-	private Map<Character, Boolean> entryAlphabet = Map.ofEntries(entry('A', false), entry('B', false),
-			entry('C', false), entry('D', false), entry('E', false), entry('F', false), entry('G', false),
-			entry('H', false), entry('I', false), entry('J', false), entry('K', false), entry('L', false),
-			entry('M', false), entry('N', false), entry('O', false), entry('P', false), entry('Q', false),
-			entry('R', false), entry('S', false), entry('T', false), entry('U', false), entry('V', false),
-			entry('W', false), entry('X', false), entry('Y', false), entry('Z', false));
+  /**
+   * The master alphabet every game's copy starts from: every letter of A to Z, all unused.
+   */
+  private static final Map<Character, Boolean> ENTRY_ALPHABET =
+      Map.ofEntries(
+          entry('A', false),
+          entry('B', false),
+          entry('C', false),
+          entry('D', false),
+          entry('E', false),
+          entry('F', false),
+          entry('G', false),
+          entry('H', false),
+          entry('I', false),
+          entry('J', false),
+          entry('K', false),
+          entry('L', false),
+          entry('M', false),
+          entry('N', false),
+          entry('O', false),
+          entry('P', false),
+          entry('Q', false),
+          entry('R', false),
+          entry('S', false),
+          entry('T', false),
+          entry('U', false),
+          entry('V', false),
+          entry('W', false),
+          entry('X', false),
+          entry('Y', false),
+          entry('Z', false));
 
-	private Map<String, Map<Character, Boolean>> gameAlphabet;
+  /**
+   * The per-game alphabets, keyed by game id.
+   */
+  private final Map<String, Map<Character, Boolean>> gameAlphabet;
 
-	@Autowired
-	private SymbolDao characterDao;
+  /**
+   * The data-access object saving the tried characters.
+   */
+  private final SymbolDao characterDao;
 
-	public AlphabetServiceImpl() {
-		gameAlphabet = new HashMap<>();
-	}
+  /**
+   * Constructs the service over the symbol DAO.
+   *
+   * @param characterDao the data-access object saving the tried characters
+   */
+  public AlphabetServiceImpl(SymbolDao characterDao) {
 
-	@Override
-	public void setGameAlphabet(String gameId) {
-		Map<Character, Boolean> alphabet = new HashMap<>(entryAlphabet);
-		gameAlphabet.put(gameId, alphabet);
-	}
+    this.characterDao = characterDao;
+    this.gameAlphabet = new HashMap<>();
+  }
 
-	@Override
-	public Map<Character, Boolean> getCurrentGameAlphabet(String gameId) {
-		return gameAlphabet.get(gameId);
-	}
-	
-	@Override
-	public void saveCharacter(String gameId, Symbol character) {
-		characterDao.save(character);
-		gameAlphabet.get(gameId).replace(character.getLetter(), true);
-	}
-	
-	@Override
-	public void saveCharacterWithUsed(String gameId, Symbol character, Set<Symbol> usedLetters) {
-		getUnusedCharacters(gameId, usedLetters);
-		saveCharacter(gameId, character);
-	}
-	
-	public List<Character> getUnusedCharacters(String gameId){
-		
-		return getCurrentGameAlphabet(gameId)
-				.entrySet()
-				.stream()
-				.filter(e -> !e.getValue())
-				.map(e -> e.getKey())
-				.collect(Collectors.toList());
-	}
+  @Override
+  public void setGameAlphabet(String gameId) {
 
-	@Override
-	public List<Character> getUnusedCharacters(String gameId, Set<Symbol> usedLetters) {
-		
-		if(gameAlphabet != null && gameAlphabet.containsKey(gameId)) {
-			
-			return getUnusedCharacters(gameId);
-		}
-		
-		setGameAlphabet(gameId);
-		usedLetters.stream().forEach(letter -> saveCharacter(gameId, letter));
-		
-		return getUnusedCharacters(gameId); 
-		
-	}
+    Map<Character, Boolean> alphabet = new HashMap<>(ENTRY_ALPHABET);
+    gameAlphabet.put(gameId, alphabet);
+  }
 
+  @Override
+  public Map<Character, Boolean> getCurrentGameAlphabet(String gameId) {
+
+    return gameAlphabet.get(gameId);
+  }
+
+  @Override
+  public void saveCharacter(String gameId, Symbol character) {
+
+    characterDao.save(character);
+    gameAlphabet.get(gameId).replace(character.getLetter(), true);
+  }
+
+  @Override
+  public List<Character> getUnusedCharacters(String gameId) {
+
+    return gameAlphabet.get(gameId).entrySet().stream()
+        .filter(e -> !e.getValue())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public List<Character> getUnusedCharacters(String gameId, Set<Symbol> usedLetters) {
+
+    boolean alphabetKnown = gameAlphabet.containsKey(gameId);
+    if (alphabetKnown) {
+      return getUnusedCharacters(gameId);
+    }
+
+    setGameAlphabet(gameId);
+    for (Symbol letter : usedLetters) {
+      saveCharacter(gameId, letter);
+    }
+
+    return getUnusedCharacters(gameId);
+  }
+
+  @Override
+  public void saveCharacterWithUsed(String gameId, Symbol character, Set<Symbol> usedLetters) {
+
+    getUnusedCharacters(gameId, usedLetters);
+    saveCharacter(gameId, character);
+  }
 }

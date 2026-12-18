@@ -1,13 +1,20 @@
 package hangman.repository.word;
 
+import hangman.model.Word;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import hangman.model.Word;
-
+/**
+ * The Spring Data repository over the hangman word pool.
+ */
 @Repository
 public interface WordDao extends JpaRepository<Word, String> {
-	
-	Word findBywordName(String name);
-	
+
+  /**
+   * Finds one word by its exact name.
+   *
+   * @param name the word to look up
+   * @return the word, or {@code null} when the pool has no such word
+   */
+  Word findBywordName(String name);
 }

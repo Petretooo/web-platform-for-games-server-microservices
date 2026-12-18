@@ -1,72 +1,93 @@
 package hangman.repository.rank;
 
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-
+import hangman.model.Ranking;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
-
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
-import hangman.model.Ranking;
-
+/**
+ * The specification behind the leaderboard filters: every added {@link SearchCriteria} becomes one
+ * predicate, and all predicates are combined with AND.
+ *
+ * <p>Known quirk (preserved on purpose): {@code MATCH_START} builds the pattern
+ * {@code "%" + value} without the trailing percent sign, so it behaves like a contains-match from
+ * the value onwards only. Changing the pattern would change the filter results, so it is reported
+ * instead.
+ */
 public class RankingSpecification implements Specification<Ranking> {
 
-	/**
-	 * 
-	 */
-	private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-	private List<SearchCriteria> list;
+  /** The filter criteria added so far, combined with AND. */
+  private List<SearchCriteria> criteriaList;
 
-	public RankingSpecification() {
-		this.list = new ArrayList<>();
-	}
+  /**
+   * Constructs an empty specification.
+   */
+  public RankingSpecification() {
+    criteriaList = new ArrayList<>();
+  }
 
-	public void add(SearchCriteria criteria) {
-		list.add(criteria);
-	}
+  /**
+   * Adds one filter criterion to the specification.
+   *
+   * @param criteria the criterion to add
+   */
+  public void add(SearchCriteria criteria) {
+    criteriaList.add(criteria);
+  }
 
-	@Override
-	public Predicate toPredicate(Root<Ranking> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
+  /**
+   * Builds the combined predicate over one ranking row for every added criterion.
+   *
+   * @param root the root of the ranking query
+   * @param query the query the predicate belongs to (unused)
+   * @param criteriaBuilder the criteria builder producing the predicates
+   * @return the predicate matching rows that satisfy every criterion
+   */
+  @Override
+  public Predicate toPredicate(
+      Root<Ranking> root, CriteriaQuery<?> query, CriteriaBuilder criteriaBuilder) {
 
-		List<Predicate> predicates = new ArrayList<>();
+    List<Predicate> predicates = new ArrayList<>();
 
-		for (SearchCriteria criteria : list) {
-			if (criteria.getOperation().equals(SearchOperation.GREATER_THAN)) {
-				predicates
-						.add(criteriaBuilder.greaterThan(root.get(criteria.getKey()), criteria.getValue().toString()));
-			} else if (criteria.getOperation().equals(SearchOperation.LESS_THAN)) {
-				predicates.add(criteriaBuilder.lessThan(root.get(criteria.getKey()), criteria.getValue().toString()));
-			} else if (criteria.getOperation().equals(SearchOperation.GREATER_THAN_EQUAL)) {
-				predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get(criteria.getKey()),
-						LocalDate.parse(criteria.getValue().toString())));
-			} else if (criteria.getOperation().equals(SearchOperation.LESS_THAN_EQUAL)) {
-				predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get(criteria.getKey()),
-						LocalDate.parse(criteria.getValue().toString())));
-			} else if (criteria.getOperation().equals(SearchOperation.NOT_EQUAL)) {
-				predicates.add(criteriaBuilder.notEqual(root.get(criteria.getKey()), criteria.getValue()));
-			} else if (criteria.getOperation().equals(SearchOperation.EQUAL)) {
-				predicates.add(criteriaBuilder.equal(root.get(criteria.getKey()), criteria.getValue()));
-			} else if (criteria.getOperation().equals(SearchOperation.MATCH)) {
-				predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get(criteria.getKey())),
-						"%" + criteria.getValue().toString().toLowerCase() + "%"));
-			} else if (criteria.getOperation().equals(SearchOperation.MATCH_END)) {
-				predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get(criteria.getKey())),
-						criteria.getValue().toString().toLowerCase() + "%"));
-			} else if (criteria.getOperation().equals(SearchOperation.MATCH_START)) {
-				predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get(criteria.getKey())),
-						"%" + criteria.getValue().toString().toLowerCase()));
-			} else if (criteria.getOperation().equals(SearchOperation.IN)) {
-				predicates.add(criteriaBuilder.in(root.get(criteria.getKey())).value(criteria.getValue()));
-			} else if (criteria.getOperation().equals(SearchOperation.NOT_IN)) {
-				predicates.add(criteriaBuilder.not(root.get(criteria.getKey())).in(criteria.getValue()));
-			}
-		}
-		return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
-	}
+    for (SearchCriteria criteria : criteriaList) {
+      predicates.add(toPredicate(root, criteriaBuilder, criteria));
+    }
 
+    return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+  }
+
+  private Predicate toPredicate(
+      Root<Ranking> root, CriteriaBuilder criteriaBuilder, SearchCriteria criteria) {
+    String key = criteria.getKey();
+    Object value = criteria.getValue();
+
+    return switch (criteria.getOperation()) {
+      case GREATER_THAN -> criteriaBuilder.greaterThan(root.get(key), value.toString());
+      case LESS_THAN -> criteriaBuilder.lessThan(root.get(key), value.toString());
+      case GREATER_THAN_EQUAL ->
+          criteriaBuilder.greaterThanOrEqualTo(root.get(key), LocalDate.parse(value.toString()));
+      case LESS_THAN_EQUAL ->
+          criteriaBuilder.lessThanOrEqualTo(root.get(key), LocalDate.parse(value.toString()));
+      case NOT_EQUAL -> criteriaBuilder.notEqual(root.get(key), value);
+      case EQUAL -> criteriaBuilder.equal(root.get(key), value);
+      case MATCH ->
+          criteriaBuilder.like(
+              criteriaBuilder.lower(root.get(key)), "%" + value.toString().toLowerCase() + "%");
+      case MATCH_END ->
+          criteriaBuilder.like(
+              criteriaBuilder.lower(root.get(key)), value.toString().toLowerCase() + "%");
+      case MATCH_START ->
+          criteriaBuilder.like(
+              criteriaBuilder.lower(root.get(key)), "%" + value.toString().toLowerCase());
+      case IN -> criteriaBuilder.in(root.get(key)).value(value);
+      case NOT_IN -> criteriaBuilder.not(root.get(key)).in(value);
+    };
+  }
 }

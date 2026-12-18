@@ -7,15 +7,29 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * A single message a player sends to a game room over the relay channel: who sent it, what they
+ * sent (a letter try), when, and what kind of message it is.
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @ToString
 public class GameRoomTryDto {
-	private String userId;
-	private String senderName;
-	private String message;
-	private String date;
-	private GameRoomStatus status;
+
+  /** The id of the user who sent the message. */
+  private String userId;
+
+  /** The display name of the sender. */
+  private String senderName;
+
+  /** The message content: the letter tried for a try message. */
+  private String message;
+
+  /** The date the message was sent. */
+  private String date;
+
+  /** The kind of message (join, try or leave). */
+  private GameRoomStatus status;
 }

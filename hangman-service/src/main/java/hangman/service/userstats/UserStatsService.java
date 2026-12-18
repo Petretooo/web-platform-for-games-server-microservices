@@ -4,11 +4,41 @@ import hangman.dto.User;
 import hangman.model.HangmanGame;
 import hangman.model.UserStats;
 
+/**
+ * The contract for the per-user hangman stats: recording the stats when a game starts, updating
+ * them when a game finishes and reading them back.
+ */
 public interface UserStatsService {
-	
-	public UserStats get(String gameStatsId);
-	public UserStats save(User user, String word);
-	public UserStats update(HangmanGame game);
-	public void remove(String gameStatsId);
 
+  /**
+   * Returns the stats row recorded for one game stats id.
+   *
+   * @param gameStatsId the id of the game stats to read
+   * @return the user stats recorded for the game stats
+   */
+  UserStats get(String gameStatsId);
+
+  /**
+   * Records the opening stats of one game for the user.
+   *
+   * @param user the player the stats are recorded for
+   * @param word the answer word of the game
+   * @return the recorded user stats
+   */
+  UserStats save(User user, String word);
+
+  /**
+   * Updates the user stats when the game finishes, recording the earned score.
+   *
+   * @param game the finished game
+   * @return the updated user stats
+   */
+  UserStats update(HangmanGame game);
+
+  /**
+   * Removes the user stats recorded for one game stats id.
+   *
+   * @param gameStatsId the id of the game stats whose user stats to remove
+   */
+  void remove(String gameStatsId);
 }

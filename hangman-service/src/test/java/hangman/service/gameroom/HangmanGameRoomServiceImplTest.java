@@ -4,24 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
 
 import hangman.dto.GameRoomInfoDto;
 import hangman.dto.GameRoomPlayerDto;
@@ -37,341 +27,413 @@ import hangman.service.game.HangmanGameService;
 import hangman.service.gamestats.GameStatsService;
 import hangman.service.userstats.UserStatsService;
 import hangman.service.word.WordService;
+import java.util.Arrays;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.web.client.RestTemplate;
 
 class HangmanGameRoomServiceImplTest {
-	
-    private static final String FIRST_USER_ID = "firstUserId";
-    private static final String FIRST_USER = "firstUser";
-    private static final String FIRST_USER_EMAIL = "firstUserEmail";
-    private static final String FIRST_USER_PASSWORD = "firstUserPassword";
-    
-    private static final String SECOND_USER_ID = "secondUserId";
-    private static final String SECOND_USER = "secondUser";
-    private static final String SECOND_USER_EMAIL = "secondUserEmail";
-    private static final String SECOND_USER_PASSWORD = "secondUserPassword";
 
-    @Mock
-    private HangmanGameRoomRepository gameRoomRepository;
+  private static final String GAME_ROOM_ID = "gameRoomId";
+  private static final String ROOM_NAME = "roomName";
+  private static final String GAME_TITLE = "HANGMAN";
+  private static final String WORD = "word";
+  private static final String GAME_ID = "gameId";
+  private static final String SECOND_GAME_ID = "secondGameId";
+  private static final String LETTER_A = "A";
 
-    @Mock
-    private UserStatsService userStatsService;
+  private static final String FIRST_USER_ID = "firstUserId";
+  private static final String FIRST_USER = "firstUser";
+  private static final String FIRST_USER_EMAIL = "firstUserEmail";
+  private static final String FIRST_USER_PASSWORD = "firstUserPassword";
 
-    @Mock
-    private HangmanGameService gameService;
+  private static final String SECOND_USER_ID = "secondUserId";
+  private static final String SECOND_USER = "secondUser";
+  private static final String SECOND_USER_EMAIL = "secondUserEmail";
+  private static final String SECOND_USER_PASSWORD = "secondUserPassword";
 
-    @Mock
-    private AlphabetService alphabetService;
+  private static final String OTHER_USER_ID = "otherUserId";
+  private static final String OTHER_USER = "otherUser";
+  private static final String OTHER_USER_EMAIL = "otherUserEmail";
+  private static final String OTHER_USER_PASSWORD = "otherUserPassword";
 
-    @Mock
-    private WordService wordService;
+  private static final String STRANGER_ID = "strangerId";
+  private static final String SECOND_PLAYER_ID = "secondPlayerId";
 
-    @Mock
-    private RestTemplate restTemplate;
+  @Mock private HangmanGameRoomRepository gameRoomRepository;
 
-    @Mock
-    private GameStatsService gameStatsService;
+  @Mock private UserStatsService userStatsService;
 
-    @InjectMocks
-    private HangmanGameRoomServiceImpl gameRoomService;
+  @Mock private HangmanGameService gameService;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  @Mock private AlphabetService alphabetService;
 
-    @Test
-    void shouldGetAllRooms() {
-    	
-        HangmanGameRoom room1 = new HangmanGameRoom();
-        HangmanGameRoom room2 = new HangmanGameRoom();
-        List<HangmanGameRoom> expectedRooms = Arrays.asList(room1, room2);
+  @Mock private WordService wordService;
 
-        when(gameRoomRepository.findByActiveTrue()).thenReturn(expectedRooms);
+  @Mock private RestTemplate restTemplate;
 
-        List<HangmanGameRoom> result = gameRoomService.getAllRooms();
+  @Mock private GameStatsService gameStatsService;
 
-        assertEquals(expectedRooms, result);
-        verify(gameRoomRepository).findByActiveTrue();
-    }
+  @InjectMocks private HangmanGameRoomServiceImpl gameRoomService;
 
-    @Test
-    void shouldGetGameRoom() {
-    	
-        String gameRoomId = "gameRoomId";
-        HangmanGameRoom expectedRoom = new HangmanGameRoom();
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-        when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(expectedRoom);
+  @Test
+  void shouldGetAllRooms() {
 
-        HangmanGameRoom result = gameRoomService.getGameRoom(gameRoomId);
+    HangmanGameRoom room1 = new HangmanGameRoom();
+    HangmanGameRoom room2 = new HangmanGameRoom();
+    List<HangmanGameRoom> expectedRooms = Arrays.asList(room1, room2);
 
-        assertEquals(expectedRoom, result);
-        verify(gameRoomRepository).findByGameRoomId(gameRoomId);
-    }
+    when(gameRoomRepository.findByActiveTrue()).thenReturn(expectedRooms);
 
-    @Test
-    void shouldCreateHangmanGameRoom() {
-    	
-        String gameRoomName = "gameRoomName";
-        HangmanGameRoom expectedRoom = new HangmanGameRoom();
+    List<HangmanGameRoom> result = gameRoomService.getAllRooms();
 
-        when(wordService.randomWordGenerator()).thenReturn(new Word());
-        when(gameRoomRepository.save(any(HangmanGameRoom.class))).thenReturn(expectedRoom);
+    assertEquals(expectedRooms, result);
+    verify(gameRoomRepository).findByActiveTrue();
+  }
 
-        HangmanGameRoom result = gameRoomService.createHangmanGameRoom(gameRoomName);
+  @Test
+  void shouldGetGameRoom() {
 
-        assertEquals(gameRoomName, result.getGameRoomName());
-        assertTrue(result.isActive());
-        verify(wordService).randomWordGenerator();
-        verify(gameRoomRepository).save(any(HangmanGameRoom.class));
-    }
+    HangmanGameRoom expectedRoom = new HangmanGameRoom();
 
-    @Test
-    void shouldDeleteGameRoom() {
-    	
-        String gameRoomId = "gameRoomId";
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(expectedRoom);
 
-        gameRoomService.deleteGameRoom(gameRoomId);
+    HangmanGameRoom result = gameRoomService.getGameRoom(GAME_ROOM_ID);
 
-        verify(gameRoomRepository).deleteById(gameRoomId);
-    }
+    assertEquals(expectedRoom, result);
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+  }
 
-    @Test
-    void shouldAddSecondPlayer() {
-    	
-        String gameRoomId = "gameRoomId";
-        String secondPlayerId = "secondPlayerId";
-        HangmanGameRoom room = new HangmanGameRoom();
-        
-        User user = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-        user.setUserId(FIRST_USER_ID);
-        
-        when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(room));
-        when(restTemplate.getForObject(anyString(), any(), anyString())).thenReturn(user);
+  @Test
+  void shouldCreateHangmanGameRoom() {
 
-        boolean result = gameRoomService.addSecondPlayer(gameRoomId, secondPlayerId);
+    HangmanGameRoom expectedRoom = new HangmanGameRoom();
 
-        assertTrue(result);
-        assertEquals(secondPlayerId, room.getSecondUserId());
-        verify(gameRoomRepository).findById(gameRoomId);
-        verify(restTemplate).getForObject(anyString(), any(), anyString());
-    }
+    when(wordService.randomWordGenerator()).thenReturn(new Word());
+    when(gameRoomRepository.save(any(HangmanGameRoom.class))).thenReturn(expectedRoom);
 
-//    @Test
-//    void shouldAddSecondPlayer_InvalidRoomOrUser() {
-//    	
-//        String gameRoomId = "gameRoomId";
-//        String secondPlayerId = "secondPlayerId";
-//        HangmanGameRoom room = null;
-//        User user = null;
-//
-//        when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.ofNullable(room));
-//        when(restTemplate.getForObject(anyString(), any(), anyString())).thenReturn(user);
-//
-//        boolean result = gameRoomService.addSecondPlayer(gameRoomId, secondPlayerId);
-//
-//        assertFalse(result);
-//        verify(gameRoomRepository).findById(gameRoomId);
-//        verify(restTemplate).getForObject(anyString(), any(), anyString());
-//    }
+    HangmanGameRoom result = gameRoomService.createHangmanGameRoom(ROOM_NAME);
 
-//    @Test
-//    void shouldGetGameRoomInfo() {
-//    	
-//        String gameRoomId = "gameRoomId";
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        GameRoomInfoDto expectedDto = new GameRoomInfoDto();
-//
-//        when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(room);
-//        when(gameRoomService.mapGameRoomToDto(room)).thenReturn(expectedDto);
-//
-//        GameRoomInfoDto result = gameRoomService.getGameRoomInfo(gameRoomId);
-//
-//        assertEquals(expectedDto, result);
-//        verify(gameRoomRepository).findByGameRoomId(gameRoomId);
-//        verify(gameRoomService).mapGameRoomToDto(room);
-//    }
+    assertEquals(ROOM_NAME, result.getGameRoomName());
+    assertTrue(result.isActive());
+    verify(wordService).randomWordGenerator();
+    verify(gameRoomRepository).save(any(HangmanGameRoom.class));
+  }
 
-    @Test
-    void shouldMapGameRoomToDto() {
-    	
-        HangmanGameRoom room = new HangmanGameRoom();
-        room.setGameRoomId("gameRoomId");
-        room.setGameRoomName("gameRoomName");
-        room.setGameTitle("HANGMAN");
-        room.setWord("word");
-        room.setFirstUserId(FIRST_USER_ID);
-        room.setSecondUserId(SECOND_USER_ID);
-        
-        HangmanGame game = new HangmanGame();
-        room.setFirstUserGame(game);
-        room.setSecondUserGame(game);
+  @Test
+  void shouldDeleteGameRoom() {
 
-        User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-        firstUser.setUserId(FIRST_USER_ID);
+    gameRoomService.deleteGameRoom(GAME_ROOM_ID);
 
-        User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
-        secondUser.setUserId(SECOND_USER_ID);
+    verify(gameRoomRepository).deleteById(GAME_ROOM_ID);
+  }
 
-        when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
-        when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+  @Test
+  void shouldAddSecondPlayer() {
 
-        GameRoomInfoDto result = gameRoomService.mapGameRoomToDto(room);
+    HangmanGameRoom room = new HangmanGameRoom();
 
-        assertEquals(room.getGameRoomId(), result.getGameRoomId());
-        assertEquals(room.getGameRoomName(), result.getGameRoomName());
-        assertEquals(room.getGameTitle(), result.getGameTitle());
-        assertEquals(room.getWord(), result.getWord());
-        assertNotNull(result.getFirstUser());
-        assertNotNull(result.getSecondUser());
-        verify(restTemplate).getForObject(anyString(), any(), eq(FIRST_USER_ID));
-        verify(restTemplate).getForObject(anyString(), any(), eq(SECOND_USER_ID));
-    }
+    User user = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
 
-//    @Test
-//    void testMakeTry() {
-//    	
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        room.setGameRoomId("gameRoomId");
-//        room.setGameRoomName("gameRoomName");
-//        room.setGameTitle("HANGMAN");
-//        room.setWord("word");
-//        room.setFirstUserId(FIRST_USER_ID);
-//        room.setSecondUserId(SECOND_USER_ID);
-//        
-//        HangmanGame game = new HangmanGame();
-//        room.setFirstUserGame(game);
-//        room.setSecondUserGame(game);
-//
-//        User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-//        firstUser.setUserId(FIRST_USER_ID);
-//
-//        User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
-//        secondUser.setUserId(SECOND_USER_ID);
-//    	
-//        String gameRoomId = "gameRoomId";
-//        GameRoomTryDto message = new GameRoomTryDto();
-//        message.setUserId(FIRST_USER);
-//
-//        GameRoomInfoDto roomInfo = new GameRoomInfoDto();
-//        roomInfo.setGameRoomId(gameRoomId);
-//
-//        RoomUserDto userDto = new RoomUserDto();
-//        userDto.setUserId(FIRST_USER);
-//
-//        when(restTemplate.getForObject(anyString(), any(), FIRST_USER_ID)).thenReturn(firstUser);
-//        when(restTemplate.getForObject(anyString(), any(), SECOND_USER_ID)).thenReturn(secondUser);
-//        when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(room);
-//        when(gameRoomService.getGameRoomInfo(gameRoomId)).thenReturn(roomInfo);
-//
-//        GameRoomInfoDto result = gameRoomService.makeTry(gameRoomId, message);
-//
-//        assertEquals(roomInfo, result);
-//        verify(gameRoomService).getGameRoomInfo(gameRoomId);
-//        verify(gameRoomService).changeGameForUser(eq(userDto), eq(message.getMessage()));
-//    }
+    when(gameRoomRepository.findById(GAME_ROOM_ID)).thenReturn(Optional.of(room));
+    when(restTemplate.getForObject(anyString(), any(), anyString())).thenReturn(user);
 
-    @Test
-    void shouldChangeGameForUser() {
-        RoomUserDto roomUserDto = new RoomUserDto();
-        roomUserDto.setGameInfo(new HangmanGame());
-        String letter = "A";
+    boolean result = gameRoomService.addSecondPlayer(GAME_ROOM_ID, SECOND_PLAYER_ID);
 
-        gameRoomService.changeGameForUser(roomUserDto, letter);
+    assertTrue(result);
+    assertEquals(SECOND_PLAYER_ID, room.getSecondUserId());
+    verify(gameRoomRepository).findById(GAME_ROOM_ID);
+    verify(restTemplate).getForObject(anyString(), any(), anyString());
+  }
 
-        verify(gameService).enterCharacter(eq(roomUserDto.getGameInfo().getId()), eq(letter));
-        verify(alphabetService).getUnusedCharacters(eq(roomUserDto.getGameInfo().getId()));
-    }
+  @Test
+  void shouldAddSecondPlayerWhenUserMissing() {
 
-//    @Test
-//    void testJoinGameRoom() {
-//        GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
-//        roomPlayerDto.setGameRoomId("gameRoomId");
-//        roomPlayerDto.setUserId(FIRST_USER_ID);
-//
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        room.setGameRoomId("gameRoomId");
-//        room.setFirstUserId(FIRST_USER_ID);
-//
-//        User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-//        firstUser.setUserId(FIRST_USER_ID);
-//
-//        when(gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId())).thenReturn(room);
-//        when(restTemplate.getForObject(anyString(), any(), eq(roomPlayerDto.getUserId()))).thenReturn(firstUser);
-//
-//        gameRoomService.joinGameRoom(roomPlayerDto);
-//
-//        assertEquals(firstUser, room.getFirstUser());
-//        assertEquals(firstUser.getUserId(), room.getFirstUserId());
-//        verify(gameRoomRepository).findByGameRoomId(roomPlayerDto.getGameRoomId());
-//        verify(restTemplate).getForObject(anyString(), any(), eq(roomPlayerDto.getUserId()));
-//    }
-//
-//    @Test
-//    void testJoinGameRoom_UserAlreadyInRoom() {
-//        GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
-//        roomPlayerDto.setGameRoomId("gameRoomId");
-//        roomPlayerDto.setUserId("userId");
-//
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        room.setGameRoomId("gameRoomId");
-//        room.setFirstUserId("userId");
-//
-//        User user = new User();
-//        user.setUserId("userId");
-//
-//        when(gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId())).thenReturn(room);
-//        when(restTemplate.getForObject(anyString(), any(), eq(roomPlayerDto.getUserId()))).thenReturn(user);
-//
-//        gameRoomService.joinGameRoom(roomPlayerDto);
-//
-//        verify(gameRoomRepository).findByGameRoomId(roomPlayerDto.getGameRoomId());
-//        verify(restTemplate).getForObject(anyString(), any(), eq(roomPlayerDto.getUserId()));
-//        verifyNoMoreInteractions(gameRoomRepository, restTemplate);
-//    }
-//
-//    @Test
-//    void testLeaveGameRoom() {
-//        GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
-//        roomPlayerDto.setGameRoomId("gameRoomId");
-//        roomPlayerDto.setUserId("userId");
-//
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        room.setGameRoomId("gameRoomId");
-//        room.setFirstUserId("userId");
-//
-//        User user = new User();
-//        user.setUserId("userId");
-//
-//        when(gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId())).thenReturn(room);
-//        when(restTemplate.getForObject(anyString(), any(), eq(room.getFirstUserId()))).thenReturn(user);
-//
-//        gameRoomService.leaveGameRoom(roomPlayerDto);
-//
-//        assertNull(room.getFirstUserId());
-//        verify(gameRoomRepository).findByGameRoomId(roomPlayerDto.getGameRoomId());
-//        verify(restTemplate).getForObject(anyString(), any(), eq(room.getFirstUserId()));
-//    }
-//
-//    @Test
-//    void testLeaveGameRoom_UserNotInRoom() {
-//        GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
-//        roomPlayerDto.setGameRoomId("gameRoomId");
-//        roomPlayerDto.setUserId("userId");
-//
-//        HangmanGameRoom room = new HangmanGameRoom();
-//        room.setGameRoomId("gameRoomId");
-//        room.setFirstUserId("otherUserId");
-//
-//        User user = new User();
-//        user.setUserId("userId");
-//
-//        when(gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId())).thenReturn(room);
-//        when(restTemplate.getForObject(anyString(), any(), eq(room.getFirstUserId()))).thenReturn(user);
-//
-//        gameRoomService.leaveGameRoom(roomPlayerDto);
-//
-//        verify(gameRoomRepository).findByGameRoomId(roomPlayerDto.getGameRoomId());
-//        verify(restTemplate).getForObject(anyString(), any(), eq(room.getFirstUserId()));
-//        verifyNoMoreInteractions(gameRoomRepository, restTemplate);
-//    }
+    HangmanGameRoom room = new HangmanGameRoom();
+
+    when(gameRoomRepository.findById(GAME_ROOM_ID)).thenReturn(Optional.of(room));
+    when(restTemplate.getForObject(anyString(), any(), anyString())).thenReturn(null);
+
+    boolean result = gameRoomService.addSecondPlayer(GAME_ROOM_ID, SECOND_PLAYER_ID);
+
+    assertFalse(result);
+    assertNull(room.getSecondUserId());
+    verify(gameRoomRepository).findById(GAME_ROOM_ID);
+    verify(restTemplate).getForObject(anyString(), any(), anyString());
+  }
+
+  @Test
+  void shouldThrowWhenAddSecondPlayerRoomMissing() {
+
+    when(gameRoomRepository.findById(GAME_ROOM_ID)).thenReturn(Optional.empty());
+
+    assertThrows(
+        NoSuchElementException.class,
+        () -> gameRoomService.addSecondPlayer(GAME_ROOM_ID, SECOND_PLAYER_ID));
+
+    verify(gameRoomRepository).findById(GAME_ROOM_ID);
+  }
+
+  @Test
+  void shouldThrowWhenGetGameRoomInfoRoomMissing() {
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(null);
+
+    assertThrows(NullPointerException.class, () -> gameRoomService.getGameRoomInfo(GAME_ROOM_ID));
+
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+  }
+
+  @Test
+  void shouldMapGameRoomToDto() {
+
+    HangmanGameRoom room = roomWithBothPlayers();
+    room.setFirstUserGame(game(GAME_ID));
+    room.setSecondUserGame(game(SECOND_GAME_ID));
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+    User secondUser = user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID);
+
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+    when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+
+    GameRoomInfoDto result = gameRoomService.mapGameRoomToDto(room);
+
+    assertEquals(GAME_ROOM_ID, result.getGameRoomId());
+    assertEquals(ROOM_NAME, result.getGameRoomName());
+    assertEquals(GAME_TITLE, result.getGameTitle());
+    assertEquals(WORD, result.getWord());
+    assertNotNull(result.getFirstUser());
+    assertNotNull(result.getSecondUser());
+    assertEquals(GAME_ID, result.getFirstUser().getGameInfo().getId());
+    assertEquals(SECOND_GAME_ID, result.getSecondUser().getGameInfo().getId());
+    verify(restTemplate).getForObject(anyString(), any(), eq(FIRST_USER_ID));
+    verify(restTemplate).getForObject(anyString(), any(), eq(SECOND_USER_ID));
+  }
+
+  @Test
+  void shouldCreateMissingGameWhenMappingRoom() {
+
+    HangmanGameRoom room = roomWithBothPlayers();
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+    User secondUser = user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID);
+
+    HangmanGame createdGame = game(GAME_ID);
+    createdGame.setCurrentWord(WORD);
+
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+    when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+    when(gameService.createGameWithWord(any(User.class), eq(WORD))).thenReturn(createdGame);
+
+    GameRoomInfoDto result = gameRoomService.mapGameRoomToDto(room);
+
+    assertNotNull(result.getFirstUser());
+    assertNotNull(result.getSecondUser());
+    assertEquals(GAME_ID, result.getFirstUser().getGameInfo().getId());
+    // Both players had no game yet, so one game per player was created and recorded.
+    verify(gameService, times(2)).createGameWithWord(any(User.class), eq(WORD));
+    verify(userStatsService).save(firstUser, WORD);
+    verify(userStatsService).save(secondUser, WORD);
+    verify(gameStatsService, times(2)).saveGameStats(createdGame);
+    verify(alphabetService, times(2)).getUnusedCharacters(GAME_ID);
+  }
+
+  @Test
+  void shouldMakeTry() {
+
+    HangmanGameRoom room = roomWithBothPlayers();
+    room.setFirstUserGame(game(GAME_ID));
+    room.setSecondUserGame(game(SECOND_GAME_ID));
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+    User secondUser = user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID);
+
+    GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId(FIRST_USER_ID);
+    message.setMessage(LETTER_A);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+    when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+
+    GameRoomInfoDto result = gameRoomService.makeTry(GAME_ROOM_ID, message);
+
+    assertNotNull(result);
+    assertEquals(FIRST_USER_ID, result.getFirstUser().getUserId());
+    verify(gameService).enterCharacter(GAME_ID, LETTER_A);
+    verify(alphabetService).getUnusedCharacters(GAME_ID);
+  }
+
+  @Test
+  void shouldChangeGameForUser() {
+
+    RoomUserDto roomUserDto = new RoomUserDto();
+    roomUserDto.setGameInfo(game(GAME_ID));
+
+    gameRoomService.changeGameForUser(roomUserDto, LETTER_A);
+
+    verify(gameService).enterCharacter(GAME_ID, LETTER_A);
+    verify(alphabetService).getUnusedCharacters(GAME_ID);
+  }
+
+  @Test
+  void shouldJoinGameRoomWithEmptySlot() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+
+    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    roomPlayerDto.setGameRoomId(GAME_ROOM_ID);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+
+    gameRoomService.joinGameRoom(roomPlayerDto);
+
+    assertEquals(FIRST_USER_ID, room.getFirstUserId());
+    assertEquals(firstUser, room.getFirstUser());
+    assertNull(room.getSecondUserId());
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(restTemplate, times(1)).getForObject(anyString(), any(), eq(FIRST_USER_ID));
+  }
+
+  @Test
+  void shouldNotJoinGameRoomWhenUserAlreadyInRoom() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+    room.setFirstUserId(FIRST_USER_ID);
+
+    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    roomPlayerDto.setGameRoomId(GAME_ROOM_ID);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+
+    gameRoomService.joinGameRoom(roomPlayerDto);
+
+    assertNull(room.getFirstUser());
+    assertNull(room.getSecondUserId());
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+  }
+
+  @Test
+  void shouldLeaveGameRoomAsFirstUser() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+    room.setFirstUserId(FIRST_USER_ID);
+
+    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    roomPlayerDto.setGameRoomId(GAME_ROOM_ID);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+
+    gameRoomService.leaveGameRoom(roomPlayerDto);
+
+    assertNull(room.getFirstUserId());
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(restTemplate).getForObject(anyString(), any(), eq(FIRST_USER_ID));
+  }
+
+  @Test
+  void shouldLeaveGameRoomAsSecondUser() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+    room.setFirstUserId(FIRST_USER_ID);
+    room.setSecondUserId(SECOND_USER_ID);
+
+    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    roomPlayerDto.setGameRoomId(GAME_ROOM_ID);
+    roomPlayerDto.setUserId(SECOND_USER_ID);
+
+    User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
+    User secondUser = user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
+    when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+
+    gameRoomService.leaveGameRoom(roomPlayerDto);
+
+    assertEquals(FIRST_USER_ID, room.getFirstUserId());
+    assertNull(room.getSecondUserId());
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+  }
+
+  @Test
+  void shouldNotChangeRoomWhenStrangerLeaves() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+    room.setFirstUserId(OTHER_USER_ID);
+
+    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    roomPlayerDto.setGameRoomId(GAME_ROOM_ID);
+    roomPlayerDto.setUserId(STRANGER_ID);
+
+    User otherUser = user(OTHER_USER, OTHER_USER_EMAIL, OTHER_USER_PASSWORD, OTHER_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(restTemplate.getForObject(anyString(), any(), eq(OTHER_USER_ID))).thenReturn(otherUser);
+
+    gameRoomService.leaveGameRoom(roomPlayerDto);
+
+    assertEquals(OTHER_USER_ID, room.getFirstUserId());
+    assertNull(room.getSecondUserId());
+    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(restTemplate).getForObject(anyString(), any(), eq(OTHER_USER_ID));
+  }
+
+  private HangmanGameRoom roomWithBothPlayers() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId(GAME_ROOM_ID);
+    room.setGameRoomName(ROOM_NAME);
+    room.setGameTitle(GAME_TITLE);
+    room.setWord(WORD);
+    room.setFirstUserId(FIRST_USER_ID);
+    room.setSecondUserId(SECOND_USER_ID);
+
+    return room;
+  }
+
+  private HangmanGame game(String gameId) {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(gameId);
+
+    return game;
+  }
+
+  private User user(String username, String email, String password, String userId) {
+
+    User user = new User(username, email, password);
+    user.setUserId(userId);
+
+    return user;
+  }
 }

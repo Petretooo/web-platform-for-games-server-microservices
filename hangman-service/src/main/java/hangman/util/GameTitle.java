@@ -1,7 +1,16 @@
 package hangman.util;
 
+/**
+ * The games of the platform that report their records to the data aggregation service.
+ */
 public enum GameTitle {
-	HANGMAN,
-	CHESS,
-	TICTACTOE
+
+  /** The hangman word game. */
+  HANGMAN,
+
+  /** The chess game. */
+  CHESS,
+
+  /** The tic-tac-toe game. */
+  TICTACTOE
 }

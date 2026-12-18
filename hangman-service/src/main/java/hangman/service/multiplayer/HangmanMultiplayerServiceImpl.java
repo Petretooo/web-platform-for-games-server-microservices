@@ -1,12 +1,5 @@
 package hangman.service.multiplayer;
 
-import java.util.Arrays;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
-
 import hangman.dto.GameRoomInfoDto;
 import hangman.dto.GameRoomResultsDto;
 import hangman.dto.GameRoomTryDto;
@@ -23,135 +16,209 @@ import hangman.service.rank.RankService;
 import hangman.service.userstats.UserStatsService;
 import hangman.util.GameStatus;
 import hangman.util.UserServiceException;
-import lombok.AllArgsConstructor;
+import java.util.Arrays;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
+/**
+ * The result logic of the multiplayer hangman matches: the relayed room state and try are checked
+ * against the database, and when a game ends the winner and the loser are recorded in the game
+ * stats, the user stats and the leaderboard, and the room is deactivated.
+ *
+ * <p>Security note (the previous hardening is preserved): the win/lose/draw evaluation re-reads
+ * BOTH games from the database instead of trusting the client-relayed payload, so a fabricated
+ * payload cannot force a result; a missing room or a non-member sender returns {@code null}
+ * instead of raising a server error.
+ */
 @Service
-@AllArgsConstructor
 @Transactional
 public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService {
 
-	@Autowired
-	private UserStatsService userStatsService;
-	
-	@Autowired
-	private HangmanGameService gameService;
-	
-	@Autowired
-	private HangmanGameRoomService gameRoomService;
-	
-	@Autowired
-	private GameStatsService gameStatsService;
-	
-	@Autowired
-	private RestTemplate restTemplate;
-	
-	@Autowired
-	private RankService rankService;
+  /**
+   * The user-service URL resolving a player by database id. Hardcoded service URL kept
+   * byte-identical (reported).
+   */
+  static final String USER_SERVICE_URL_BY_ID = "http://user-service/api/v1/users/id/{id}";
 
+  /**
+   * The service updating the per-user stats.
+   */
+  private final UserStatsService userStatsService;
 
-	@Override
-	public GameRoomResultsDto checkGameRoom(GameRoomInfoDto infoDto, GameRoomTryDto message) {
+  /**
+   * The service managing the hangman games inside the rooms.
+   */
+  private final HangmanGameService gameService;
 
-		// P0 fix: null-safe + membership guard. Previously a missing room NPEd
-		// (infoDto.getGameRoomId() was dereferenced outside the null check) and
-		// a non-member sender caused NoSuchElementException (500) from .get().
-		if (infoDto == null || message == null) {
-			return null;
-		}
+  /**
+   * The service managing the multiplayer hangman rooms.
+   */
+  private final HangmanGameRoomService gameRoomService;
 
-		String userId = message.getUserId();
+  /**
+   * The service managing the game stats.
+   */
+  private final GameStatsService gameStatsService;
 
-		RoomUserDto userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-				.filter(player -> player != null && player.getUserId() != null && player.getUserId().equalsIgnoreCase(userId))
-				.findFirst().orElse(null);
-		RoomUserDto competitorDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-				.filter(player -> player != null && player.getUserId() != null && !player.getUserId().equalsIgnoreCase(userId))
-				.findFirst().orElse(null);
+  /**
+   * The template used to resolve users by database id.
+   */
+  private final RestTemplate restTemplate;
 
-		// The acting player must be a room member and the room must have an opponent.
-		if (userDto == null || competitorDto == null) {
-			return null;
-		}
+  /**
+   * The service managing the leaderboard.
+   */
+  private final RankService rankService;
 
-		GameRoomResultsDto resultsDto = resultGame(infoDto.getGameRoomId(), userDto, competitorDto);
+  /**
+   * Constructs the service over the user stats, game, room, stats, user template and rank
+   * services.
+   *
+   * @param userStatsService the service updating the per-user stats
+   * @param gameService the service managing the hangman games inside the rooms
+   * @param gameRoomService the service managing the multiplayer hangman rooms
+   * @param gameStatsService the service managing the game stats
+   * @param restTemplate the template used to resolve users by database id
+   * @param rankService the service managing the leaderboard
+   */
+  public HangmanMultiplayerServiceImpl(
+      UserStatsService userStatsService,
+      HangmanGameService gameService,
+      HangmanGameRoomService gameRoomService,
+      GameStatsService gameStatsService,
+      RestTemplate restTemplate,
+      RankService rankService) {
 
-		return resultsDto;
-	}
+    this.userStatsService = userStatsService;
+    this.gameService = gameService;
+    this.gameRoomService = gameRoomService;
+    this.gameStatsService = gameStatsService;
+    this.restTemplate = restTemplate;
+    this.rankService = rankService;
+  }
 
-	private void saveMatchResults(HangmanGame game, GameStatus status) {
-		
-		HangmanGameStats gameStat = gameStatsService.updateGameStatsBuStatus(game.getId(), status);
-		UserStats stat = userStatsService.update(game);
-		rankService.saveRank(stat, gameStat);
-	}
-	
-	public GameRoomResultsDto resultGame(String gameRoomId, RoomUserDto userDto, RoomUserDto competitorDto) {
-		
-		HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
-		
-		// P0 fix: re-read BOTH games from the database. The previous version
-		// evaluated win/lose/draw from the client-relayed payload - which both
-		// required leaking currentWord over the wire and allowed a fabricated
-		// payload (invented numberTries/hiddenWord) to force results.
-		HangmanGame userGame = gameService.getGame(userDto.getGameInfo().getId());
-		HangmanGame competitorGame = gameService.getGame(competitorDto.getGameInfo().getId());
-		
-		boolean checkIsDraw = userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() <= 0;
-		boolean checkForMoreTries = userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() >= 0;
-		boolean checkWon = userGame.getCurrentWord().contentEquals(new String(userGame.getHiddenWord()));
-		
-		if (checkIsDraw) {
-			saveMatchResults(userGame, GameStatus.DRAW);
-			saveMatchResults(competitorGame, GameStatus.DRAW);
-			room.setActive(false);
-			return new GameRoomResultsDto(checkIsDraw);
-		}else if(checkForMoreTries) {
-			// P1 fix: the caller ran out of tries - declare the competitor the
-			// winner, save BOTH players' stats and deactivate the room. The old
-			// code returned userOutOfTriesId only: no WON/LOST stats were ever
-			// recorded and the room stayed active forever (lobby pollution).
-			saveMatchResults(userGame, GameStatus.LOST);
-			saveMatchResults(competitorGame, GameStatus.WON);
-			room.setActive(false);
-			GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
-			outOfTries.setWinnerId(competitorDto.getUserId());
-			outOfTries.setLoserId(userDto.getUserId());
-			return outOfTries;
-		}else if (checkWon) {
-			saveMatchResults(userGame, GameStatus.WON);
-			saveMatchResults(competitorGame ,GameStatus.LOST);
-			room.setActive(false);
-			return new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
-		}else {
-			return null;
-		}
-	}
-	
-	@Override
-	public GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message) {
-		
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(gameRoomId);
-		
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/id/{id}", User.class, message.getUserId());
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		RoomUserDto userDto = null;
-		
-		String userId = user.getUserId();
-		
-		if(infoDto != null) { 
-			userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-					.filter(player -> player.getUserId().equalsIgnoreCase(userId)).findFirst().get();
-		}
-		HangmanGame game = gameService.getGame(userDto.getGameInfo().getId());
-		gameService.enterCharacter(game.getId(), message.getMessage());
-		return infoDto;
+  @Override
+  public GameRoomResultsDto checkGameRoom(GameRoomInfoDto infoDto, GameRoomTryDto message) {
 
-	}
+    boolean payloadMissing = infoDto == null || message == null;
+    if (payloadMissing) {
+      return null;
+    }
 
+    String userId = message.getUserId();
+
+    RoomUserDto userDto =
+        Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
+            .filter(
+                player ->
+                    player != null
+                        && player.getUserId() != null
+                        && player.getUserId().equalsIgnoreCase(userId))
+            .findFirst()
+            .orElse(null);
+    RoomUserDto competitorDto =
+        Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
+            .filter(
+                player ->
+                    player != null
+                        && player.getUserId() != null
+                        && !player.getUserId().equalsIgnoreCase(userId))
+            .findFirst()
+            .orElse(null);
+
+    boolean actingPlayerMissing = userDto == null || competitorDto == null;
+    if (actingPlayerMissing) {
+      return null;
+    }
+
+    GameRoomResultsDto resultsDto = resultGame(infoDto.getGameRoomId(), userDto, competitorDto);
+
+    return resultsDto;
+  }
+
+  @Override
+  public GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message) {
+
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(gameRoomId);
+
+    User user = fetchUserById(message.getUserId());
+
+    String userId = user.getUserId();
+
+    RoomUserDto userDto = null;
+
+    boolean infoPresent = infoDto != null;
+    if (infoPresent) {
+      userDto =
+          Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
+              .filter(player -> player.getUserId().equalsIgnoreCase(userId))
+              .findFirst()
+              .get();
+    }
+
+    HangmanGame game = gameService.getGame(userDto.getGameInfo().getId());
+    gameService.enterCharacter(game.getId(), message.getMessage());
+
+    return infoDto;
+  }
+
+  private GameRoomResultsDto resultGame(
+      String gameRoomId, RoomUserDto userDto, RoomUserDto competitorDto) {
+
+    HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
+
+    HangmanGame userGame = gameService.getGame(userDto.getGameInfo().getId());
+    HangmanGame competitorGame = gameService.getGame(competitorDto.getGameInfo().getId());
+
+    boolean isDraw = userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() <= 0;
+    boolean senderOutOfTries =
+        userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() >= 0;
+    boolean wordSolved =
+        userGame.getCurrentWord().contentEquals(new String(userGame.getHiddenWord()));
+
+    if (isDraw) {
+      saveMatchResults(userGame, GameStatus.DRAW);
+      saveMatchResults(competitorGame, GameStatus.DRAW);
+      room.setActive(false);
+      return new GameRoomResultsDto(isDraw);
+    }
+
+    if (senderOutOfTries) {
+      // The sender ran out of tries: the competitor wins, both players' stats are
+      // saved and the room is deactivated so it leaves the lobby.
+      saveMatchResults(userGame, GameStatus.LOST);
+      saveMatchResults(competitorGame, GameStatus.WON);
+      room.setActive(false);
+      GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
+      outOfTries.setWinnerId(competitorDto.getUserId());
+      outOfTries.setLoserId(userDto.getUserId());
+      return outOfTries;
+    }
+
+    if (wordSolved) {
+      saveMatchResults(userGame, GameStatus.WON);
+      saveMatchResults(competitorGame, GameStatus.LOST);
+      room.setActive(false);
+      return new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
+    }
+
+    return null;
+  }
+
+  private void saveMatchResults(HangmanGame game, GameStatus status) {
+
+    HangmanGameStats gameStat = gameStatsService.updateGameStatsBuStatus(game.getId(), status);
+    UserStats stat = userStatsService.update(game);
+    rankService.saveRank(stat, gameStat);
+  }
+
+  private User fetchUserById(String userId) {
+
+    try {
+      return restTemplate.getForObject(USER_SERVICE_URL_BY_ID, User.class, userId);
+    } catch (Exception e) {
+      throw new UserServiceException(e.getMessage());
+    }
+  }
 }

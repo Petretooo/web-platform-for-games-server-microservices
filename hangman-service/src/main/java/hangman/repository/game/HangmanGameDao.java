@@ -1,14 +1,33 @@
 package hangman.repository.game;
 
+import hangman.model.HangmanGame;
 import java.util.List;
 
-import hangman.model.HangmanGame;
-
+/**
+ * The hand-written data access over the hangman games: lookup, deletion and the running-games
+ * query used by the running-games endpoint.
+ */
 public interface HangmanGameDao {
-	public HangmanGame get(String id);
-	public void remove(String gameId);
-	public List<HangmanGame> getAll();
-	public void save(HangmanGame entity);
-	public void updateGame(HangmanGame game, String gameId);
-	public List<HangmanGame> getRunningGames();
+
+  /**
+   * Finds one game by its database id.
+   *
+   * @param id the database id of the game
+   * @return the game, or {@code null} when no game has the id
+   */
+  HangmanGame get(String id);
+
+  /**
+   * Deletes the game with the given id.
+   *
+   * @param gameId the id of the game to delete
+   */
+  void remove(String gameId);
+
+  /**
+   * Lists the games that are still running: games whose stats row has no end date yet.
+   *
+   * @return the running games
+   */
+  List<HangmanGame> getRunningGames();
 }

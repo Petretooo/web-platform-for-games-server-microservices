@@ -1,17 +1,27 @@
 package hangman.dto;
 
-import java.util.List;
-
 import hangman.model.HangmanGame;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * One player slot inside a room's state: who the player is, whether it is their turn, their game
+ * state, and the letters they have not tried yet.
+ */
 @Setter
 @Getter
 public class RoomUserDto {
-	
-	private String userId;
-	private boolean userTurn;
-	private HangmanGame gameInfo;
-	private List<Character> unusedCharacters;
+
+  /** The id of the player. */
+  private String userId;
+
+  /** Whether it is this player's turn. */
+  private boolean userTurn;
+
+  /** The player's hangman game state (masked word, tries, tried letters). */
+  private HangmanGame gameInfo;
+
+  /** The letters the player has not tried yet. */
+  private List<Character> unusedCharacters;
 }

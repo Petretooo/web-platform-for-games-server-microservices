@@ -1,24 +1,5 @@
 package hangman.api;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
-
 import hangman.dto.GameRoomDto;
 import hangman.dto.GameRoomHangmanDto;
 import hangman.dto.GameRoomInfoDto;
@@ -36,228 +17,343 @@ import hangman.service.gameroom.HangmanGameRoomService;
 import hangman.service.multiplayer.HangmanMultiplayerService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestTemplate;
 
+/**
+ * The REST surface of the multiplayer hangman game: rooms are listed, created, joined, left and
+ * closed, and the players read their room state, try letters and check the match result. The
+ * handlers stay thin — the room and the multiplayer services perform all the game logic.
+ *
+ * <p>The four room endpoints that act on behalf of one player (game, used letters, try, alphabet)
+ * share the same two steps — resolve the player through the user service, then find the player
+ * slot inside the room — extracted here into {@link #fetchUserByName(String)} and
+ * {@link #findRoomPlayer(GameRoomInfoDto, String)}.
+ */
 @RestController
 @RequestMapping("/api/v1/multiplayer/hangman")
 public class MultiplayerHangmanApi {
-	
-	private static final String ENDPOINT = "/api/v1/multiplayer/hangman/";
 
-	@Autowired
-	private HangmanGameRoomService gameRoomService;
-	
-	@Autowired
-	private HangmanGameService gameService;
-	
-	@Autowired
-	private HangmanMultiplayerService hangmanMultiplayerService;
-	
-	@Autowired
-	private RestTemplate restTemplate;
-	
-	@Autowired
-	private GameRecordProducerService gameRecordProducerService;
-	
-	@GetMapping
-	public ResponseEntity<List<GameRoomInfoDto>> getAllGameRoom() {
-		
-		List<HangmanGameRoom> game = this.gameRoomService.getAllRooms();
-		
-		List<GameRoomInfoDto> infoDtos = game.stream().map(room -> this.gameRoomService.mapGameRoomToDto(room)).collect(Collectors.toList());
-		
-//		gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER);
-		return ResponseEntity.ok(infoDtos);
-	}
-	
-	@GetMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<GameRoomInfoDto> getGameRoom(@PathVariable String gameRoomId) {
-		
-		GameRoomInfoDto info = this.gameRoomService.getGameRoomInfo(gameRoomId);
-		
-//		String endpointGetGameRoom = ENDPOINT + "/{gameRoomId}";
-//		gameRecordProducerService.sendGameRecord(endpointGetGameRoom, GameMode.MULTIPLAYER);
-		return ResponseEntity.ok(info);
-	}
-	
-	@PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<GameRoomInfoDto> createGameRoomHangman(@RequestBody GameRoomHangmanDto dto){
-		
-		HangmanGameRoom room = null;
-		
-		if(dto != null) {
-			room = this.gameRoomService.createHangmanGameRoom(dto.getGameRoomName());
-		}
-		
-		GameRoomInfoDto info = this.gameRoomService.mapGameRoomToDto(room);
-		
-		String endpointCreateGameRoom = ENDPOINT + "/create";
-		gameRecordProducerService.sendGameRecord(endpointCreateGameRoom, GameMode.MULTIPLAYER);
-		return new ResponseEntity<>(info, HttpStatus.CREATED);
-	}
-	
-	@DeleteMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public void deleteGameRoom(@PathVariable String gameRoomId) {
-		
-//		String endpointDeleteGameRoom = ENDPOINT + "/{gameRoomId}";
-//		gameRecordProducerService.sendGameRecord(endpointDeleteGameRoom, GameMode.MULTIPLAYER);
-		this.gameRoomService.deleteGameRoom(gameRoomId);
-	}
-	
-	
-	@GetMapping(value = "/room/{roomId}/username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<HangmanGame> getGameByRoom(@PathVariable String roomId, @PathVariable String username) {
-		
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
-		
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, username);
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		RoomUserDto userDto = null;
-		String userId = user.getUserId();
-		
-		if(infoDto != null) { 
-			userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-					.filter(player -> player.getUserId().equalsIgnoreCase(userId)).findFirst().get();
-		}
-		
-//		String endpointGetGameRoomByParams = ENDPOINT + "/room/{roomId}/username/{username}";
-//		gameRecordProducerService.sendGameRecord(endpointGetGameRoomByParams, GameMode.MULTIPLAYER);
-		return ResponseEntity.ok(userDto.getGameInfo());
-	}
-	
-	@GetMapping(value = "/room/letters/{roomId}/username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<List<String>> getGameUsedLetters(@PathVariable String roomId, @PathVariable String username) {
-		
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
-				
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, username);
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		RoomUserDto userDto = null;
-		String userId = user.getUserId();
-		
-		if(infoDto != null) { 
-			userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-					.filter(player -> player.getUserId().equalsIgnoreCase(userId)).findFirst().get();
-		}
-		List<String> letters = gameService.getusedLettersArray(userDto.getGameInfo().getId());
-		
-//		String endpointGetGameRoomByParams = ENDPOINT + "/room/letters/{roomId}/username/{username}";
-//		gameRecordProducerService.sendGameRecord(endpointGetGameRoomByParams, GameMode.MULTIPLAYER);
-		return ResponseEntity.ok(letters);
-	}
-	
-	@PutMapping(value = "/room/try/{roomId}/username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public void makeTry(@PathVariable String roomId, @PathVariable String username, @RequestParam("letter") String letter) {
-		
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
-				
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, username);
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		RoomUserDto userDto = null;
-		String userId = user.getUserId();
-		
-		if(infoDto != null) { 
-			userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-					.filter(player -> player.getUserId().equalsIgnoreCase(userId)).findFirst().get();
-		}
-		
-		gameService.enterCharacter(userDto.getGameInfo().getId(), letter);
-		
-//		String endpointUpdateGameRoomByParams = ENDPOINT + "/room/try/{roomId}/username/{username}";
-//		gameRecordProducerService.sendGameRecord(endpointUpdateGameRoomByParams, GameMode.MULTIPLAYER);
-		ResponseEntity.noContent();
-	}
-	
-	@GetMapping(value = "/room/alphabet/{roomId}/username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<List<Character>> getGameRoomAlphabet(@PathVariable String roomId, @PathVariable String username) {
-		
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
-				
-		User user = null;
-		
-		try {
-			user = restTemplate.getForObject("http://user-service/api/v1/users/{username}", User.class, username);
-		} catch (Exception e) {
-			throw new UserServiceException(e.getMessage());
-		}
-		
-		RoomUserDto userDto = null;
-		String userId = user.getUserId();
-		
-		if(infoDto != null) { 
-			userDto = Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-					.filter(player -> player.getUserId().equalsIgnoreCase(userId)).findFirst().get();
-		}
-		
-//		String endpointGetGameRoomByParams = ENDPOINT + "/room/alphabet/{roomId}/username/{username}";
-//		gameRecordProducerService.sendGameRecord(endpointGetGameRoomByParams, GameMode.MULTIPLAYER);
-		return ResponseEntity.ok(this.gameService.getUnusedCharacters(userDto.getGameInfo().getId()));
-	}
+  /**
+   * The base path every multiplayer hangman endpoint lives under. Wire contract: must not change.
+   */
+  static final String ENDPOINT = "/api/v1/multiplayer/hangman/";
 
-	
-	@PutMapping(value = "/join", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<GameRoomInfoDto> joinGameRoom(@RequestBody GameRoomPlayerDto roomPlayerDto) {
-		
-		this.gameRoomService.joinGameRoom(roomPlayerDto);
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
-		
-//		String endpointJoinGameRoomByParams = ENDPOINT + "/join";
-//		gameRecordProducerService.sendGameRecord(endpointJoinGameRoomByParams, GameMode.MULTIPLAYER);
-		return new ResponseEntity<>(infoDto, HttpStatus.OK);
-	}
-	
-	@PutMapping(value = "/leave", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<GameRoomInfoDto> leaveGameRoom(@RequestBody GameRoomPlayerDto roomPlayerDto) {
-		
-		this.gameRoomService.leaveGameRoom(roomPlayerDto);
-		GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
-		
-//		String endpointLeaveGameRoomByParams = ENDPOINT + "/leave";
-//		gameRecordProducerService.sendGameRecord(endpointLeaveGameRoomByParams, GameMode.MULTIPLAYER);
-		return new ResponseEntity<>(infoDto, HttpStatus.OK);
-	}
-	
-	@PostMapping(value = "/check/game")
-	public ResponseEntity<GameRoomResultsDto> checkGameRoom(@RequestBody GameRoomDto gameRoomDto) {
-		
-		GameRoomInfoDto gameRoomInfoDto = gameRoomDto.getGameRoomInfoDto();
-		GameRoomTryDto gameRoomTryDto = gameRoomDto.getGameRoomTryDto();
-		
-		GameRoomResultsDto gameRoomResultsDto = this.hangmanMultiplayerService.checkGameRoom(gameRoomInfoDto, gameRoomTryDto);
-		
-//		String endpointCheckGameRoomByParams = ENDPOINT + "/check/game";
-//		gameRecordProducerService.sendGameRecord(endpointCheckGameRoomByParams, GameMode.MULTIPLAYER);
-		return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
-	}
-	
-	@PostMapping(value = "/make/try")
-	public ResponseEntity<GameRoomInfoDto> makeTryGame(@RequestBody GameRoomTryInfoDto gameRoomTryInfoDto) {
-		
-		String gameRoomId = gameRoomTryInfoDto.getGameRoomId();
-		GameRoomTryDto gameRoomTryDto = gameRoomTryInfoDto.getGameRoomTryDto();
-		
-		GameRoomInfoDto gameRoomResultsDto = this.hangmanMultiplayerService.makeTry(gameRoomId, gameRoomTryDto);
-		
-//		String endpointMakeTryGameRoomByParams = ENDPOINT + "/make/try";
-//		gameRecordProducerService.sendGameRecord(endpointMakeTryGameRoomByParams, GameMode.MULTIPLAYER);
-		return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
-	}
-	
+  /**
+   * The endpoint recorded when a game room is created. Wire contract: must not change — the stats
+   * record keeps this exact (double-slashed) endpoint string.
+   */
+  static final String CREATE_GAME_ROOM_ENDPOINT = ENDPOINT + "/create";
+
+  /**
+   * The user-service URL resolving a player by username. Hardcoded service URL kept
+   * byte-identical (reported).
+   */
+  static final String USER_SERVICE_URL = "http://user-service/api/v1/users/{username}";
+
+  /**
+   * The service managing the multiplayer hangman rooms.
+   */
+  private final HangmanGameRoomService gameRoomService;
+
+  /**
+   * The service managing the standalone hangman games inside the rooms.
+   */
+  private final HangmanGameService gameService;
+
+  /**
+   * The service checking the played tries and recording the match result.
+   */
+  private final HangmanMultiplayerService hangmanMultiplayerService;
+
+  /**
+   * The template used to resolve users by username.
+   */
+  private final RestTemplate restTemplate;
+
+  /**
+   * The producer publishing the game-stats records.
+   */
+  private final GameRecordProducerService gameRecordProducerService;
+
+  /**
+   * Constructs the controller over the room service, the game service, the multiplayer service,
+   * the user template and the record producer.
+   *
+   * @param gameRoomService the service managing the multiplayer hangman rooms
+   * @param gameService the service managing the standalone hangman games inside the rooms
+   * @param hangmanMultiplayerService the service checking the played tries
+   * @param restTemplate the template used to resolve users by username
+   * @param gameRecordProducerService the producer publishing the game-stats records
+   */
+  public MultiplayerHangmanApi(
+      HangmanGameRoomService gameRoomService,
+      HangmanGameService gameService,
+      HangmanMultiplayerService hangmanMultiplayerService,
+      RestTemplate restTemplate,
+      GameRecordProducerService gameRecordProducerService) {
+
+    this.gameRoomService = gameRoomService;
+    this.gameService = gameService;
+    this.hangmanMultiplayerService = hangmanMultiplayerService;
+    this.restTemplate = restTemplate;
+    this.gameRecordProducerService = gameRecordProducerService;
+  }
+
+  /**
+   * Returns every active game room with its full state.
+   *
+   * @return the list of active rooms
+   */
+  @GetMapping
+  public ResponseEntity<List<GameRoomInfoDto>> getAllGameRoom() {
+
+    List<HangmanGameRoom> game = this.gameRoomService.getAllRooms();
+    List<GameRoomInfoDto> infoDtos =
+        game.stream()
+            .map(room -> this.gameRoomService.mapGameRoomToDto(room))
+            .collect(Collectors.toList());
+
+    return ResponseEntity.ok(infoDtos);
+  }
+
+  /**
+   * Returns one game room by its id with its full state.
+   *
+   * @param gameRoomId the id of the room to load
+   * @return the room with the given id
+   */
+  @GetMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameRoomInfoDto> getGameRoom(@PathVariable String gameRoomId) {
+
+    GameRoomInfoDto info = this.gameRoomService.getGameRoomInfo(gameRoomId);
+
+    return ResponseEntity.ok(info);
+  }
+
+  /**
+   * Creates a new hangman room, records the creation and returns the created room state. A null
+   * body creates no room but the record is still published.
+   *
+   * @param dto the room creation payload
+   * @return the created room state
+   */
+  @PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameRoomInfoDto> createGameRoomHangman(
+      @RequestBody GameRoomHangmanDto dto) {
+
+    HangmanGameRoom room = null;
+
+    boolean dtoPresent = dto != null;
+    if (dtoPresent) {
+      room = this.gameRoomService.createHangmanGameRoom(dto.getGameRoomName());
+    }
+
+    GameRoomInfoDto info = this.gameRoomService.mapGameRoomToDto(room);
+
+    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
+    return new ResponseEntity<>(info, HttpStatus.CREATED);
+  }
+
+  /**
+   * Deletes one game room by its id.
+   *
+   * @param gameRoomId the id of the room to delete
+   */
+  @DeleteMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
+  public void deleteGameRoom(@PathVariable String gameRoomId) {
+
+    this.gameRoomService.deleteGameRoom(gameRoomId);
+  }
+
+  /**
+   * Returns the game of the player with the given username inside one room.
+   *
+   * @param roomId the id of the room whose game to load
+   * @param username the username of the player
+   * @return the game of the player
+   */
+  @GetMapping(
+      value = "/room/{roomId}/username/{username}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<HangmanGame> getGameByRoom(
+      @PathVariable String roomId, @PathVariable String username) {
+
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
+    User user = fetchUserByName(username);
+    String userId = user.getUserId();
+    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+
+    return ResponseEntity.ok(userDto.getGameInfo());
+  }
+
+  /**
+   * Returns the letters the player with the given username has already used inside one room.
+   *
+   * @param roomId the id of the room the player plays in
+   * @param username the username of the player
+   * @return the letters used by the player
+   */
+  @GetMapping(
+      value = "/room/letters/{roomId}/username/{username}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<String>> getGameUsedLetters(
+      @PathVariable String roomId, @PathVariable String username) {
+
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
+    User user = fetchUserByName(username);
+    String userId = user.getUserId();
+    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+
+    List<String> letters = gameService.getusedLettersArray(userDto.getGameInfo().getId());
+
+    return ResponseEntity.ok(letters);
+  }
+
+  /**
+   * Enters one letter on behalf of the player with the given username inside one room.
+   *
+   * @param roomId the id of the room the player plays in
+   * @param username the username of the player
+   * @param letter the letter entered into the player's game
+   */
+  @PutMapping(
+      value = "/room/try/{roomId}/username/{username}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public void makeTry(
+      @PathVariable String roomId,
+      @PathVariable String username,
+      @RequestParam("letter") String letter) {
+
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
+    User user = fetchUserByName(username);
+    String userId = user.getUserId();
+    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+
+    gameService.enterCharacter(userDto.getGameInfo().getId(), letter);
+  }
+
+  /**
+   * Returns the letters the player with the given username has not used yet inside one room.
+   *
+   * @param roomId the id of the room the player plays in
+   * @param username the username of the player
+   * @return the unused letters of the player
+   */
+  @GetMapping(
+      value = "/room/alphabet/{roomId}/username/{username}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<Character>> getGameRoomAlphabet(
+      @PathVariable String roomId, @PathVariable String username) {
+
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
+    User user = fetchUserByName(username);
+    String userId = user.getUserId();
+    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+
+    return ResponseEntity.ok(this.gameService.getUnusedCharacters(userDto.getGameInfo().getId()));
+  }
+
+  /**
+   * Adds the player of the payload to the given room and returns the updated room state.
+   *
+   * @param roomPlayerDto the room and the player joining it
+   * @return the updated room state
+   */
+  @PutMapping(value = "/join", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameRoomInfoDto> joinGameRoom(
+      @RequestBody GameRoomPlayerDto roomPlayerDto) {
+
+    this.gameRoomService.joinGameRoom(roomPlayerDto);
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
+
+    return new ResponseEntity<>(infoDto, HttpStatus.OK);
+  }
+
+  /**
+   * Removes the player of the payload from the given room and returns the updated room state.
+   *
+   * @param roomPlayerDto the room and the player leaving it
+   * @return the updated room state
+   */
+  @PutMapping(value = "/leave", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameRoomInfoDto> leaveGameRoom(
+      @RequestBody GameRoomPlayerDto roomPlayerDto) {
+
+    this.gameRoomService.leaveGameRoom(roomPlayerDto);
+    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
+
+    return new ResponseEntity<>(infoDto, HttpStatus.OK);
+  }
+
+  /**
+   * Checks the relayed room state and try and returns the recorded match result.
+   *
+   * @param gameRoomDto the room state and the try travelling together over the relay
+   * @return the match result
+   */
+  @PostMapping(value = "/check/game")
+  public ResponseEntity<GameRoomResultsDto> checkGameRoom(@RequestBody GameRoomDto gameRoomDto) {
+
+    GameRoomInfoDto gameRoomInfoDto = gameRoomDto.getGameRoomInfoDto();
+    GameRoomTryDto gameRoomTryDto = gameRoomDto.getGameRoomTryDto();
+
+    GameRoomResultsDto gameRoomResultsDto =
+        this.hangmanMultiplayerService.checkGameRoom(gameRoomInfoDto, gameRoomTryDto);
+
+    return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
+  }
+
+  /**
+   * Records the relayed try inside the room and returns the updated room state.
+   *
+   * @param gameRoomTryInfoDto the room and the try made inside it
+   * @return the updated room state
+   */
+  @PostMapping(value = "/make/try")
+  public ResponseEntity<GameRoomInfoDto> makeTryGame(
+      @RequestBody GameRoomTryInfoDto gameRoomTryInfoDto) {
+
+    String gameRoomId = gameRoomTryInfoDto.getGameRoomId();
+    GameRoomTryDto gameRoomTryDto = gameRoomTryInfoDto.getGameRoomTryDto();
+
+    GameRoomInfoDto gameRoomResultsDto =
+        this.hangmanMultiplayerService.makeTry(gameRoomId, gameRoomTryDto);
+
+    return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
+  }
+
+  private User fetchUserByName(String username) {
+    try {
+      return restTemplate.getForObject(USER_SERVICE_URL, User.class, username);
+    } catch (Exception e) {
+      throw new UserServiceException(e.getMessage());
+    }
+  }
+
+  private RoomUserDto findRoomPlayer(GameRoomInfoDto infoDto, String userId) {
+
+    if (infoDto == null) {
+      return null;
+    }
+
+    return Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
+        .filter(player -> player.getUserId().equalsIgnoreCase(userId))
+        .findFirst()
+        .get();
+  }
 }

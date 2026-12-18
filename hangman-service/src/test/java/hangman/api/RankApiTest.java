@@ -1,0 +1,64 @@
+package hangman.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
+
+import hangman.dto.RankingDto;
+import hangman.dto.RankingDtoList;
+import hangman.service.rank.RankService;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+/**
+ * Unit tests for {@link RankApi}: both handlers hand the ranking rows of the rank service straight
+ * back as the response body.
+ */
+class RankApiTest {
+
+  private static final int EXPECTED_ROWS = 1;
+
+  @Mock private RankService rankService;
+
+  private RankApi rankApi;
+
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+    rankApi = new RankApi(rankService);
+  }
+
+  @Test
+  void shouldGetTopTen() {
+
+    RankingDtoList dtoList = new RankingDtoList();
+    RankingDto dto = new RankingDto();
+    dtoList.setDtoList(List.of(dto));
+    when(rankService.getRankList()).thenReturn(dtoList);
+
+    ResponseEntity<List<RankingDto>> response = rankApi.getTopTen();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(EXPECTED_ROWS, response.getBody().size());
+    assertEquals(dto, response.getBody().get(0));
+  }
+
+  @Test
+  void shouldGetTopForMonth() {
+
+    RankingDtoList dtoList = new RankingDtoList();
+    RankingDto dto = new RankingDto();
+    dtoList.setDtoList(List.of(dto));
+    when(rankService.getRankByMonth()).thenReturn(dtoList);
+
+    ResponseEntity<List<RankingDto>> response = rankApi.getTopForMonth();
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(EXPECTED_ROWS, response.getBody().size());
+    assertEquals(dto, response.getBody().get(0));
+  }
+}

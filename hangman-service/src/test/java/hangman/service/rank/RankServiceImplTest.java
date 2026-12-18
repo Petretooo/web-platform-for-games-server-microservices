@@ -2,24 +2,15 @@ package hangman.service.rank;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 
 import hangman.dto.RankingDtoList;
 import hangman.dto.User;
@@ -29,132 +20,208 @@ import hangman.model.Ranking;
 import hangman.model.UserStats;
 import hangman.repository.rank.RankingDao;
 import hangman.repository.rank.RankingSpecification;
+import hangman.util.UserServiceException;
+import jakarta.persistence.EntityNotFoundException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestTemplate;
 
 class RankServiceImplTest {
-	
-    private static final String RANK_ID = "rankId";
-	private static final int SCORE = 437;
-	private static final int USER_SCORE = 0;
-	private static final String SECOND_GAME_ID = "firstGameId";
-    private static final String FIRST_GAME_ID = "secondGameId";
-	private static final String WORD = "word";
-	private static final String GAME_STATS_ID = "gameStatsId";
-    private static final String FIRST_USER_ID = "firstUserId";
-    private static final String SECOND_USER_ID = "secondUserId";
-    private static final String SECOND_USER = "secondUser";
-    private static final String SECOND_USER_EMAIL = "secondUserEmail";
-    private static final String SECOND_USER_PASSWORD = "secondUserPassword";
-    private static final String FIRST_USER = "firstUser";
-    private static final String FIRST_USER_EMAIL = "firstUserEmail";
-    private static final String FIRST_USER_PASSWORD = "firstUserPassword";
-	
-    @Mock
-    private RankingDao rankDao;
 
-    @Mock
-    private RestTemplate restTemplate;
+  private static final String RANK_ID = "rankId";
 
-    @InjectMocks
-    private RankServiceImpl rankService;
+  private static final int SCORE = 437;
+  private static final int HIGH_SCORE = 200;
+  private static final int LOW_SCORE = 100;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  private static final int TWO = 2;
 
-    @Test
-    void shouldSaveRank() {
+  private static final String WORD = "word";
+  private static final LocalDate GAME_START_DATE = LocalDate.of(2024, 1, 15);
 
-        UserStats stat = new UserStats();
-        stat.setUserId(SECOND_GAME_ID);
-        stat.setScore(SCORE);
+  private static final String FIRST_USER_ID = "firstUserId";
+  private static final String FIRST_USER = "firstUser";
+  private static final String FIRST_USER_EMAIL = "firstUserEmail";
+  private static final String FIRST_USER_PASSWORD = "firstUserPassword";
 
-        HangmanGameStats gameStat = new HangmanGameStats();
-        gameStat.setGame(new HangmanGame());
-        gameStat.getGame().setCurrentWord(WORD);
+  private static final String SECOND_USER_ID = "secondUserId";
+  private static final String SECOND_USER = "secondUser";
+  private static final String SECOND_USER_EMAIL = "secondUserEmail";
+  private static final String SECOND_USER_PASSWORD = "secondUserPassword";
 
-        Ranking expectedRank = new Ranking();
-        expectedRank.setIdUserRank(stat.getUserId());
-        expectedRank.setScore(stat.getScore());
-        expectedRank.setWord(gameStat.getGame().getCurrentWord());
-        expectedRank.setDate(gameStat.getGameStart());
+  private static final String UNKNOWN_USER_ID = "unknownUserId";
 
-        when(rankDao.save(any(Ranking.class))).thenReturn(expectedRank);
+  private static final String NOT_FOUND_MESSAGE = "Rank not found: " + RANK_ID;
+  private static final String USER_SERVICE_FAILURE = "user service failure";
 
-        Ranking result = rankService.saveRank(stat, gameStat);
+  @Mock private RankingDao rankDao;
 
-        assertNotNull(result);
-        assertEquals(expectedRank, result);
-    }
+  @Mock private RestTemplate restTemplate;
 
-    @Test
-    void shouldRemoveFromRank() {
+  @InjectMocks private RankServiceImpl rankService;
 
-        Ranking rank = new Ranking();
-        when(rankDao.findById(RANK_ID)).thenReturn(Optional.of(rank));
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-        rankService.removeFromRank(RANK_ID);
+  @Test
+  void shouldSaveRank() {
 
-        verify(rankDao, times(1)).delete(rank);
-    }
+    UserStats stat = new UserStats();
+    stat.setUserId(FIRST_USER_ID);
+    stat.setScore(SCORE);
 
-    @Test
-    void shouldGetRankList() {
-    	
-        User user1 = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-        user1.setUserId(FIRST_USER_ID);
-        
-        User user2 = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
-        user2.setUserId(SECOND_USER_ID);
-        
-        User[] users = {user1, user2};
+    HangmanGameStats gameStat = new HangmanGameStats();
+    HangmanGame game = new HangmanGame();
+    game.setCurrentWord(WORD);
+    gameStat.setGame(game);
+    gameStat.setGameStart(GAME_START_DATE);
 
-        Ranking ranking1 = new Ranking();
-        ranking1.setIdUserRank(FIRST_USER_ID);
-        
-        Ranking ranking2 = new Ranking();
-        ranking2.setIdUserRank(SECOND_USER_ID);
-        
-        List<Ranking> ranks = Arrays.asList(ranking1, ranking2);
+    Ranking expectedRank = new Ranking();
+    expectedRank.setIdUserRank(stat.getUserId());
+    expectedRank.setScore(stat.getScore());
+    expectedRank.setWord(gameStat.getGame().getCurrentWord());
+    expectedRank.setDate(gameStat.getGameStart());
 
-        when(restTemplate.getForEntity(anyString(), eq(User[].class))).thenReturn(ResponseEntity.ok(users));
-        when(rankDao.findTop10ByOrderByScoreDesc()).thenReturn(ranks);
+    when(rankDao.save(any(Ranking.class))).thenReturn(expectedRank);
 
-        RankingDtoList result = rankService.getRankList();
+    Ranking result = rankService.saveRank(stat, gameStat);
 
-        assertNotNull(result);
-        assertNotNull(result.getDtoList());
-        assertEquals(2, result.getDtoList().size());
-    }
+    assertNotNull(result);
+    assertEquals(expectedRank, result);
 
-    @Test
-    void shouldGetRankByMonth() {
-    	
-        User user1 = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-        user1.setUserId(FIRST_USER_ID);
-        
-        User user2 = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
-        user2.setUserId(SECOND_USER_ID);
-        
-        User[] users = {user1, user2};
+    ArgumentCaptor<Ranking> rankCaptor = ArgumentCaptor.forClass(Ranking.class);
+    verify(rankDao).save(rankCaptor.capture());
+    Ranking savedRank = rankCaptor.getValue();
+    assertEquals(FIRST_USER_ID, savedRank.getIdUserRank());
+    assertEquals(SCORE, savedRank.getScore());
+    assertEquals(WORD, savedRank.getWord());
+    assertEquals(GAME_START_DATE, savedRank.getDate());
+  }
 
-        Ranking ranking1 = new Ranking();
-        ranking1.setIdUserRank(FIRST_USER_ID);
-        ranking1.setScore(SCORE);
-        
-        Ranking ranking2 = new Ranking();
-        ranking2.setIdUserRank(SECOND_USER_ID);
-        ranking2.setScore(SCORE);
-        
-        List<Ranking> ranks = Arrays.asList(ranking1, ranking2);
+  @Test
+  void shouldReturnNullWhenSaveRankStatMissing() {
 
-        when(restTemplate.getForEntity(anyString(), eq(User[].class))).thenReturn(ResponseEntity.ok(users));
-        when(rankDao.findAll(any(RankingSpecification.class))).thenReturn(ranks);
+    HangmanGameStats gameStat = new HangmanGameStats();
 
-        RankingDtoList result = rankService.getRankByMonth();
+    Ranking result = rankService.saveRank(null, gameStat);
 
-        assertNotNull(result);
-        assertNotNull(result.getDtoList());
-        assertEquals(2, result.getDtoList().size());
-    }
+    assertNull(result);
+    verify(rankDao, never()).save(any(Ranking.class));
+  }
+
+  @Test
+  void shouldRemoveFromRank() {
+
+    Ranking rank = new Ranking();
+    when(rankDao.findById(RANK_ID)).thenReturn(Optional.of(rank));
+
+    rankService.removeFromRank(RANK_ID);
+
+    verify(rankDao, times(1)).delete(rank);
+  }
+
+  @Test
+  void shouldThrowWhenRemoveFromRankMissing() {
+
+    when(rankDao.findById(RANK_ID)).thenReturn(Optional.empty());
+
+    EntityNotFoundException exception =
+        assertThrows(EntityNotFoundException.class, () -> rankService.removeFromRank(RANK_ID));
+
+    assertEquals(NOT_FOUND_MESSAGE, exception.getMessage());
+  }
+
+  @Test
+  void shouldThrowUserServiceExceptionWhenFetchUsersFails() {
+
+    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
+        .thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
+
+    UserServiceException exception =
+        assertThrows(UserServiceException.class, () -> rankService.getRankList());
+
+    assertEquals(USER_SERVICE_FAILURE, exception.getMessage());
+  }
+
+  @Test
+  void shouldGetRankList() {
+
+    User[] users = {
+      user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID),
+      user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID)
+    };
+
+    List<Ranking> ranks =
+        new ArrayList<>(
+            Arrays.asList(
+                ranking(FIRST_USER_ID, SCORE),
+                ranking(SECOND_USER_ID, SCORE),
+                ranking(UNKNOWN_USER_ID, SCORE)));
+
+    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
+        .thenReturn(ResponseEntity.ok(users));
+    when(rankDao.findTop10ByOrderByScoreDesc()).thenReturn(ranks);
+
+    RankingDtoList result = rankService.getRankList();
+
+    assertNotNull(result);
+    assertNotNull(result.getDtoList());
+    assertEquals(TWO, result.getDtoList().size());
+    assertEquals(FIRST_USER, result.getDtoList().get(0).getUsername());
+    assertEquals(SECOND_USER, result.getDtoList().get(1).getUsername());
+  }
+
+  @Test
+  void shouldGetRankByMonth() {
+
+    User[] users = {
+      user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID),
+      user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID)
+    };
+
+    List<Ranking> ranks =
+        new ArrayList<>(
+            Arrays.asList(ranking(FIRST_USER_ID, LOW_SCORE), ranking(SECOND_USER_ID, HIGH_SCORE)));
+
+    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
+        .thenReturn(ResponseEntity.ok(users));
+    when(rankDao.findAll(any(RankingSpecification.class))).thenReturn(ranks);
+
+    RankingDtoList result = rankService.getRankByMonth();
+
+    assertNotNull(result);
+    assertNotNull(result.getDtoList());
+    assertEquals(TWO, result.getDtoList().size());
+    assertEquals(HIGH_SCORE, result.getDtoList().get(0).getScore());
+    assertEquals(SECOND_USER_ID, result.getDtoList().get(0).getIdUserRank());
+  }
+
+  private Ranking ranking(String userId, int score) {
+
+    Ranking rank = new Ranking();
+    rank.setIdUserRank(userId);
+    rank.setScore(score);
+
+    return rank;
+  }
+
+  private User user(String username, String email, String password, String userId) {
+
+    User user = new User(username, email, password);
+    user.setUserId(userId);
+
+    return user;
+  }
 }

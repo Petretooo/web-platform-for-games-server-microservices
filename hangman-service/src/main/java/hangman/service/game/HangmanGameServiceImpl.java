@@ -1,17 +1,5 @@
 package hangman.service.game;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import hangman.dto.User;
 import hangman.model.HangmanGame;
 import hangman.model.HangmanGameUser;
@@ -22,201 +10,277 @@ import hangman.repository.game.HangmanGameDao;
 import hangman.service.alphabet.AlphabetService;
 import hangman.service.word.WordService;
 import hangman.util.CharacterNotFoundException;
-import lombok.AllArgsConstructor;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * The game logic of the standalone hangman games: a game is opened with a random word from the
+ * pool, the first and the last letter of the word are revealed for free, and every entered letter
+ * either uncovers its occurrences in the hidden word or costs one of the five tries.
+ *
+ * <p>Only uppercase letters (A to Z) are accepted; anything else is ignored without changing the
+ * game. The game state lives in the database through {@link HangmanGameDao} and
+ * {@link GameRepository}, while the per-game alphabet lives in {@link AlphabetService}.
+ */
 @Service
-@AllArgsConstructor
 @Transactional
 public class HangmanGameServiceImpl implements HangmanGameService {
 
-	@Autowired
-	private WordService wordService;
-	
-	@Autowired
-	private AlphabetService alphabetService;
+  /**
+   * The number of tries every game starts with. Wire contract of the game rules: must not change.
+   */
+  static final int INITIAL_TRIES = 5;
 
-	@Autowired
-	private HangmanGameDao gameDao;
-	
-	@Autowired
-	private GameRepository gameRepository;
-	
-	@Override
-	public HangmanGame enterCharacter(String id, String letter) {
+  /**
+   * The character every uncovered position of the hidden word starts as.
+   */
+  static final char HIDDEN_CHAR = '_';
 
-		HangmanGame game = gameDao.get(id);
-		
-		if (letter.charAt(0) >= 'A' && letter.charAt(0) <= 'Z') {
-			Symbol character = new Symbol();
-			character.setLetter(letter.charAt(0));
-			game.getCharacters().add(character);
-			alphabetService.saveCharacterWithUsed(game.getId(), character, game.getCharacters());
+  /**
+   * The smallest letter of the accepted range. Wire contract of the game rules: must not change.
+   */
+  static final char FIRST_LETTER = 'A';
 
-			checkCharacterInWord(game, letter);
-		}
-		
-		return game;
-	}
+  /**
+   * The greatest letter of the accepted range. Wire contract of the game rules: must not change.
+   */
+  static final char LAST_LETTER = 'Z';
 
-	private void checkCharacterInWord(HangmanGame game, String letter) {
-		
-		if (game.getCurrentWord().contains(letter)) {
-			int index = game.getCurrentWord().indexOf(letter);
-			char[] hidden = game.getHiddenWord();
-			checkCharacterInRange(index, hidden, game, letter);
-			game.setHiddenWord(hidden);
-		} else {
-			int numberRemaining = game.getNumberTries();
-			game.setNumberTries(--numberRemaining);
-		}
-	}
+  /**
+   * The result string returned when the player ran out of tries. Wire contract: must not change.
+   */
+  static final String GAME_OVER_RESULT = "gameover";
 
-	private void checkCharacterInRange(int index, char[] hidden, HangmanGame game, String letter) {
+  /**
+   * The result string returned when the hidden word was fully uncovered. Wire contract: must not
+   * change.
+   */
+  static final String WIN_RESULT = "win";
 
-		while (index >= 0) {
-			try {
-				hidden[index] = letter.charAt(0);
-			} catch (Exception ex) {
-				throw new CharacterNotFoundException("Character not found");
-			}
-			index = game.getCurrentWord().indexOf(letter, index + 1);
-		}
-	}
+  /**
+   * The separator appended after every used letter by {@link #getUsedLetters(String)}.
+   */
+  static final String LETTER_SEPARATOR = ", ";
 
-	@Override
-	public HangmanGame createGame(User user) {
-		
-		HangmanGame game = permitGame();
-				
-		HangmanGameUserId id = new HangmanGameUserId();
-		id.setGameId(game.getId());
-		id.setUserId(user.getUserId());
+  /**
+   * The service generating the random words of the pool.
+   */
+  private final WordService wordService;
 
-		game.getUsers().add(new HangmanGameUser(id));
+  /**
+   * The service managing the per-game alphabet.
+   */
+  private final AlphabetService alphabetService;
 
-		alphabetService.setGameAlphabet(game.getId());
+  /**
+   * The data-access object reading and removing the games.
+   */
+  private final HangmanGameDao gameDao;
 
-		String firstLetter = game.getCurrentWord().substring(0, 1);
-		String lastLetter = game.getCurrentWord().substring(game.getCurrentWord().length() - 1);
-		enterCharacter(game.getId(), firstLetter);
-		enterCharacter(game.getId(), lastLetter);
+  /**
+   * The repository persisting the games.
+   */
+  private final GameRepository gameRepository;
 
-		return game;
-	}
+  /**
+   * Constructs the service over the word service, the alphabet service, the game DAO and the game
+   * repository.
+   *
+   * @param wordService the service generating the random words of the pool
+   * @param alphabetService the service managing the per-game alphabet
+   * @param gameDao the data-access object reading and removing the games
+   * @param gameRepository the repository persisting the games
+   */
+  public HangmanGameServiceImpl(
+      WordService wordService,
+      AlphabetService alphabetService,
+      HangmanGameDao gameDao,
+      GameRepository gameRepository) {
 
-	private HangmanGame permitGame() {
-		HangmanGame game = new HangmanGame();
-		game.setCharacters(new HashSet<Symbol>());
-		game.setNumberTries(5);
-		game.setCurrentWord(wordService.randomWordGenerator().getWordName());
+    this.wordService = wordService;
+    this.alphabetService = alphabetService;
+    this.gameDao = gameDao;
+    this.gameRepository = gameRepository;
+  }
 
-		char[] hidden = new char[game.getCurrentWord().length()];
-		for (int i = 0; i < hidden.length; i++) {
-			hidden[i] = '_';
-		}
-		game.setHiddenWord(hidden);
-		game.setUsers(new HashSet<HangmanGameUser>());
-		return gameRepository.save(game);
-	}
-	
-	@Override
-	public HangmanGame createGameWithWord(User user, String word) {
-		
-		HangmanGame game = persistGame(word);
-		
-		HangmanGameUserId id = new HangmanGameUserId();
-		id.setGameId(game.getId());
-		id.setUserId(user.getUserId());
+  @Override
+  public HangmanGame enterCharacter(String id, String letter) {
 
-		game.getUsers().add(new HangmanGameUser(id));
+    HangmanGame game = gameDao.get(id);
 
-		alphabetService.setGameAlphabet(game.getId());
+    boolean letterInRange = letter.charAt(0) >= FIRST_LETTER && letter.charAt(0) <= LAST_LETTER;
+    if (letterInRange) {
+      Symbol character = new Symbol();
+      character.setLetter(letter.charAt(0));
+      game.getCharacters().add(character);
+      alphabetService.saveCharacterWithUsed(game.getId(), character, game.getCharacters());
 
-		String firstLetter = game.getCurrentWord().substring(0, 1);
-		String lastLetter = game.getCurrentWord().substring(game.getCurrentWord().length() - 1);
-		enterCharacter(game.getId(), firstLetter);
-		enterCharacter(game.getId(), lastLetter);
+      checkCharacterInWord(game, letter);
+    }
 
-		return game;
-	}
+    return game;
+  }
 
-	private HangmanGame persistGame(String word) {
-		HangmanGame game = new HangmanGame();
-		game.setCharacters(new HashSet<Symbol>());
-		game.setNumberTries(5);
-		game.setCurrentWord(word);
+  @Override
+  public HangmanGame createGame(User user) {
 
-		char[] hidden = new char[game.getCurrentWord().length()];
-		for (int i = 0; i < hidden.length; i++) {
-			hidden[i] = '_';
-		}
-		game.setHiddenWord(hidden);
-		game.setUsers(new HashSet<HangmanGameUser>());
-		return gameRepository.save(game);
-	}	
+    HangmanGame game = newGame(wordService.randomWordGenerator().getWordName());
 
-	@Override
-	public String resultWord(String id) {
-		
-		HangmanGame game = gameDao.get(id);
-		if (game.getNumberTries() <= 0) {
-			return "gameover";
-		}
-		if (game.getCurrentWord().contentEquals(new String(game.getHiddenWord()))) {
-			return "win";
-		}
-		return null;
-	}
+    return finishGameCreation(game, user);
+  }
 
-	@Override
-	public String getUsedLetters(String id) {
-		
-		HangmanGame game = gameDao.get(id);
-		String words = "";
-		for (Symbol letter : game.getCharacters()) {
-			words += letter.getLetter() + ", ";
-		}
-		return words;
-	}
-	
-	public List<String> getusedLettersArray(String id) {
-		
-		HangmanGame game = gameDao.get(id);
-		
-		return game.getCharacters().stream()
-				.filter(distinctByKey(Symbol::getLetter))
-				.map(e -> String.valueOf(e.getLetter()))
-				.collect(Collectors.toList());
-	}
-	
-	public static <T> Predicate<T> distinctByKey(Function<? super T, Object> keyExtractor) {
-		Map<Object, Boolean> map = new ConcurrentHashMap<>();
-		return t -> map.putIfAbsent(keyExtractor.apply(t), Boolean.TRUE) == null;
-	}
-	
-	@Override
-	public List<Character> getUnusedCharacters(String gameId){
-		
-		HangmanGame game = this.gameDao.get(gameId);
-		
-		return this.alphabetService.getUnusedCharacters(gameId, game.getCharacters());
-		
-	}
+  @Override
+  public HangmanGame createGameWithWord(User user, String word) {
 
-	@Override
-	public HangmanGame getGame(String id) {
-		return gameDao.get(id);
-	}
+    HangmanGame game = newGame(word);
 
-	@Override
-	public void deleteGame(String id) {
-		gameDao.remove(id);
-	}
+    return finishGameCreation(game, user);
+  }
 
-	@Override
-	public List<HangmanGame> getRunningGame() {
-		List<HangmanGame> games = gameDao.getRunningGames();
-		return games;
-	}
+  @Override
+  public String resultWord(String id) {
 
+    HangmanGame game = gameDao.get(id);
+
+    boolean outOfTries = game.getNumberTries() <= 0;
+    if (outOfTries) {
+      return GAME_OVER_RESULT;
+    }
+
+    boolean wordSolved = game.getCurrentWord().contentEquals(new String(game.getHiddenWord()));
+    if (wordSolved) {
+      return WIN_RESULT;
+    }
+
+    return null;
+  }
+
+  @Override
+  public String getUsedLetters(String id) {
+
+    HangmanGame game = gameDao.get(id);
+
+    String words = "";
+    for (Symbol letter : game.getCharacters()) {
+      words += letter.getLetter() + LETTER_SEPARATOR;
+    }
+    return words;
+  }
+
+  @Override
+  public List<String> getusedLettersArray(String id) {
+
+    HangmanGame game = gameDao.get(id);
+
+    return game.getCharacters().stream()
+        .filter(distinctByKey(Symbol::getLetter))
+        .map(e -> String.valueOf(e.getLetter()))
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public List<Character> getUnusedCharacters(String gameId) {
+
+    HangmanGame game = this.gameDao.get(gameId);
+
+    return this.alphabetService.getUnusedCharacters(gameId, game.getCharacters());
+  }
+
+  @Override
+  public HangmanGame getGame(String id) {
+
+    return gameDao.get(id);
+  }
+
+  @Override
+  public void deleteGame(String id) {
+
+    gameDao.remove(id);
+  }
+
+  @Override
+  public List<HangmanGame> getRunningGame() {
+
+    return gameDao.getRunningGames();
+  }
+
+  private HangmanGame newGame(String word) {
+
+    HangmanGame game = new HangmanGame();
+    game.setCharacters(new HashSet<Symbol>());
+    game.setNumberTries(INITIAL_TRIES);
+    game.setCurrentWord(word);
+
+    char[] hidden = buildHiddenWord(word);
+    game.setHiddenWord(hidden);
+    game.setUsers(new HashSet<HangmanGameUser>());
+
+    return gameRepository.save(game);
+  }
+
+  private HangmanGame finishGameCreation(HangmanGame game, User user) {
+
+    HangmanGameUserId id = new HangmanGameUserId();
+    id.setGameId(game.getId());
+    id.setUserId(user.getUserId());
+
+    game.getUsers().add(new HangmanGameUser(id));
+
+    alphabetService.setGameAlphabet(game.getId());
+
+    String firstLetter = game.getCurrentWord().substring(0, 1);
+    String lastLetter = game.getCurrentWord().substring(game.getCurrentWord().length() - 1);
+    enterCharacter(game.getId(), firstLetter);
+    enterCharacter(game.getId(), lastLetter);
+
+    return game;
+  }
+
+  private char[] buildHiddenWord(String word) {
+
+    char[] hidden = new char[word.length()];
+    for (int i = 0; i < hidden.length; i++) {
+      hidden[i] = HIDDEN_CHAR;
+    }
+    return hidden;
+  }
+
+  private void checkCharacterInWord(HangmanGame game, String letter) {
+
+    boolean letterInWord = game.getCurrentWord().contains(letter);
+    if (letterInWord) {
+      int index = game.getCurrentWord().indexOf(letter);
+      char[] hidden = game.getHiddenWord();
+      checkCharacterInRange(index, hidden, game, letter);
+      game.setHiddenWord(hidden);
+    } else {
+      int numberRemaining = game.getNumberTries();
+      game.setNumberTries(--numberRemaining);
+    }
+  }
+
+  private void checkCharacterInRange(int index, char[] hidden, HangmanGame game, String letter) {
+
+    while (index >= 0) {
+      try {
+        hidden[index] = letter.charAt(0);
+      } catch (Exception ex) {
+        throw new CharacterNotFoundException("Character not found");
+      }
+      index = game.getCurrentWord().indexOf(letter, index + 1);
+    }
+  }
+
+  private static <T> Predicate<T> distinctByKey(Function<? super T, Object> keyExtractor) {
+
+    Map<Object, Boolean> map = new ConcurrentHashMap<>();
+    return t -> map.putIfAbsent(keyExtractor.apply(t), Boolean.TRUE) == null;
+  }
 }

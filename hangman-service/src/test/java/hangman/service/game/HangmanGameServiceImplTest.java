@@ -2,242 +2,335 @@ package hangman.service.game;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import hangman.dto.User;
+import hangman.model.HangmanGame;
+import hangman.model.Symbol;
+import hangman.model.Word;
+import hangman.repository.game.GameRepository;
+import hangman.repository.game.HangmanGameDao;
+import hangman.service.alphabet.AlphabetService;
+import hangman.service.word.WordService;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-import hangman.model.HangmanGame;
-import hangman.model.Symbol;
-import hangman.repository.game.GameRepository;
-import hangman.repository.game.HangmanGameDao;
-import hangman.service.alphabet.AlphabetService;
-import hangman.service.word.WordService;
-
 class HangmanGameServiceImplTest {
-	
-    private static final String FIRST_USER_ID = "firstUserId";
-    private static final String FIRST_USER = "firstUser";
-    private static final String FIRST_USER_EMAIL = "firstUserEmail";
-    private static final String FIRST_USER_PASSWORD = "firstUserPassword";
-    
-    private static final String SECOND_USER_ID = "secondUserId";
-    private static final String SECOND_USER = "secondUser";
-    private static final String SECOND_USER_EMAIL = "secondUserEmail";
-    private static final String SECOND_USER_PASSWORD = "secondUserPassword";
 
-    @Mock
-    private WordService wordService;
+  private static final String GAME_ID = "gameId";
 
-    @Mock
-    private AlphabetService alphabetService;
+  private static final String WORD_APPLE = "APPLE";
+  private static final String HIDDEN_WORD_FULL = "_____";
+  private static final String HIDDEN_WORD_AP = "AP___";
+  private static final String HIDDEN_WORD_PP = "_PP__";
+  private static final String HIDDEN_WORD_A_E = "A___E";
 
-    @Mock
-    private HangmanGameDao gameDao;
+  private static final char HIDDEN_CHAR = '_';
 
-    @Mock
-    private GameRepository gameRepository;
+  private static final String LETTER_P = "P";
+  private static final String LETTER_Q = "Q";
+  private static final String LOWERCASE_P = "p";
+  private static final String LETTER_A = "A";
+  private static final String LETTER_B = "B";
+  private static final String LETTER_C = "C";
+  private static final List<Character> UNUSED_CHARACTERS = List.of('D', 'E', 'F');
 
-    @InjectMocks
-    private HangmanGameServiceImpl gameService;
+  private static final String EXPECTED_GAME_OVER_RESULT = "gameover";
+  private static final String EXPECTED_WIN_RESULT = "win";
+  private static final String EXPECTED_USED_LETTERS = "C, B, A, ";
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
+  private static final int INITIAL_TRIES = 5;
+  private static final int TWO = 2;
+  private static final int THREE = 3;
+  private static final int ONE_USER_IN_GAME = 1;
 
-    @Test
-    void shouldEnterCharacterValidCharacter() {
-    	
-        String gameId = "gameId";
-        String letter = "P";
+  private static final String FIRST_USER = "firstUser";
+  private static final String FIRST_USER_EMAIL = "firstUserEmail";
+  private static final String FIRST_USER_PASSWORD = "firstUserPassword";
+  private static final String FIRST_USER_ID = "firstUserId";
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCharacters(new HashSet<>());
-        game.setCurrentWord("APPLE");
-        game.setHiddenWord("_____".toCharArray());
-        game.setNumberTries(5);
+  @Mock private WordService wordService;
 
-        when(gameDao.get(gameId)).thenReturn(game);
+  @Mock private AlphabetService alphabetService;
 
-        HangmanGame result = gameService.enterCharacter(gameId, letter);
+  @Mock private HangmanGameDao gameDao;
 
-        assertNotNull(result);
-        assertEquals("_PP__", new String(game.getHiddenWord()));
-    }
+  @Mock private GameRepository gameRepository;
 
-    @Test
-    void shouldEnterCharacterInvalidCharacter() {
-    	
-        String gameId = "gameId";
-        String letter = "Q";
+  @InjectMocks private HangmanGameServiceImpl gameService;
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCharacters(new HashSet<>());
-        game.setCurrentWord("APPLE");
-        game.setHiddenWord("_____".toCharArray());
-        game.setNumberTries(5);
+  @BeforeEach
+  void setUp() {
+    MockitoAnnotations.openMocks(this);
+  }
 
-        when(gameDao.get(gameId)).thenReturn(game);
+  @Test
+  void shouldEnterCharacterValidCharacter() {
 
-        HangmanGame result = gameService.enterCharacter(gameId, letter);
+    HangmanGame game = gameWithWord(WORD_APPLE);
 
-        assertNotNull(result);
-        assertEquals("_____", new String(game.getHiddenWord()));
-    }
+    when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    @Test
-    void shouldResultGameover() {
-    	
-        String gameId = "gameId";
+    HangmanGame result = gameService.enterCharacter(GAME_ID, LETTER_P);
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCurrentWord("APPLE");
-        game.setHiddenWord("AP___".toCharArray());
+    assertNotNull(result);
+    assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
+  }
 
-        when(gameDao.get(gameId)).thenReturn(game);
+  @Test
+  void shouldEnterCharacterLetterNotInWord() {
 
-        String result = gameService.resultWord(gameId);
+    HangmanGame game = gameWithWord(WORD_APPLE);
 
-        assertEquals(result, "gameover");
-    }
+    when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    @Test
-    void shouldGetUsedLetters() {
-    	
-        String gameId = "gameId";
+    HangmanGame result = gameService.enterCharacter(GAME_ID, LETTER_Q);
 
-        Symbol symbolA = new Symbol();
-        symbolA.setLetter('A');
-        Symbol symbolB = new Symbol();
-        symbolB.setLetter('B');
-        Symbol symbolC = new Symbol();
-        symbolC.setLetter('C');
-        
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCharacters(new HashSet<>());
-        game.getCharacters().add(symbolA);
-        game.getCharacters().add(symbolB);
-        game.getCharacters().add(symbolC);
+    assertNotNull(result);
+    assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
+  }
 
-        when(gameDao.get(gameId)).thenReturn(game);
+  @Test
+  void shouldIgnoreLetterOutsideTheRange() {
 
-        String result = gameService.getUsedLetters(gameId);
+    HangmanGame game = gameWithWord(WORD_APPLE);
 
-        assertEquals("C, B, A, ", result);
-    }
+    when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    @Test
-    void shouldGetusedLettersArray() {
-    	
-        String gameId = "gameId";
-        
-        Symbol symbolA = new Symbol();
-        symbolA.setLetter('A');
-        Symbol symbolB = new Symbol();
-        symbolB.setLetter('B');
-        Symbol symbolC = new Symbol();
-        symbolC.setLetter('C');
+    HangmanGame result = gameService.enterCharacter(GAME_ID, LOWERCASE_P);
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCharacters(new HashSet<>());
-        game.getCharacters().add(symbolA);
-        game.getCharacters().add(symbolB);
-        game.getCharacters().add(symbolC);
+    assertNotNull(result);
+    assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
+    assertTrue(game.getCharacters().isEmpty());
+  }
 
-        when(gameDao.get(gameId)).thenReturn(game);
+  @Test
+  void shouldCreateGame() {
 
-        List<String> result = gameService.getusedLettersArray(gameId);
+    Word word = new Word();
+    word.setWordName(WORD_APPLE);
 
-        assertEquals(3, result.size());
-        assertTrue(result.contains("A"));
-        assertTrue(result.contains("B"));
-        assertTrue(result.contains("C"));
-    }
+    HangmanGame savedGame = gameWithWord(WORD_APPLE);
 
-    @Test
-    void shouldGetUnusedCharacters() {
-    	
-        String gameId = "gameId";
-        
-        Symbol symbolA = new Symbol();
-        symbolA.setLetter('A');
-        Symbol symbolB = new Symbol();
-        symbolB.setLetter('B');
-        Symbol symbolC = new Symbol();
-        symbolC.setLetter('C');
+    when(wordService.randomWordGenerator()).thenReturn(word);
+    when(gameRepository.save(any(HangmanGame.class))).thenReturn(savedGame);
+    when(gameDao.get(GAME_ID)).thenReturn(savedGame);
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
-        game.setCharacters(new HashSet<>());
-        game.getCharacters().add(symbolA);
-        game.getCharacters().add(symbolB);
-        game.getCharacters().add(symbolC);
+    HangmanGame result = gameService.createGame(firstUser());
 
-        when(gameDao.get(gameId)).thenReturn(game);
-        when(alphabetService.getUnusedCharacters(eq(gameId), anySet())).thenReturn(List.of('D', 'E', 'F'));
+    assertNotNull(result);
+    assertEquals(WORD_APPLE, result.getCurrentWord());
+    assertEquals(INITIAL_TRIES, result.getNumberTries());
+    assertEquals(ONE_USER_IN_GAME, result.getUsers().size());
+    assertEquals(HIDDEN_WORD_A_E, new String(result.getHiddenWord()));
+    verify(alphabetService).setGameAlphabet(GAME_ID);
+    verify(alphabetService, times(TWO))
+        .saveCharacterWithUsed(eq(GAME_ID), any(Symbol.class), anySet());
+  }
 
-        List<Character> result = gameService.getUnusedCharacters(gameId);
+  @Test
+  void shouldCreateGameWithWord() {
 
-        assertNotNull(result);
-        assertEquals(3, result.size());
-    }
+    HangmanGame savedGame = gameWithWord(WORD_APPLE);
 
-    @Test
-    void shouldGetGame() {
-    	
-        String gameId = "gameId";
+    when(gameRepository.save(any(HangmanGame.class))).thenReturn(savedGame);
+    when(gameDao.get(GAME_ID)).thenReturn(savedGame);
 
-        HangmanGame game = new HangmanGame();
-        game.setId(gameId);
+    HangmanGame result = gameService.createGameWithWord(firstUser(), WORD_APPLE);
 
-        when(gameDao.get(gameId)).thenReturn(game);
+    assertNotNull(result);
+    assertEquals(WORD_APPLE, result.getCurrentWord());
+    assertEquals(INITIAL_TRIES, result.getNumberTries());
+    assertEquals(ONE_USER_IN_GAME, result.getUsers().size());
+    verify(alphabetService).setGameAlphabet(GAME_ID);
+  }
 
-        HangmanGame result = gameService.getGame(gameId);
+  @Test
+  void shouldResultGameover() {
 
-        assertNotNull(result);
-        assertEquals(game, result);
-    }
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCurrentWord(WORD_APPLE);
+    game.setHiddenWord(HIDDEN_WORD_AP.toCharArray());
 
-    @Test
-    void shouldDeleteGame() {
-    	
-        String gameId = "gameId";
+    when(gameDao.get(GAME_ID)).thenReturn(game);
 
-        gameService.deleteGame(gameId);
+    String result = gameService.resultWord(GAME_ID);
 
-        verify(gameDao).remove(gameId);
-    }
+    assertEquals(EXPECTED_GAME_OVER_RESULT, result);
+  }
 
-    @Test
-    void shouldGetRunningGame() {
-    	
-        List<HangmanGame> games = new ArrayList<>();
-        games.add(new HangmanGame());
-        games.add(new HangmanGame());
+  @Test
+  void shouldResultWin() {
 
-        when(gameDao.getRunningGames()).thenReturn(games);
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCurrentWord(WORD_APPLE);
+    game.setHiddenWord(WORD_APPLE.toCharArray());
+    game.setNumberTries(INITIAL_TRIES);
 
-        List<HangmanGame> result = gameService.getRunningGame();
+    when(gameDao.get(GAME_ID)).thenReturn(game);
 
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        assertTrue(result.containsAll(games));
-    }
+    String result = gameService.resultWord(GAME_ID);
+
+    assertEquals(EXPECTED_WIN_RESULT, result);
+  }
+
+  @Test
+  void shouldResultNullWhenGameNotFinished() {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCurrentWord(WORD_APPLE);
+    game.setHiddenWord(HIDDEN_WORD_A_E.toCharArray());
+    game.setNumberTries(INITIAL_TRIES);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    String result = gameService.resultWord(GAME_ID);
+
+    assertNull(result);
+  }
+
+  @Test
+  void shouldGetUsedLetters() {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCharacters(new HashSet<>());
+    game.getCharacters().add(symbol(LETTER_A));
+    game.getCharacters().add(symbol(LETTER_B));
+    game.getCharacters().add(symbol(LETTER_C));
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    String result = gameService.getUsedLetters(GAME_ID);
+
+    assertEquals(EXPECTED_USED_LETTERS, result);
+  }
+
+  @Test
+  void shouldGetusedLettersArray() {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCharacters(new HashSet<>());
+    game.getCharacters().add(symbol(LETTER_A));
+    game.getCharacters().add(symbol(LETTER_B));
+    game.getCharacters().add(symbol(LETTER_C));
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    List<String> result = gameService.getusedLettersArray(GAME_ID);
+
+    assertEquals(THREE, result.size());
+    assertTrue(result.contains(LETTER_A));
+    assertTrue(result.contains(LETTER_B));
+    assertTrue(result.contains(LETTER_C));
+  }
+
+  @Test
+  void shouldGetUnusedCharacters() {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCharacters(new HashSet<>());
+    game.getCharacters().add(symbol(LETTER_A));
+    game.getCharacters().add(symbol(LETTER_B));
+    game.getCharacters().add(symbol(LETTER_C));
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(alphabetService.getUnusedCharacters(eq(GAME_ID), anySet())).thenReturn(UNUSED_CHARACTERS);
+
+    List<Character> result = gameService.getUnusedCharacters(GAME_ID);
+
+    assertNotNull(result);
+    assertEquals(THREE, result.size());
+  }
+
+  @Test
+  void shouldGetGame() {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    HangmanGame result = gameService.getGame(GAME_ID);
+
+    assertNotNull(result);
+    assertEquals(game, result);
+  }
+
+  @Test
+  void shouldDeleteGame() {
+
+    gameService.deleteGame(GAME_ID);
+
+    verify(gameDao).remove(GAME_ID);
+  }
+
+  @Test
+  void shouldGetRunningGame() {
+
+    List<HangmanGame> games = new ArrayList<>();
+    games.add(new HangmanGame());
+    games.add(new HangmanGame());
+
+    when(gameDao.getRunningGames()).thenReturn(games);
+
+    List<HangmanGame> result = gameService.getRunningGame();
+
+    assertNotNull(result);
+    assertEquals(TWO, result.size());
+    assertTrue(result.containsAll(games));
+  }
+
+  private HangmanGame gameWithWord(String word) {
+
+    HangmanGame game = new HangmanGame();
+    game.setId(GAME_ID);
+    game.setCharacters(new HashSet<>());
+    game.setNumberTries(INITIAL_TRIES);
+    game.setCurrentWord(word);
+    game.setHiddenWord(hiddenChars(word));
+    game.setUsers(new HashSet<>());
+
+    return game;
+  }
+
+  private char[] hiddenChars(String word) {
+
+    char[] hidden = new char[word.length()];
+    Arrays.fill(hidden, HIDDEN_CHAR);
+    return hidden;
+  }
+
+  private Symbol symbol(String letter) {
+
+    Symbol symbol = new Symbol();
+    symbol.setLetter(letter.charAt(0));
+    return symbol;
+  }
+
+  private User firstUser() {
+
+    User user = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    user.setUserId(FIRST_USER_ID);
+    return user;
+  }
 }

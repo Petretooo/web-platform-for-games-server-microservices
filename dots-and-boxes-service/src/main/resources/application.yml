@@ -14,33 +14,15 @@ spring:
       value-serializer: dotsandboxes.utils.GameRecordSerializer
       properties:
         spring.kafka.producer.properties.spring.json.type.mapping: gameRecord:dotsandboxes.dto.GameRecord,gameRecord:aggregation.dto.GameRecord
-  jpa:
-    generate-ddl: 'true'
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        #dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: 'TRUE'
-    hibernate:
-      ddl-auto: validate
+  # The board graph lives in Neo4j (docker compose service "neo4j"); the
+  # credentials default to the compose NEO4J_AUTH values (neo4j/rootpass).
+  neo4j:
+    uri: ${NEO4J_URI:bolt://localhost:7687}
+    authentication:
+      username: ${NEO4J_USERNAME:neo4j}
+      password: ${NEO4J_PASSWORD:rootpass}
   application:
     name: dots-and-boxes-service
-  flyway:
-    baseline-on-migrate: 'true'
-  liquibase:
-    change-log: classpath:config/liquibase/master.xml
-    enabled: true
-  datasource:
-    mysql:
-      url: jdbc:mysql://localhost:3306/social_gaming_platform_dots_and_boxes_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
-      password: ${DB_PASSWORD:root}
-      username: ${DB_USERNAME:root}
-    # P0: removed the dead spring.datasource.neo4j block - the Neo4j scaffolding is
-    # commented out in code, and its committed credentials (neo4j/123456789) were a leak.
-#    postgres:
-#      #url: jdbc:postgresql://localhost:5432/social_gaming_platform_dots_and_boxes_service?useSSL=false&createDatabaseIfNotExist=true
-#      #username: postgres
-#      #username: root
 
 server:
   port: '8089'

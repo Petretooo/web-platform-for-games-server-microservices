@@ -2,6 +2,8 @@ package dotsandboxes.service.game;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
@@ -9,27 +11,33 @@ import static org.mockito.Mockito.when;
 
 import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
+import dotsandboxes.model.Edge;
 import dotsandboxes.model.Game;
-import dotsandboxes.model.GameBox;
 import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.dot.DotRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
 import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 public class GameServiceImplTest {
 
-  @Mock private BoxRepository boxRepository;
+  private static final int BOARD_SIZE = 6;
 
-  @Mock private GameBoxRepository gameBoxRepository;
+  private static final int FULL_BOARD_BOX_COUNT = BOARD_SIZE * BOARD_SIZE;
+
+  private static final int EDGES_PER_BOX = 4;
+
+  @Mock private BoxRepository boxRepository;
 
   @Mock private EdgeRepository edgeRepository;
 
@@ -47,59 +55,58 @@ public class GameServiceImplTest {
   @Test
   public void shouldCreateGame() {
 
-    Box box1 = new Box();
-    box1.setBoxName("A1A2B1B2");
-
-    List<Box> boxes = new ArrayList<>();
-    boxes.add(box1);
-
-    Dot dotA1 = new Dot();
-    dotA1.setXAxis("A");
-    dotA1.setYAxis("1");
-
-    Dot dotA2 = new Dot();
-    dotA2.setXAxis("A");
-    dotA2.setYAxis("2");
-
-    Dot dotB1 = new Dot();
-    dotB1.setXAxis("B");
-    dotB1.setYAxis("1");
-
-    Dot dotB2 = new Dot();
-    dotB2.setXAxis("B");
-    dotB2.setYAxis("2");
-
-    List<Dot> dots = new ArrayList<>();
-    dots.add(dotA1);
-    dots.add(dotA2);
-    dots.add(dotB1);
-    dots.add(dotB2);
-
     Game game = new Game();
 
-    List<GameBox> gameBoxes = new ArrayList<>();
-
-    GameBox gameBox1 = new GameBox();
-    gameBox1.setBox(box1);
-    gameBox1.setGame(game);
-
-    gameBoxes.add(gameBox1);
-
-    when(boxRepository.findAll()).thenReturn(boxes);
-    when(dotRepository.findAll()).thenReturn(dots);
-    when(gameBoxRepository.saveAll(anyList())).thenReturn(gameBoxes);
-    when(edgeRepository.saveAll(anyList())).thenReturn(new ArrayList<>());
     when(gameRepository.save(any(Game.class))).thenReturn(game);
+    when(boxRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(edgeRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(dotRepository.findAll()).thenReturn(fullBoardDots());
 
     Game result = gameService.createGame();
 
-    verify(gameRepository).save(any(Game.class));
-    verify(boxRepository).findAll();
-    verify(dotRepository).findAll();
-    verify(gameBoxRepository).saveAll(anyList());
-    verify(edgeRepository).saveAll(anyList());
-
     assertNotNull(result);
+    assertNotNull(result.getId());
+    assertEquals(FULL_BOARD_BOX_COUNT, result.getBoxes().size());
+
+    ArgumentCaptor<List<Box>> boxCaptor = listCaptor();
+    verify(boxRepository).saveAll(boxCaptor.capture());
+
+    List<Box> boxes = boxCaptor.getValue();
+    assertEquals(FULL_BOARD_BOX_COUNT, boxes.size());
+
+    Box firstBox = boxes.get(0);
+    assertEquals("A1B1A2B2", firstBox.getBoxName());
+    assertEquals(1, firstBox.getOrderBox());
+    assertTrue(firstBox.isBoxAvailable());
+    assertNull(firstBox.getUserId());
+
+    Box lastBox = boxes.get(FULL_BOARD_BOX_COUNT - 1);
+    assertEquals("F6G6F7G7", lastBox.getBoxName());
+    assertEquals(FULL_BOARD_BOX_COUNT, lastBox.getOrderBox());
+
+    ArgumentCaptor<List<Edge>> edgeCaptor = listCaptor();
+    verify(edgeRepository).saveAll(edgeCaptor.capture());
+
+    List<Edge> edges = edgeCaptor.getValue();
+    assertEquals(FULL_BOARD_BOX_COUNT * EDGES_PER_BOX, edges.size());
+
+    Set<String> dotCoordinates =
+        fullBoardDots().stream().map(this::dotCoordinate).collect(Collectors.toSet());
+    for (Edge edge : edges) {
+      assertNotNull(edge.getBox());
+      assertTrue(dotCoordinates.contains(dotCoordinate(edge.getFromDot())));
+      assertTrue(dotCoordinates.contains(dotCoordinate(edge.getToDot())));
+      assertTrue(edge.isEdgeAvailable());
+      assertNull(edge.getUserId());
+    }
+
+    List<Edge> firstBoxEdges =
+        edges.stream().filter(edge -> edge.getBox().getBoxName().equals("A1B1A2B2")).toList();
+    assertEquals(EDGES_PER_BOX, firstBoxEdges.size());
+    assertEdge(firstBoxEdges, "A", "1", "B", "1", 1);
+    assertEdge(firstBoxEdges, "A", "2", "B", "2", 2);
+    assertEdge(firstBoxEdges, "A", "1", "A", "2", 3);
+    assertEdge(firstBoxEdges, "B", "1", "B", "2", 4);
   }
 
   @Test
@@ -122,7 +129,7 @@ public class GameServiceImplTest {
 
     gameService.deleteGame(gameId);
 
-    verify(gameRepository).deleteById(gameId);
+    verify(gameRepository).deleteGameGraph(gameId);
   }
 
   @Test
@@ -152,5 +159,80 @@ public class GameServiceImplTest {
 
     verify(gameRepository).findAll();
     assertEquals(games, result);
+  }
+
+  /**
+   * Builds the 7×7 dot grid the board materialiser wires the edges to.
+   *
+   * @return every dot of the board
+   */
+  private List<Dot> fullBoardDots() {
+
+    List<Dot> dots = new ArrayList<>();
+
+    for (char letter = 'A'; letter <= 'G'; letter++) {
+      for (int number = 1; number <= 7; number++) {
+        Dot dot = new Dot();
+        dot.setXAxis(String.valueOf(letter));
+        dot.setYAxis(String.valueOf(number));
+        dots.add(dot);
+      }
+    }
+
+    return dots;
+  }
+
+  /**
+   * Reads the wire coordinate ("A1" shape) of a dot.
+   *
+   * @param dot the dot to read
+   * @return the letter and number of the dot
+   */
+  private String dotCoordinate(Dot dot) {
+
+    return dot.getXAxis() + dot.getYAxis();
+  }
+
+  /**
+   * Asserts one edge of the captured edges runs between the given dots in the given render order.
+   *
+   * @param edges the edges of one box
+   * @param fromXAxis the letter of the from-dot
+   * @param fromYAxis the number of the from-dot
+   * @param toXAxis the letter of the to-dot
+   * @param toYAxis the number of the to-dot
+   * @param order the expected render order of the edge
+   */
+  private void assertEdge(
+      List<Edge> edges,
+      String fromXAxis,
+      String fromYAxis,
+      String toXAxis,
+      String toYAxis,
+      int order) {
+
+    boolean found =
+        edges.stream()
+            .anyMatch(
+                edge ->
+                    edge.getFromDot().getXAxis().equals(fromXAxis)
+                        && edge.getFromDot().getYAxis().equals(fromYAxis)
+                        && edge.getToDot().getXAxis().equals(toXAxis)
+                        && edge.getToDot().getYAxis().equals(toYAxis)
+                        && edge.getOrderEdge() == order);
+
+    assertTrue(found, "missing edge " + fromXAxis + fromYAxis + "-" + toXAxis + toYAxis);
+  }
+
+  /**
+   * Builds a captor for a captured list argument.
+   *
+   * @param <T> the element type of the list
+   * @return the captor
+   */
+  @SuppressWarnings("unchecked")
+  private <T> ArgumentCaptor<List<T>> listCaptor() {
+
+    return ArgumentCaptor.forClass(List.class);
   }
 }

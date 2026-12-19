@@ -5,16 +5,15 @@ import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.EdgeDetailsDto;
 import dotsandboxes.dto.GameDetailsDto;
 import dotsandboxes.dto.User;
+import dotsandboxes.model.Box;
 import dotsandboxes.model.Edge;
 import dotsandboxes.model.Game;
-import dotsandboxes.model.GameBox;
 import dotsandboxes.model.GameRoom;
-import dotsandboxes.model.GameUser;
-import dotsandboxes.model.GameUserId;
+import dotsandboxes.model.Player;
+import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
+import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
-import dotsandboxes.repository.gameuser.GameUserRepository;
 import dotsandboxes.service.game.GameService;
 import dotsandboxes.utils.GameTitle;
 import dotsandboxes.utils.UserServiceException;
@@ -23,13 +22,15 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 /**
  * The operations on the dots-and-boxes rooms. Joining a room fills its slots and starts the turn
- * of the first player; leaving deletes the player's join row explicitly and hands the turn over.
+ * of the first player; leaving removes the player's {@code HAS_MEMBER} relationship from the game
+ * explicitly and hands the turn over.
  */
 @Service
 @Transactional
@@ -122,9 +123,9 @@ public class GameRoomServiceImpl implements GameRoomService {
   private final DotsAndBoxesGameRoomRepository gameRoomRepository;
 
   /**
-   * The repository persisting the box join rows of the games.
+   * The repository persisting the boxes of the boards.
    */
-  private final GameBoxRepository gameBoxRepository;
+  private final BoxRepository boxRepository;
 
   /**
    * The repository persisting the edges of the boards.
@@ -132,10 +133,10 @@ public class GameRoomServiceImpl implements GameRoomService {
   private final EdgeRepository edgeRepository;
 
   /**
-   * The repository persisting the player join rows of the games; it exists so a leaving player's
-   * join row can be deleted explicitly (P1 fix).
+   * The repository persisting the games; it exists so the membership change of a leaving player
+   * can be stored explicitly (P1 fix).
    */
-  private final GameUserRepository gameUserRepository;
+  private final DotsAndBoxesGameRepository gameRepository;
 
   /**
    * The service creating the games the rooms are played on.
@@ -152,24 +153,24 @@ public class GameRoomServiceImpl implements GameRoomService {
    * template.
    *
    * @param gameRoomRepository the repository persisting the game rooms
-   * @param gameBoxRepository the repository persisting the box join rows of the games
+   * @param boxRepository the repository persisting the boxes of the boards
    * @param edgeRepository the repository persisting the edges of the boards
-   * @param gameUserRepository the repository persisting the player join rows of the games
+   * @param gameRepository the repository persisting the games
    * @param gameService the service creating the games the rooms are played on
    * @param restTemplate the template calling the user service
    */
   public GameRoomServiceImpl(
       DotsAndBoxesGameRoomRepository gameRoomRepository,
-      GameBoxRepository gameBoxRepository,
+      BoxRepository boxRepository,
       EdgeRepository edgeRepository,
-      GameUserRepository gameUserRepository,
+      DotsAndBoxesGameRepository gameRepository,
       GameService gameService,
       RestTemplate restTemplate) {
 
     this.gameRoomRepository = gameRoomRepository;
-    this.gameBoxRepository = gameBoxRepository;
+    this.boxRepository = boxRepository;
     this.edgeRepository = edgeRepository;
-    this.gameUserRepository = gameUserRepository;
+    this.gameRepository = gameRepository;
     this.gameService = gameService;
     this.restTemplate = restTemplate;
   }
@@ -200,6 +201,9 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     GameRoom gameRoom = new GameRoom();
 
+    // Neo4j stores assigned ids: the room id is generated here (the MySQL
+    // schema auto-numbered it) — a null id would leave the node unaddressable.
+    gameRoom.setGameRoomId(UUID.randomUUID().toString());
     gameRoom.setGameRoomName(gameRoomName);
     gameRoom.setGameTitle(GameTitle.DOTSANDBOXES.name());
     gameRoom.setActive(true);
@@ -219,7 +223,21 @@ public class GameRoomServiceImpl implements GameRoomService {
   @Override
   public void deleteGameRoom(String gameRoomId) {
 
-    this.gameRoomRepository.deleteById(gameRoomId);
+    GameRoom gameRoom =
+        this.gameRoomRepository
+            .findById(gameRoomId)
+            .orElseThrow(
+                () -> new EntityNotFoundException(GAME_ROOM_NOT_FOUND_MESSAGE + gameRoomId));
+
+    // The old JPA mapping cascaded REMOVE from the room to its game, so deleting
+    // a room removed the whole game graph; SDN's deleteById would only remove the
+    // room node and orphan the board, so the graph query deletes it explicitly.
+    Game game = gameRoom.getGame();
+    if (game != null) {
+      this.gameRepository.deleteGameGraph(game.getId());
+    } else {
+      this.gameRoomRepository.deleteById(gameRoomId);
+    }
   }
 
   /**
@@ -241,15 +259,15 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     Game game = gameRoom.getGame();
 
-    GameUserId id = new GameUserId();
-    id.setGameId(game.getId());
-    id.setUserId(user.getUserId());
+    Player player = new Player(user.getUserId());
 
-    if (game.getUsers() == null) {
-      game.setUsers(new HashSet<>());
+    if (game.getPlayers() == null) {
+      game.setPlayers(new HashSet<>());
     }
 
-    game.getUsers().add(new GameUser(id));
+    game.getPlayers().add(player);
+
+    this.gameRepository.save(game);
 
     if (gameRoom.getFirstUser() == null) {
       gameRoom.setFirstUser(user.getUserId());
@@ -259,6 +277,9 @@ public class GameRoomServiceImpl implements GameRoomService {
       // P1 fix: the first player starts once the room is full.
       gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
     }
+
+    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
+    this.gameRoomRepository.save(gameRoom);
   }
 
   /**
@@ -277,6 +298,8 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     User user = fetchUser(roomPlayerDto.getUserId());
 
+    boolean membershipChanged = false;
+
     if (isPlayer(gameRoom.getFirstUser(), user.getUserId())) {
       gameRoom.setFirstUser(null);
       removePlayerFromGame(gameRoom, user);
@@ -286,6 +309,8 @@ public class GameRoomServiceImpl implements GameRoomService {
       if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
         gameRoom.setCurrentTurnUserId(gameRoom.getSecondUser());
       }
+
+      membershipChanged = true;
     } else if (isPlayer(gameRoom.getSecondUser(), user.getUserId())) {
       gameRoom.setSecondUser(null);
       removePlayerFromGame(gameRoom, user);
@@ -293,6 +318,14 @@ public class GameRoomServiceImpl implements GameRoomService {
       if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
         gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
       }
+
+      membershipChanged = true;
+    }
+
+    // Neo4j has no dirty checking: the freed slot and the handed-over turn are
+    // persisted explicitly, and only when the player actually held a slot.
+    if (membershipChanged) {
+      this.gameRoomRepository.save(gameRoom);
     }
   }
 
@@ -308,8 +341,12 @@ public class GameRoomServiceImpl implements GameRoomService {
             .orElseThrow(() -> new EntityNotFoundException(GAME_ROOM_NOT_FOUND_MESSAGE + roomId));
     room.setActive(false);
 
-    Game game = this.gameService.getGame(room.getGame().getId());
+    // The winner is recorded on the game the room drags with it, so the single
+    // cascading room save persists both changes consistently.
+    Game game = room.getGame();
     game.setWinnerUsername(username);
+
+    this.gameRoomRepository.save(room);
   }
 
   /**
@@ -320,13 +357,13 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     Game game = room.getGame();
 
-    List<GameBox> gameBoxes = this.gameBoxRepository.findAllByGameId(game.getId());
+    List<Box> boxes = this.boxRepository.findByGameId(game.getId());
 
     List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
 
     List<BoxDetailsDto> boxDetailsDtos =
-        gameBoxes.stream()
-            .map(gameBox -> mapToBoxDetails(gameBox, room.getFirstUser(), room.getSecondUser()))
+        boxes.stream()
+            .map(box -> mapToBoxDetails(box, room.getFirstUser(), room.getSecondUser()))
             .sorted(Comparator.comparingInt(BoxDetailsDto::getOrderBox))
             .toList();
 
@@ -344,9 +381,10 @@ public class GameRoomServiceImpl implements GameRoomService {
   }
 
   /**
-   * Deletes the join row of the leaving player explicitly. The old leave code called
-   * {@code game.getUsers().remove(user)} — removing a dto User from a {@code Set<GameUser>} is a
-   * type mismatch that is always a no-op — so the join rows leaked forever (P1 fix).
+   * Removes the {@code HAS_MEMBER} relationship of the leaving player explicitly. The old leave
+   * code called {@code game.getUsers().remove(user)} — removing a dto User from a
+   * {@code Set<GameUser>} is a type mismatch that is always a no-op — so the membership leaked
+   * forever (P1 fix).
    *
    * @param gameRoom the room the player leaves
    * @param user the player leaving
@@ -361,10 +399,16 @@ public class GameRoomServiceImpl implements GameRoomService {
       return;
     }
 
-    GameUserId id = new GameUserId();
-    id.setGameId(game.getId());
-    id.setUserId(user.getUserId());
-    gameUserRepository.findById(id).ifPresent(gameUserRepository::delete);
+    if (game.getPlayers() != null) {
+      game.getPlayers().removeIf(player -> player.getUserId().equalsIgnoreCase(user.getUserId()));
+    }
+
+    this.gameRepository.save(game);
+
+    // SDN's saves only upsert the current members of a relationship collection — the
+    // membership of the removed player is deleted explicitly, together with the player
+    // node once no other game references it.
+    this.gameRepository.deleteMembership(game.getId(), user.getUserId());
   }
 
   /**
@@ -525,21 +569,20 @@ public class GameRoomServiceImpl implements GameRoomService {
   /**
    * Maps one box to its client DTO, colored after its owner.
    *
-   * @param gameBox the box row to map
+   * @param box the box to map
    * @param firstPlayerId the id of the first player
    * @param secondPlayerId the id of the second player
    * @return the box details of the box
    */
-  private BoxDetailsDto mapToBoxDetails(
-      GameBox gameBox, String firstPlayerId, String secondPlayerId) {
+  private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
 
     BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
-    boxDetailsDto.setBoxName(gameBox.getBox().getBoxName());
-    boxDetailsDto.setBoxAvailable(gameBox.isBoxAvailable());
-    boxDetailsDto.setOrderBox(gameBox.getBox().getOrderBox());
-    boxDetailsDto.setUserId(gameBox.getUserId());
+    boxDetailsDto.setBoxName(box.getBoxName());
+    boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
+    boxDetailsDto.setOrderBox(box.getOrderBox());
+    boxDetailsDto.setUserId(box.getUserId());
 
-    String boxColor = resolveBoxColor(gameBox.getUserId(), firstPlayerId, secondPlayerId);
+    String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
     boxDetailsDto.setBoxColor(boxColor);
 
     return boxDetailsDto;

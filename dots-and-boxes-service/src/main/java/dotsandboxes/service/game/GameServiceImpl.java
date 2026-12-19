@@ -4,22 +4,22 @@ import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
 import dotsandboxes.model.Edge;
 import dotsandboxes.model.Game;
-import dotsandboxes.model.GameBox;
-import dotsandboxes.model.GameBoxId;
 import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.dot.DotRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
 import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The persistence operations on the dots-and-boxes games. Creating a game materialises the whole
- * board: one box row per board box and four edges per box, wired to the dots of the board.
+ * board as a graph: one box node per board box hanging off the game, and four edge nodes per box
+ * wired to the seeded dots of the board.
  */
 @Service
 @Transactional
@@ -49,6 +49,16 @@ public class GameServiceImpl implements GameService {
    * The render order of the right edge of a box.
    */
   private static final int RIGHT_EDGE_ORDER = 4;
+
+  /**
+   * The number of boxes per board row and column.
+   */
+  private static final int BOARD_SIZE = 6;
+
+  /**
+   * The first column letter of the board.
+   */
+  private static final char FIRST_COLUMN_LETTER = 'A';
 
   /**
    * The index of the first letter of a dot coordinate inside a box name.
@@ -91,14 +101,9 @@ public class GameServiceImpl implements GameService {
   private static final int FOURTH_DOT_NUMBER_INDEX = 7;
 
   /**
-   * The repository persisting the boxes of the board.
+   * The repository persisting the boxes of the boards.
    */
   private final BoxRepository boxRepository;
-
-  /**
-   * The repository persisting the box join rows of the games.
-   */
-  private final GameBoxRepository gameBoxRepository;
 
   /**
    * The repository persisting the edges of the boards.
@@ -116,23 +121,20 @@ public class GameServiceImpl implements GameService {
   private final DotsAndBoxesGameRepository gameRepository;
 
   /**
-   * Constructs the game service over the five board repositories.
+   * Constructs the game service over the board repositories.
    *
-   * @param boxRepository the repository persisting the boxes of the board
-   * @param gameBoxRepository the repository persisting the box join rows of the games
+   * @param boxRepository the repository persisting the boxes of the boards
    * @param edgeRepository the repository persisting the edges of the boards
    * @param dotRepository the repository persisting the dots of the board
    * @param gameRepository the repository persisting the games
    */
   public GameServiceImpl(
       BoxRepository boxRepository,
-      GameBoxRepository gameBoxRepository,
       EdgeRepository edgeRepository,
       DotRepository dotRepository,
       DotsAndBoxesGameRepository gameRepository) {
 
     this.boxRepository = boxRepository;
-    this.gameBoxRepository = gameBoxRepository;
     this.edgeRepository = edgeRepository;
     this.dotRepository = dotRepository;
     this.gameRepository = gameRepository;
@@ -146,9 +148,9 @@ public class GameServiceImpl implements GameService {
 
     Game game = saveGame();
 
-    List<GameBox> gameBoxes = createBoxes(game);
+    List<Box> boxes = createBoxes(game);
 
-    createEdges(gameBoxes, game.getId());
+    createEdges(boxes);
 
     return game;
   }
@@ -170,7 +172,7 @@ public class GameServiceImpl implements GameService {
   @Override
   public void deleteGame(String id) {
 
-    this.gameRepository.deleteById(id);
+    this.gameRepository.deleteGameGraph(id);
   }
 
   /**
@@ -184,6 +186,9 @@ public class GameServiceImpl implements GameService {
             .findById(id)
             .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
     game.setWinnerUsername(username);
+
+    // Neo4j has no dirty checking: the winner is persisted explicitly.
+    this.gameRepository.save(game);
   }
 
   /**
@@ -198,20 +203,17 @@ public class GameServiceImpl implements GameService {
   /**
    * Wires the four edges of every box to the dots of the board and stores them.
    *
-   * @param gameBoxes the box rows of the game
-   * @param gameId the id of the game the edges belong to
+   * @param boxes the box nodes of the game
    */
-  private void createEdges(List<GameBox> gameBoxes, String gameId) {
+  private void createEdges(List<Box> boxes) {
 
     List<Dot> dots = dotRepository.findAll();
-
-    List<Box> boxes = gameBoxes.stream().map(GameBox::getBox).toList();
 
     List<Edge> edges = new ArrayList<>();
 
     for (Box box : boxes) {
 
-      edges.addAll(createBoxEdges(box, dots, gameId));
+      edges.addAll(createBoxEdges(box, dots));
     }
 
     edgeRepository.saveAll(edges);
@@ -223,10 +225,9 @@ public class GameServiceImpl implements GameService {
    *
    * @param box the box whose edges are built
    * @param dots every dot of the board
-   * @param gameId the id of the game the edges belong to
    * @return the four edges of the box, in top, bottom, left, right order
    */
-  private List<Edge> createBoxEdges(Box box, List<Dot> dots, String gameId) {
+  private List<Edge> createBoxEdges(Box box, List<Dot> dots) {
 
     String boxName = box.getBoxName();
 
@@ -245,10 +246,10 @@ public class GameServiceImpl implements GameService {
 
     List<Edge> boxEdges = new ArrayList<>();
 
-    boxEdges.add(createEdge(box, gameId, firstDot, secondDot, TOP_EDGE_ORDER));
-    boxEdges.add(createEdge(box, gameId, thirdDot, fourthDot, BOTTOM_EDGE_ORDER));
-    boxEdges.add(createEdge(box, gameId, firstDot, thirdDot, LEFT_EDGE_ORDER));
-    boxEdges.add(createEdge(box, gameId, secondDot, fourthDot, RIGHT_EDGE_ORDER));
+    boxEdges.add(createEdge(box, firstDot, secondDot, TOP_EDGE_ORDER));
+    boxEdges.add(createEdge(box, thirdDot, fourthDot, BOTTOM_EDGE_ORDER));
+    boxEdges.add(createEdge(box, firstDot, thirdDot, LEFT_EDGE_ORDER));
+    boxEdges.add(createEdge(box, secondDot, fourthDot, RIGHT_EDGE_ORDER));
 
     return boxEdges;
   }
@@ -257,20 +258,19 @@ public class GameServiceImpl implements GameService {
    * Builds one undrawn edge of a box between two dots.
    *
    * @param box the box the edge bounds
-   * @param gameId the id of the game the edge belongs to
    * @param fromDot the dot the edge starts at
    * @param toDot the dot the edge ends at
    * @param order the render order of the edge
    * @return the built edge, not yet stored
    */
-  private Edge createEdge(Box box, String gameId, Dot fromDot, Dot toDot, int order) {
+  private Edge createEdge(Box box, Dot fromDot, Dot toDot, int order) {
 
     Edge edge = new Edge();
+    edge.setEdgeId(UUID.randomUUID().toString());
     edge.setBox(box);
     edge.setEdgeAvailable(true);
     edge.setFromDot(fromDot);
     edge.setToDot(toDot);
-    edge.setGameId(gameId);
     edge.setOrderEdge(order);
     return edge;
   }
@@ -295,33 +295,65 @@ public class GameServiceImpl implements GameService {
   }
 
   /**
-   * Creates one box row per board box of the game and stores them.
+   * Creates one box node per board box of the game and hangs them off the game with the
+   * {@code HAS_BOX} relationship.
    *
    * @param game the game whose board is materialised
-   * @return the stored box rows of the game
+   * @return the stored box nodes of the game
    */
-  private List<GameBox> createBoxes(Game game) {
+  private List<Box> createBoxes(Game game) {
 
-    List<Box> boxes = boxRepository.findAll();
+    List<Box> boxes = new ArrayList<>();
 
-    List<GameBox> gameBoxes = new ArrayList<>();
+    for (int order = 1; order <= BOARD_SIZE * BOARD_SIZE; order++) {
 
-    for (Box box : boxes) {
+      int row = (order - 1) / BOARD_SIZE;
+      int column = (order - 1) % BOARD_SIZE;
 
-      GameBoxId gameBoxId = new GameBoxId();
-      gameBoxId.setBoxId(box.getBoxId());
-      gameBoxId.setGameId(game.getId());
+      Box box = new Box();
+      box.setBoxId(UUID.randomUUID().toString());
+      box.setBoxName(buildBoxName(column, row));
+      box.setOrderBox(order);
+      box.setBoxAvailable(true);
 
-      GameBox gameBox = new GameBox();
-      gameBox.setGameBoxId(gameBoxId);
-      gameBox.setBoxAvailable(true);
-      gameBox.setGame(game);
-      gameBox.setBox(box);
-
-      gameBoxes.add(gameBox);
+      boxes.add(box);
     }
 
-    return gameBoxRepository.saveAll(gameBoxes);
+    List<Box> storedBoxes = this.boxRepository.saveAll(boxes);
+
+    game.setBoxes(new HashSet<>(storedBoxes));
+    this.gameRepository.save(game);
+
+    return storedBoxes;
+  }
+
+  /**
+   * Builds the name of the box at the given board position: its four corner dots in top-left,
+   * top-right, bottom-left, bottom-right order — the convention the render order and the clients
+   * expect.
+   *
+   * @param column the zero-based column index of the box
+   * @param row the zero-based row index of the box
+   * @return the name encoding the four corner dots of the box
+   */
+  private String buildBoxName(int column, int row) {
+
+    return dotName(column, row)
+        + dotName(column + 1, row)
+        + dotName(column, row + 1)
+        + dotName(column + 1, row + 1);
+  }
+
+  /**
+   * Builds the name of the dot at the given board position.
+   *
+   * @param column the zero-based column index of the dot
+   * @param row the zero-based row index of the dot
+   * @return the letter and number of the dot
+   */
+  private String dotName(int column, int row) {
+
+    return String.valueOf((char) (FIRST_COLUMN_LETTER + column)) + (row + 1);
   }
 
   /**
@@ -332,6 +364,7 @@ public class GameServiceImpl implements GameService {
   private Game saveGame() {
 
     Game game = new Game();
+    game.setId(UUID.randomUUID().toString());
     this.gameRepository.save(game);
     return game;
   }

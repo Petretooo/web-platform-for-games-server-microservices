@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,14 +14,19 @@ import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.User;
 import dotsandboxes.model.Game;
 import dotsandboxes.model.GameRoom;
+import dotsandboxes.model.Player;
+import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
+import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import dotsandboxes.service.game.GameService;
 import dotsandboxes.utils.GameTitle;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -35,11 +41,20 @@ public class GameRoomServiceImplTest {
   private static final String FIRST_USER_EMAIL = "firstUserEmail";
   private static final String FIRST_USER_PASSWORD = "firstUserPassword";
 
+  private static final String SECOND_USER_ID = "secondUserId";
+  private static final String SECOND_USER = "secondUser";
+  private static final String SECOND_USER_EMAIL = "secondUserEmail";
+  private static final String SECOND_USER_PASSWORD = "secondUserPassword";
+
+  private static final String GAME_ID = "game-1";
+
   @Mock private DotsAndBoxesGameRoomRepository gameRoomRepository;
 
-  @Mock private GameBoxRepository gameBoxRepository;
+  @Mock private BoxRepository boxRepository;
 
   @Mock private EdgeRepository edgeRepository;
+
+  @Mock private DotsAndBoxesGameRepository gameRepository;
 
   @Mock private GameService gameService;
 
@@ -103,9 +118,36 @@ public class GameRoomServiceImplTest {
 
     String gameRoomId = "room1";
 
+    Game game = new Game();
+    game.setId(GAME_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+
+    service.deleteGameRoom(gameRoomId);
+
+    // The old JPA cascade deleted the whole game graph with the room; the
+    // graph query deletes it explicitly instead of orphaning the board.
+    verify(gameRepository).deleteGameGraph(GAME_ID);
+    verify(gameRoomRepository, never()).deleteById(anyString());
+  }
+
+  @Test
+  public void shouldDeleteGameRoomWithoutAGame() {
+
+    String gameRoomId = "room1";
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+
     service.deleteGameRoom(gameRoomId);
 
     verify(gameRoomRepository).deleteById(gameRoomId);
+    verify(gameRepository, never()).deleteGameGraph(anyString());
   }
 
   @Test
@@ -113,8 +155,10 @@ public class GameRoomServiceImplTest {
 
     String gameRoomId = "room1";
 
+    Game game = new Game();
+    game.setId(GAME_ID);
     GameRoom gameRoom = new GameRoom();
-    gameRoom.setGame(new Game());
+    gameRoom.setGame(game);
     gameRoom.setGameRoomId(gameRoomId);
     gameRoom.setFirstUser(null);
     gameRoom.setSecondUser(null);
@@ -134,6 +178,89 @@ public class GameRoomServiceImplTest {
 
     verify(gameRoomRepository).findByGameRoomId(gameRoomId);
     verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+
+    assertEquals(FIRST_USER_ID, gameRoom.getFirstUser());
+    assertNull(gameRoom.getSecondUser());
+    assertEquals(Set.of(FIRST_USER_ID), playerIds(game));
+    verify(gameRepository).save(game);
+    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
+    verify(gameRoomRepository).save(gameRoom);
+  }
+
+  @Test
+  public void shouldJoinGameRoomSecondPlayerAndStartTheTurn() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId(GAME_ID);
+    Set<Player> players = new HashSet<>();
+    players.add(new Player(FIRST_USER_ID));
+    game.setPlayers(players);
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(null);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
+    secondUser.setUserId(SECOND_USER_ID);
+
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(SECOND_USER_ID)))
+        .thenReturn(secondUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(SECOND_USER_ID);
+
+    service.joinGameRoom(roomPlayerDto);
+
+    assertEquals(SECOND_USER_ID, gameRoom.getSecondUser());
+    // P1 fix: the first player starts once the room is full.
+    assertEquals(FIRST_USER_ID, gameRoom.getCurrentTurnUserId());
+    assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
+    verify(gameRepository).save(game);
+    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
+    verify(gameRoomRepository).save(gameRoom);
+  }
+
+  @Test
+  public void shouldJoinGameRoomAlreadyMemberChangesNothing() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId(GAME_ID);
+    Set<Player> players = new HashSet<>();
+    players.add(new Player(FIRST_USER_ID));
+    game.setPlayers(players);
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(null);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+
+    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+        .thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    service.joinGameRoom(roomPlayerDto);
+
+    assertNull(gameRoom.getSecondUser());
+    assertEquals(Set.of(FIRST_USER_ID), playerIds(game));
+    verify(gameRepository, never()).save(any(Game.class));
+    // A re-join of an existing member changes nothing, so nothing is persisted.
+    verify(gameRoomRepository, never()).save(any(GameRoom.class));
   }
 
   @Test
@@ -141,17 +268,24 @@ public class GameRoomServiceImplTest {
 
     String gameRoomId = "room1";
 
+    Game game = new Game();
+    game.setId(GAME_ID);
+    Set<Player> players = new HashSet<>();
+    players.add(new Player(FIRST_USER_ID));
+    game.setPlayers(players);
+
     GameRoom gameRoom = new GameRoom();
-    gameRoom.setGame(new Game());
+    gameRoom.setGame(game);
     gameRoom.setGameRoomId(gameRoomId);
-    gameRoom.setFirstUser(null);
-    gameRoom.setSecondUser(null);
-    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
 
-    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
     when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
         .thenReturn(firstUser);
 
@@ -163,6 +297,27 @@ public class GameRoomServiceImplTest {
 
     verify(gameRoomRepository).findById(gameRoomId);
     verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+
     assertNull(gameRoom.getFirstUser());
+    assertTrue(game.getPlayers().isEmpty());
+    // The leaver was on turn: the turn is handed to the remaining player.
+    assertEquals(SECOND_USER_ID, gameRoom.getCurrentTurnUserId());
+    verify(gameRepository).save(game);
+    // SDN's saves never delete a relationship removed from its collection — the
+    // membership is deleted explicitly.
+    verify(gameRepository).deleteMembership(GAME_ID, FIRST_USER_ID);
+    // Neo4j has no dirty checking: the freed slot and the turn are persisted explicitly.
+    verify(gameRoomRepository).save(gameRoom);
+  }
+
+  /**
+   * Reads the player ids of the membership of a game.
+   *
+   * @param game the game whose membership is read
+   * @return the set of player ids
+   */
+  private Set<String> playerIds(Game game) {
+
+    return game.getPlayers().stream().map(Player::getUserId).collect(Collectors.toSet());
   }
 }

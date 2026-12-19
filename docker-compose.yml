@@ -1,11 +1,13 @@
 # Local development infrastructure for the gaming platform.
-# Brings up the three backing services every microservice depends on:
-#   MySQL 8    - relational stores for user/security, hangman, tictactoe,
-#                dots-and-boxes and data-aggregation (schemas are created
-#                automatically by the JDBC URLs + Flyway at service start)
+# Brings up the four backing services every microservice depends on:
+#   MySQL 8    - relational stores for user/security, hangman, tictactoe
+#                and data-aggregation (schemas are created automatically
+#                by the JDBC URLs + Flyway at service start)
 #   Kafka      - event bus (KRaft mode, no ZooKeeper); topics are created
 #                automatically by the producers/consumers
 #   MongoDB    - chat message persistence (webplatformchat)
+#   Neo4j 5    - graph store for dots-and-boxes: the board is a real graph
+#                (dots - lines - boxes), queried with Cypher at service start
 #
 # Usage:  docker compose up -d
 # Stop:   docker compose down        (add -v to wipe all data)
@@ -65,7 +67,29 @@ services:
       timeout: 5s
       retries: 30
 
+  neo4j:
+    image: neo4j:5
+    container_name: gaming-neo4j
+    environment:
+      # Local development credentials; the dots-and-boxes-service reads the
+      # same values from NEO4J_USERNAME / NEO4J_PASSWORD. Neo4j 5 rejects
+      # passwords shorter than 8 characters, so the local default is
+      # 'rootpass'. Override both the compose variable and the service
+      # variables together outside local dev.
+      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/rootpass}
+    ports:
+      - "7474:7474" # HTTP - the Neo4j Browser at http://localhost:7474
+      - "7687:7687" # Bolt - the driver protocol the services connect with
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p rootpass 'RETURN 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   mysql-data:
   kafka-data:
   mongo-data:
+  neo4j-data:

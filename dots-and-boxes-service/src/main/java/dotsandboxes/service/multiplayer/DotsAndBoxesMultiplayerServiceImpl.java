@@ -10,10 +10,9 @@ import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
 import dotsandboxes.model.Edge;
 import dotsandboxes.model.Game;
-import dotsandboxes.model.GameBox;
 import dotsandboxes.model.GameRoom;
+import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import dotsandboxes.utils.UserServiceException;
 import java.util.ArrayList;
@@ -140,9 +139,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   private final DotsAndBoxesGameRoomRepository gameRoomRepository;
 
   /**
-   * The repository persisting the box join rows of the games.
+   * The repository persisting the boxes of the boards.
    */
-  private final GameBoxRepository gameBoxRepository;
+  private final BoxRepository boxRepository;
 
   /**
    * The repository persisting the edges of the boards.
@@ -158,18 +157,18 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
    * Constructs the multiplayer service over the repositories and the user-service template.
    *
    * @param gameRoomRepository the repository persisting the game rooms
-   * @param gameBoxRepository the repository persisting the box join rows of the games
+   * @param boxRepository the repository persisting the boxes of the boards
    * @param edgeRepository the repository persisting the edges of the boards
    * @param restTemplate the template calling the user service
    */
   public DotsAndBoxesMultiplayerServiceImpl(
       DotsAndBoxesGameRoomRepository gameRoomRepository,
-      GameBoxRepository gameBoxRepository,
+      BoxRepository boxRepository,
       EdgeRepository edgeRepository,
       RestTemplate restTemplate) {
 
     this.gameRoomRepository = gameRoomRepository;
-    this.gameBoxRepository = gameBoxRepository;
+    this.boxRepository = boxRepository;
     this.edgeRepository = edgeRepository;
     this.restTemplate = restTemplate;
   }
@@ -256,6 +255,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
    * Applies one accepted move to the stored board and reports the outcome: the boxes completed by
    * the move, the scores and the winner once the board is full, and the next turn.
    *
+   * <p>Neo4j has no dirty checking: every mutation is collected in memory and persisted by
+   * {@link #persistMove} at the end, in the one order that keeps the cascading saves consistent.
+   *
    * @param room the server-side room the move is played in
    * @param message the edge move sent by the player
    * @param resultDto the result the outcome is written to
@@ -274,20 +276,22 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     String secondPlayerId = room.getSecondUser();
 
     List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
-    boolean edgeApplied = checkEdge(edgesByGame, senderId, edgePosition);
+    List<Edge> drawnEdges = drawEdges(edgesByGame, senderId, edgePosition);
+    boolean edgeApplied = !drawnEdges.isEmpty();
 
-    List<GameBox> gameBoxes = this.gameBoxRepository.findAllByGameId(game.getId());
-    boolean playAgain = edgeApplied && checkBox(gameBoxes, senderId, edgePosition);
+    List<Box> boxes = this.boxRepository.findByGameId(game.getId());
+    List<Box> claimedBoxes = claimCompletedBoxes(boxes, edgesByGame, senderId, edgePosition);
+    boolean playAgain = edgeApplied && moveCompletedABox(claimedBoxes, edgesByGame, edgePosition);
 
-    boolean allBoxesUsed = gameBoxes.stream().allMatch(box -> !box.isBoxAvailable());
+    boolean allBoxesUsed = boxes.stream().allMatch(box -> !box.isBoxAvailable());
 
     if (allBoxesUsed) {
-      scoreAndDecideWinner(gameBoxes, room, game, gameDetailsDto, resultDto);
+      scoreAndDecideWinner(boxes, room, game, gameDetailsDto, resultDto);
     }
 
     List<BoxDetailsDto> boxDetailsDtos =
-        gameBoxes.stream()
-            .map(gameBox -> mapToBoxDetails(gameBox, firstPlayerId, secondPlayerId))
+        boxes.stream()
+            .map(box -> mapToBoxDetails(box, firstPlayerId, secondPlayerId))
             .sorted(Comparator.comparingInt(BoxDetailsDto::getOrderBox))
             .toList();
 
@@ -306,7 +310,27 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
     advanceTurn(room, senderId, edgeApplied, playAgain);
 
+    persistMove(room, drawnEdges, claimedBoxes);
+
     return gameDetailsDto;
+  }
+
+  /**
+   * Persists one played move. The save order is fixed by Neo4j's cascading saves: saving an entity
+   * writes the properties of its whole relationship graph, so the room — which drags the game and
+   * the box instances materialised with it — is saved first, while those instances still mirror
+   * the stored state; the drawn edges follow; the claimed boxes are saved last, so nothing writes
+   * a stale box state back over the move.
+   *
+   * @param room the server-side room the move was played in
+   * @param drawnEdges the edges the move drew, empty when the move was rejected
+   * @param claimedBoxes the boxes the move completed
+   */
+  private void persistMove(GameRoom room, List<Edge> drawnEdges, List<Box> claimedBoxes) {
+
+    this.gameRoomRepository.save(room);
+    this.edgeRepository.saveAll(drawnEdges);
+    this.boxRepository.saveAll(claimedBoxes);
   }
 
   /**
@@ -314,21 +338,21 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
    * closes the room. A finished room must leave the active lobby list (P1 fix: previously
    * completed games stayed active forever).
    *
-   * @param gameBoxes the box rows of the game
+   * @param boxes the box nodes of the game
    * @param room the server-side room the game is played in
    * @param game the game whose winner is recorded
    * @param gameDetailsDto the details the winner username is written to
    * @param resultDto the result the winner, the loser and the draw flag are written to
    */
   private void scoreAndDecideWinner(
-      List<GameBox> gameBoxes,
+      List<Box> boxes,
       GameRoom room,
       Game game,
       GameDetailsDto gameDetailsDto,
       DotsAndBoxesResultDto resultDto) {
 
-    long firstUserScore = countBoxesOwnedBy(gameBoxes, room.getFirstUser());
-    long secondUserScore = countBoxesOwnedBy(gameBoxes, room.getSecondUser());
+    long firstUserScore = countBoxesOwnedBy(boxes, room.getFirstUser());
+    long secondUserScore = countBoxesOwnedBy(boxes, room.getSecondUser());
 
     room.setFirstUserScore((int) firstUserScore);
     room.setSecondUserScore((int) secondUserScore);
@@ -365,21 +389,19 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   /**
    * Counts the boxes owned by one player.
    *
-   * @param gameBoxes the box rows of the game
+   * @param boxes the box nodes of the game
    * @param playerId the id of the player whose boxes are counted
    * @return the number of boxes owned by the player
    */
-  private long countBoxesOwnedBy(List<GameBox> gameBoxes, String playerId) {
+  private long countBoxesOwnedBy(List<Box> boxes, String playerId) {
 
-    return gameBoxes.stream()
-        .filter(gameBox -> gameBox.getUserId().equalsIgnoreCase(playerId))
-        .count();
+    return boxes.stream().filter(box -> box.getUserId().equalsIgnoreCase(playerId)).count();
   }
 
   /**
    * Advances the turn after an accepted move: completing a box (playAgain) keeps the turn with
-   * the mover, otherwise it passes to the opponent. The room entity is managed, so dirty checking
-   * persists it (P1 fix).
+   * the mover, otherwise it passes to the opponent. The room change is persisted by
+   * {@link #persistMove} — Neo4j has no dirty checking (P1 fix).
    *
    * @param room the server-side room the move was played in
    * @param senderId the id of the player who moved
@@ -403,46 +425,71 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   }
 
   /**
-   * Claims every still-available box whose four edges are all drawn, starting with the box the
-   * move completed.
+   * Claims every still-available box whose four edges are all drawn, in memory — the claims are
+   * persisted by {@link #persistMove}. A box's edges are the edge nodes of the game bounding it.
    *
-   * @param gameBoxes the box rows of the game
+   * @param boxes the box nodes of the game
+   * @param edgesByGame every edge of the game
    * @param senderId the id of the player who moved
    * @param edgePosition the edge position of the move
-   * @return true when the move completed a box (the mover keeps the turn)
+   * @return the boxes claimed by the move, in board order
    */
-  private boolean checkBox(List<GameBox> gameBoxes, String senderId, String edgePosition) {
+  private List<Box> claimCompletedBoxes(
+      List<Box> boxes, List<Edge> edgesByGame, String senderId, String edgePosition) {
 
-    boolean playAgain = false;
+    List<Box> claimedBoxes = new ArrayList<>();
 
-    for (GameBox gameBox : gameBoxes) {
+    for (Box box : boxes) {
 
-      if (!gameBox.isBoxAvailable()) {
+      if (!box.isBoxAvailable()) {
         continue;
       }
 
-      Box box = gameBox.getBox();
+      List<Edge> boxEdges = edgesOfBox(edgesByGame, box);
 
-      List<Edge> edges =
-          box.getEdges().stream()
-              .filter(edge -> edge.getGameId().equalsIgnoreCase(gameBox.getGame().getId()))
-              .toList();
-
-      boolean allBoxEdgesUsed = edges.stream().allMatch(edge -> !edge.isEdgeAvailable());
+      boolean allBoxEdgesUsed = boxEdges.stream().allMatch(edge -> !edge.isEdgeAvailable());
 
       if (!allBoxEdgesUsed) {
         continue;
       }
 
-      gameBox.setBoxAvailable(false);
-      gameBox.setUserId(senderId);
-
-      if (!playAgain && completesBoxWithMove(edges, edgePosition)) {
-        playAgain = true;
-      }
+      box.setBoxAvailable(false);
+      box.setUserId(senderId);
+      claimedBoxes.add(box);
     }
 
-    return playAgain;
+    return claimedBoxes;
+  }
+
+  /**
+   * Tells whether the move completed a box: one of the claimed boxes is completed by the edge of
+   * the move itself. A box completed without the moved edge among its own cannot happen on a full
+   * board, but the check keeps the extra-turn rule exact for partial fixtures.
+   *
+   * @param claimedBoxes the boxes the move claimed
+   * @param edgesByGame every edge of the game
+   * @param edgePosition the edge position of the move
+   * @return true when the move completed one of the claimed boxes
+   */
+  private boolean moveCompletedABox(
+      List<Box> claimedBoxes, List<Edge> edgesByGame, String edgePosition) {
+
+    return claimedBoxes.stream()
+        .anyMatch(box -> completesBoxWithMove(edgesOfBox(edgesByGame, box), edgePosition));
+  }
+
+  /**
+   * Collects the edges of the game bounding one box.
+   *
+   * @param edgesByGame every edge of the game
+   * @param box the box whose edges are collected
+   * @return the edges bounding the box
+   */
+  private List<Edge> edgesOfBox(List<Edge> edgesByGame, Box box) {
+
+    return edgesByGame.stream()
+        .filter(edge -> edge.getBox() != null && edge.getBox().getBoxId().equals(box.getBoxId()))
+        .toList();
   }
 
   /**
@@ -464,51 +511,44 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   }
 
   /**
-   * Applies one edge move in two passes. Pass one validates that the targeted edge is still
-   * available: interior edges are stored twice (once per adjacent box), and if ANY matching copy
-   * is already drawn, the whole move is rejected instead of silently overwriting the existing
-   * owner (P0 fix). Pass two applies the move to every matching copy so the duplicate rows stay
-   * consistent (P0 fix).
+   * Applies one edge move in memory — the drawing is persisted by {@link #persistMove}. Two
+   * passes: the first validates that the targeted edge is still available (interior edges are
+   * stored twice, once per adjacent box, and if ANY matching copy is already drawn, the whole
+   * move is rejected instead of silently overwriting the existing owner), the second draws every
+   * matching copy so the duplicate rows stay consistent.
    *
    * @param edgesByGame every edge of the game
    * @param senderId the id of the player who moved
    * @param edgePosition the edge position of the move
-   * @return true when the move was applied, false when it was rejected
+   * @return the edges drawn by the move, empty when the move was rejected
    */
-  private boolean checkEdge(List<Edge> edgesByGame, String senderId, String edgePosition) {
+  private List<Edge> drawEdges(List<Edge> edgesByGame, String senderId, String edgePosition) {
 
-    boolean matched = false;
-    for (Edge edge : edgesByGame) {
+    List<Edge> matchingEdges =
+        edgesByGame.stream()
+            .filter(edge -> isCorrectEdge(edgePosition, edge.getFromDot(), edge.getToDot()))
+            .toList();
 
-      Dot fromDot = edge.getFromDot();
-      Dot toDot = edge.getToDot();
-
-      if (isCorrectEdge(edgePosition, fromDot, toDot)) {
-        if (!edge.isEdgeAvailable()) {
-          return false;
-        }
-        matched = true;
-      }
-    }
-
-    if (!matched) {
+    boolean moveTargetsKnownEdge = !matchingEdges.isEmpty();
+    if (!moveTargetsKnownEdge) {
 
       // Position matches no edge of this game.
-      return false;
+      return List.of();
     }
 
-    for (Edge edge : edgesByGame) {
+    boolean anyCopyAlreadyDrawn = matchingEdges.stream().anyMatch(edge -> !edge.isEdgeAvailable());
+    if (anyCopyAlreadyDrawn) {
 
-      Dot fromDot = edge.getFromDot();
-      Dot toDot = edge.getToDot();
-
-      if (isCorrectEdge(edgePosition, fromDot, toDot)) {
-        edge.setEdgeAvailable(false);
-        edge.setUserId(senderId);
-      }
+      // The edge is already drawn - the move is rejected, nothing applied.
+      return List.of();
     }
 
-    return true;
+    for (Edge edge : matchingEdges) {
+      edge.setEdgeAvailable(false);
+      edge.setUserId(senderId);
+    }
+
+    return matchingEdges;
   }
 
   /**
@@ -683,21 +723,20 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   /**
    * Maps one box to its client DTO, colored after its owner.
    *
-   * @param gameBox the box row to map
+   * @param box the box to map
    * @param firstPlayerId the id of the first player
    * @param secondPlayerId the id of the second player
    * @return the box details of the box
    */
-  private BoxDetailsDto mapToBoxDetails(
-      GameBox gameBox, String firstPlayerId, String secondPlayerId) {
+  private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
 
     BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
-    boxDetailsDto.setBoxName(gameBox.getBox().getBoxName());
-    boxDetailsDto.setBoxAvailable(gameBox.isBoxAvailable());
-    boxDetailsDto.setOrderBox(gameBox.getBox().getOrderBox());
-    boxDetailsDto.setUserId(gameBox.getUserId());
+    boxDetailsDto.setBoxName(box.getBoxName());
+    boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
+    boxDetailsDto.setOrderBox(box.getOrderBox());
+    boxDetailsDto.setUserId(box.getUserId());
 
-    String boxColor = resolveBoxColor(gameBox.getUserId(), firstPlayerId, secondPlayerId);
+    String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
     boxDetailsDto.setBoxColor(boxColor);
 
     return boxDetailsDto;

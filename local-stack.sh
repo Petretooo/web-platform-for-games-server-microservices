@@ -6,7 +6,7 @@
 #   ./local-stack.sh stop    # stop every service started by this script
 #   ./local-stack.sh status  # show which ports are up
 #
-# Prerequisites: docker compose up -d   (MySQL, Kafka, MongoDB)
+# Prerequisites: docker compose up -d   (MySQL, Kafka, MongoDB, Neo4j)
 # Logs land in $LOGS_DIR (default /tmp/gaming-logs), one file per service.
 set -u
 
@@ -69,6 +69,7 @@ cmd_start() {
 	port_up 3306 || { echo "  !! MySQL not reachable on :3306 - run 'docker compose up -d'"; infra_ok=0; }
 	port_up 9092 || { echo "  !! Kafka not reachable on :9092 - run 'docker compose up -d'"; infra_ok=0; }
 	port_up 27017 || { echo "  !! MongoDB not reachable on :27017 - run 'docker compose up -d'"; infra_ok=0; }
+	port_up 7687 || { echo "  !! Neo4j not reachable on :7687 - run 'docker compose up -d'"; infra_ok=0; }
 	[ "$infra_ok" -eq 1 ] || exit 1
 
 	echo "Starting ${#SERVICES[@]} services..."

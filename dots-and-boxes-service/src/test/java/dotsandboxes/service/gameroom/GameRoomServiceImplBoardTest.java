@@ -18,12 +18,11 @@ import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
 import dotsandboxes.model.Edge;
 import dotsandboxes.model.Game;
-import dotsandboxes.model.GameBox;
 import dotsandboxes.model.GameRoom;
+import dotsandboxes.repository.box.BoxRepository;
 import dotsandboxes.repository.edge.EdgeRepository;
-import dotsandboxes.repository.gamebox.GameBoxRepository;
+import dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
-import dotsandboxes.repository.gameuser.GameUserRepository;
 import dotsandboxes.service.game.GameService;
 import dotsandboxes.utils.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
@@ -100,11 +99,11 @@ class GameRoomServiceImplBoardTest {
 
   @Mock private DotsAndBoxesGameRoomRepository gameRoomRepository;
 
-  @Mock private GameBoxRepository gameBoxRepository;
+  @Mock private BoxRepository boxRepository;
 
   @Mock private EdgeRepository edgeRepository;
 
-  @Mock private GameUserRepository gameUserRepository;
+  @Mock private DotsAndBoxesGameRepository gameRepository;
 
   @Mock private GameService gameService;
 
@@ -118,13 +117,14 @@ class GameRoomServiceImplBoardTest {
     Game game = new Game();
     game.setId(GAME_ID);
     GameRoom room = new GameRoom();
+    room.setGameRoomId(ROOM_ID);
     room.setGame(game);
     when(gameRoomRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
-    when(gameService.getGame(GAME_ID)).thenReturn(game);
 
     service.updateGameRoom(ROOM_ID, USERNAME);
 
-    verify(gameService).getGame(GAME_ID);
+    // The room and its game are persisted by the single cascading room save.
+    verify(gameRoomRepository).save(room);
     assertFalse(room.isActive());
     assertEquals(USERNAME, game.getWinnerUsername());
   }
@@ -151,8 +151,8 @@ class GameRoomServiceImplBoardTest {
     room.setSecondUser(SECOND_USER_ID);
 
     List<Edge> edges = new ArrayList<>();
-    List<GameBox> gameBoxes = buildFullBoard(game, edges);
-    when(gameBoxRepository.findAllByGameId(GAME_ID)).thenReturn(gameBoxes);
+    List<Box> boxes = buildFullBoard(edges);
+    when(boxRepository.findByGameId(GAME_ID)).thenReturn(boxes);
     when(edgeRepository.findAllByGameId(GAME_ID)).thenReturn(edges);
 
     GameDetailsDto gameDetails = service.getGameDetails(room);
@@ -184,8 +184,8 @@ class GameRoomServiceImplBoardTest {
     room.setSecondUser(SECOND_USER_ID);
 
     List<Edge> edges = new ArrayList<>();
-    List<GameBox> gameBoxes = buildFullBoard(game, edges);
-    when(gameBoxRepository.findAllByGameId(GAME_ID)).thenReturn(gameBoxes);
+    List<Box> boxes = buildFullBoard(edges);
+    when(boxRepository.findByGameId(GAME_ID)).thenReturn(boxes);
     when(edgeRepository.findAllByGameId(GAME_ID)).thenReturn(edges);
 
     GameDetailsDto gameDetails = service.getGameDetails(room);
@@ -222,8 +222,8 @@ class GameRoomServiceImplBoardTest {
     room.setSecondUser(SECOND_USER_ID);
 
     List<Edge> edges = new ArrayList<>();
-    List<GameBox> gameBoxes = buildFullBoard(game, edges);
-    when(gameBoxRepository.findAllByGameId(GAME_ID)).thenReturn(gameBoxes);
+    List<Box> boxes = buildFullBoard(edges);
+    when(boxRepository.findByGameId(GAME_ID)).thenReturn(boxes);
     when(edgeRepository.findAllByGameId(GAME_ID)).thenReturn(edges);
 
     GameDetailsDto gameDetails = service.getGameDetails(room);
@@ -270,13 +270,12 @@ class GameRoomServiceImplBoardTest {
    * and edge ownership cycles through the first player, the second player and unowned so every
    * color branch is exercised.
    *
-   * @param game the game the board belongs to
-   * @param edgesOut the list the created edge rows are collected into
-   * @return the 36 box join rows of the board
+   * @param edgesOut the list the created edges are collected into
+   * @return the 36 box nodes of the board
    */
-  private List<GameBox> buildFullBoard(Game game, List<Edge> edgesOut) {
+  private List<Box> buildFullBoard(List<Edge> edgesOut) {
 
-    List<GameBox> gameBoxes = new ArrayList<>();
+    List<Box> boxes = new ArrayList<>();
 
     Dot fromDot = new Dot();
     fromDot.setXAxis(FROM_DOT_X_AXIS);
@@ -290,33 +289,27 @@ class GameRoomServiceImplBoardTest {
     for (int orderBox = 1; orderBox <= FULL_BOARD_BOX_COUNT; orderBox++) {
 
       Box box = new Box();
+      box.setBoxId(BOX_NAME_PREFIX + orderBox);
       box.setBoxName(BOX_NAME_PREFIX + orderBox);
       box.setOrderBox(orderBox);
 
-      List<Edge> boxEdges = new ArrayList<>();
       for (int order : edgeOrders) {
         Edge edge = new Edge();
         edge.setBox(box);
-        edge.setGameId(game.getId());
         edge.setOrderEdge(order);
         edge.setEdgeAvailable(true);
         edge.setFromDot(fromDot);
         edge.setToDot(toDot);
         edge.setUserId(ownerIdFor(orderBox));
-        boxEdges.add(edge);
         edgesOut.add(edge);
       }
-      box.setEdges(boxEdges);
 
-      GameBox gameBox = new GameBox();
-      gameBox.setBox(box);
-      gameBox.setGame(game);
-      gameBox.setBoxAvailable(false);
-      gameBox.setUserId(ownerIdFor(orderBox));
-      gameBoxes.add(gameBox);
+      box.setBoxAvailable(false);
+      box.setUserId(ownerIdFor(orderBox));
+      boxes.add(box);
     }
 
-    return gameBoxes;
+    return boxes;
   }
 
   /**

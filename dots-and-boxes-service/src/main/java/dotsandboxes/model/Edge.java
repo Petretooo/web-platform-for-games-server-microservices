@@ -1,79 +1,63 @@
 package dotsandboxes.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.GenericGenerator;
-import org.springframework.hateoas.RepresentationModel;
+import org.springframework.data.neo4j.core.schema.Id;
+import org.springframework.data.neo4j.core.schema.Node;
+import org.springframework.data.neo4j.core.schema.Relationship;
 
 /**
  * One edge of the dots-and-boxes board: the segment connecting two dots, drawn by one player and
- * rendered at its position on the board. Extends the hateoas representation model — the wire
- * contract of the clients depends on the base-class fields.
+ * rendered at its position on the board. Stored as a per-game Neo4j node wired into the board
+ * graph — it bounds one {@link Box} ({@code BOUNDS}) and connects its two {@link Dot} corners
+ * ({@code FROM} and {@code TO}). The entity never travels on the wire — edges are mapped to their
+ * client DTO — so it carries no hateoas surface of its own.
  */
-@Entity
+@Node("Edge")
 @Setter
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Edge extends RepresentationModel<Edge> {
+public class Edge {
 
   /**
    * The unique id of the edge.
    */
-  @Id
-  @GeneratedValue(generator = "UUID")
-  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-  @Column(name = "edge_id")
-  @JsonProperty
-  String edgeId;
-
-  /**
-   * The id of the game the edge belongs to.
-   */
-  @Column @JsonProperty private String gameId;
+  @Id @JsonProperty String edgeId;
 
   /**
    * The box the edge bounds.
    */
-  @ManyToOne
-  @JoinColumn(name = "box_id")
+  @Relationship(type = "BOUNDS")
   private Box box;
 
   /**
    * The dot the edge starts at.
    */
-  @ManyToOne
-  @JoinColumn(name = "from_dot_id")
+  @Relationship(type = "FROM")
   private Dot fromDot;
 
   /**
    * The dot the edge ends at.
    */
-  @ManyToOne
-  @JoinColumn(name = "to_dot_id")
+  @Relationship(type = "TO")
   private Dot toDot;
 
   /**
    * Whether the edge is still undrawn (available) or already drawn by a player.
    */
-  @Column @JsonProperty private boolean isEdgeAvailable;
+  @JsonProperty private boolean isEdgeAvailable;
 
   /**
    * The id of the player who drew the edge, null while the edge is undrawn.
    */
-  @Column @JsonProperty private String userId;
+  @JsonProperty private String userId;
 
   /**
    * The position of the edge on the board, in render order.
    */
-  @Column @JsonProperty private int orderEdge;
+  @JsonProperty private int orderEdge;
 }

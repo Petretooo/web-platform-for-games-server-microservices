@@ -1,25 +1,19 @@
 package dotsandboxes.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToMany;
-import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.GenericGenerator;
+import org.springframework.data.neo4j.core.schema.Id;
+import org.springframework.data.neo4j.core.schema.Node;
 
 /**
- * One square of the dots-and-boxes board: named after its four corner dots, drawn by one player
- * and rendered at its position on the board.
+ * One square of a game board: named after its four corner dots, drawn by one player and rendered
+ * at its position on the board. A box is a per-game Neo4j node hanging off the {@link Game} it
+ * belongs to via the {@code HAS_BOX} relationship; its ownership state lives on the node itself,
+ * replacing the old MySQL join row.
  */
-@Entity
+@Node("Box")
 @Setter
 @Getter
 @NoArgsConstructor
@@ -28,28 +22,25 @@ public class Box {
   /**
    * The unique id of the box.
    */
-  @Id
-  @GeneratedValue(generator = "UUID")
-  @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
-  @Column(name = "box_id")
-  @JsonProperty
-  private String boxId;
+  @Id @JsonProperty private String boxId;
 
   /**
    * The name encoding the four corner dots of the box.
    */
-  @Column @JsonProperty private String boxName;
-
-  /**
-   * The four edges bounding the box.
-   */
-  @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
-  @JoinColumn(name = "box_id")
-  @JsonProperty
-  private List<Edge> edges;
+  @JsonProperty private String boxName;
 
   /**
    * The position of the box on the board, in render order.
    */
-  @Column @JsonProperty private int orderBox;
+  @JsonProperty private int orderBox;
+
+  /**
+   * Whether the box is still unowned (available) or already drawn by a player.
+   */
+  @JsonProperty private boolean isBoxAvailable;
+
+  /**
+   * The id of the player owning the box, null while the box is unowned.
+   */
+  @JsonProperty private String userId;
 }

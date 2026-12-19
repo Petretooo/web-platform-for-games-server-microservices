@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
  * Wire-contract tests: every DTO and the room model round-trip through real Jackson serialization
  * so the REST payloads keep their exact shape. The result DTO's {@code isDraw} field serializes
  * under the {@code draw} key, and the room model hides its game — both contracts must not change.
+ * The game model hides its Neo4j graph fields (boxes and membership) the same way.
  */
 class WireContractTest {
 
@@ -277,7 +278,7 @@ class WireContractTest {
   }
 
   @Test
-  void testGameCarriesItsWinnerAndHidesItsJoinRows() throws Exception {
+  void testGameCarriesItsWinnerAndHidesItsGraphFields() throws Exception {
 
     Game game = new Game();
     game.setId(GAME_ID);
@@ -286,7 +287,9 @@ class WireContractTest {
     String json = objectMapper.writeValueAsString(game);
     JsonNode node = objectMapper.readTree(json);
 
-    // The join rows never travel to the clients.
+    // The board boxes and the membership never travel to the clients.
+    assertThat(node.has("boxes")).isFalse();
+    assertThat(node.has("players")).isFalse();
     assertThat(node.has("users")).isFalse();
     assertThat(node.get("id").asText()).isEqualTo(GAME_ID);
     assertThat(node.get("winnerUsername").asText()).isEqualTo(USERNAME);

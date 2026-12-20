@@ -83,9 +83,7 @@ public class JwtAuthTokenFilter extends OncePerRequestFilter {
   private void authenticateRequest(HttpServletRequest request) {
 
     String jwt = getJwt(request);
-
-    boolean tokenPresent = jwt != null && tokenProvider.validateJwtToken(jwt);
-    if (!tokenPresent) {
+    if (jwt == null || !tokenProvider.validateJwtToken(jwt)) {
       return;
     }
 
@@ -102,15 +100,12 @@ public class JwtAuthTokenFilter extends OncePerRequestFilter {
   }
 
   private String getJwt(HttpServletRequest request) {
-
-    String authHeader = request.getHeader(AUTHORIZATION_HEADER);
-
-    boolean bearerHeader = authHeader != null && authHeader.startsWith(BEARER_PREFIX);
-    if (!bearerHeader) {
-      return null;
-    }
-
-    String jwt = authHeader.replace(BEARER_PREFIX, "");
-    return jwt;
+    // Guarded switch pattern: only a Bearer header carries a token.
+    return switch (request.getHeader(AUTHORIZATION_HEADER)) {
+      case null -> null;
+      case String header when header.startsWith(BEARER_PREFIX) ->
+          header.substring(BEARER_PREFIX.length());
+      default -> null;
+    };
   }
 }

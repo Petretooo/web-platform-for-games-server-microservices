@@ -139,9 +139,8 @@ public class WebSecurityConfig {
 
     http.cors(cors -> {})
         .csrf(csrf -> csrf.disable())
-        .authorizeHttpRequests(
-            auth ->
-                auth.requestMatchers(PUBLIC_URL_PATTERNS).permitAll().anyRequest().authenticated())
+        .authorizeHttpRequests(auth ->
+            auth.requestMatchers(PUBLIC_URL_PATTERNS).permitAll().anyRequest().authenticated())
         .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
         .securityContext(sc -> sc.securityContextRepository(securityContextRepository));
 

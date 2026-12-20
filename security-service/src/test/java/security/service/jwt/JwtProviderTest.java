@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.SignatureException;
 import io.jsonwebtoken.security.Keys;
 import java.util.List;
@@ -62,12 +61,12 @@ class JwtProviderTest {
     String token = jwtProvider.generateJwtToken(authentication(USERNAME));
 
     Claims claims =
-        Jwts.parserBuilder()
-            .setSigningKey(
+        Jwts.parser()
+            .verifyWith(
                 Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
             .build()
             .parseClaimsJws(token)
-            .getBody();
+            .getPayload();
 
     // Both iat and exp are whole seconds; the difference is exact.
     assertEquals(
@@ -108,10 +107,10 @@ class JwtProviderTest {
   void tokenSignedWithDifferentSecretIsRejected() {
     String foreignToken =
         Jwts.builder()
-            .setSubject(USERNAME)
+            .subject(USERNAME)
             .signWith(
                 Keys.hmacShaKeyFor(OTHER_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                SignatureAlgorithm.HS512)
+                Jwts.SIG.HS512)
             .compact();
 
     assertFalse(jwtProvider.validateJwtToken(foreignToken));

@@ -1,5 +1,6 @@
 package hangman.service.rank;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.RankingDto;
 import hangman.dto.RankingDtoList;
 import hangman.dto.User;
@@ -13,14 +14,12 @@ import hangman.repository.rank.SearchOperation;
 import hangman.util.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.springframework.http.ResponseEntity;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The hangman leaderboard: one row per finished game records the player, the score, the word and
@@ -34,12 +33,8 @@ import org.springframework.web.client.RestTemplate;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class RankServiceImpl implements RankService {
-
-  /**
-   * The user-service URL listing every user. Hardcoded service URL kept byte-identical (reported).
-   */
-  static final String USER_SERVICE_URL = "http://user-service/api/v1/users";
 
   /**
    * The prefix of the error raised when a ranking row cannot be found.
@@ -59,19 +54,7 @@ public class RankServiceImpl implements RankService {
   /**
    * The template used to resolve the users of the ranking rows.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the service over the ranking DAO and the user template.
-   *
-   * @param rankDao the data-access object persisting and reading the ranking rows
-   * @param restTemplate the template used to resolve the users of the ranking rows
-   */
-  public RankServiceImpl(RankingDao rankDao, RestTemplate restTemplate) {
-
-    this.rankDao = rankDao;
-    this.restTemplate = restTemplate;
-  }
+  private final UserServiceClient userServiceClient;
 
   @Override
   public Ranking saveRank(UserStats stat, HangmanGameStats gameStat) {
@@ -141,16 +124,11 @@ public class RankServiceImpl implements RankService {
   }
 
   private List<User> fetchUsers() {
-
-    ResponseEntity<User[]> response;
-
     try {
-      response = restTemplate.getForEntity(USER_SERVICE_URL, User[].class);
+      return userServiceClient.findAll();
     } catch (Exception e) {
       throw new UserServiceException(e.getMessage());
     }
-
-    return Arrays.asList(response.getBody());
   }
 
   private void attachUsersToRanks(List<Ranking> ranks, List<User> users) {

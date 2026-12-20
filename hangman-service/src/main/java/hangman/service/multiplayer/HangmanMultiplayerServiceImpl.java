@@ -1,5 +1,6 @@
 package hangman.service.multiplayer;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.GameRoomInfoDto;
 import hangman.dto.GameRoomResultsDto;
 import hangman.dto.GameRoomTryDto;
@@ -17,9 +18,9 @@ import hangman.service.userstats.UserStatsService;
 import hangman.util.GameStatus;
 import hangman.util.UserServiceException;
 import java.util.Arrays;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The result logic of the multiplayer hangman matches: the relayed room state and try are checked
@@ -33,13 +34,8 @@ import org.springframework.web.client.RestTemplate;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService {
-
-  /**
-   * The user-service URL resolving a player by database id. Hardcoded service URL kept
-   * byte-identical (reported).
-   */
-  static final String USER_SERVICE_URL_BY_ID = "http://user-service/api/v1/users/id/{id}";
 
   /**
    * The service updating the per-user stats.
@@ -64,39 +60,12 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
   /**
    * The template used to resolve users by database id.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The service managing the leaderboard.
    */
   private final RankService rankService;
-
-  /**
-   * Constructs the service over the user stats, game, room, stats, user template and rank
-   * services.
-   *
-   * @param userStatsService the service updating the per-user stats
-   * @param gameService the service managing the hangman games inside the rooms
-   * @param gameRoomService the service managing the multiplayer hangman rooms
-   * @param gameStatsService the service managing the game stats
-   * @param restTemplate the template used to resolve users by database id
-   * @param rankService the service managing the leaderboard
-   */
-  public HangmanMultiplayerServiceImpl(
-      UserStatsService userStatsService,
-      HangmanGameService gameService,
-      HangmanGameRoomService gameRoomService,
-      GameStatsService gameStatsService,
-      RestTemplate restTemplate,
-      RankService rankService) {
-
-    this.userStatsService = userStatsService;
-    this.gameService = gameService;
-    this.gameRoomService = gameRoomService;
-    this.gameStatsService = gameStatsService;
-    this.restTemplate = restTemplate;
-    this.rankService = rankService;
-  }
 
   @Override
   public GameRoomResultsDto checkGameRoom(GameRoomInfoDto infoDto, GameRoomTryDto message) {
@@ -230,7 +199,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
   private User fetchUserById(String userId) {
 
     try {
-      return restTemplate.getForObject(USER_SERVICE_URL_BY_ID, User.class, userId);
+      return userServiceClient.findById(userId);
     } catch (Exception e) {
       throw new UserServiceException(e.getMessage());
     }

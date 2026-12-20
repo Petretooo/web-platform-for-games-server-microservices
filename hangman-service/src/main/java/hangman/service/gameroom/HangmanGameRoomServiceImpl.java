@@ -1,5 +1,6 @@
 package hangman.service.gameroom;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.GameRoomInfoDto;
 import hangman.dto.GameRoomPlayerDto;
 import hangman.dto.GameRoomTryDto;
@@ -18,9 +19,9 @@ import hangman.util.UserServiceException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The logic of the multiplayer hangman rooms: rooms are opened with a random word from the pool,
@@ -35,13 +36,8 @@ import org.springframework.web.client.RestTemplate;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
-
-  /**
-   * The user-service URL resolving a player by database id. Hardcoded service URL kept
-   * byte-identical (reported).
-   */
-  static final String USER_SERVICE_URL_BY_ID = "http://user-service/api/v1/users/id/{id}";
 
   /**
    * The repository persisting the rooms.
@@ -71,42 +67,12 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   /**
    * The template used to resolve users by database id.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The service managing the game stats.
    */
   private final GameStatsService gameStatsService;
-
-  /**
-   * Constructs the service over the room repository and the user stats, game, alphabet, word,
-   * user template and stats services.
-   *
-   * @param gameRoomRepository the repository persisting the rooms
-   * @param userStatsService the service updating the per-user stats
-   * @param gameService the service managing the hangman games inside the rooms
-   * @param alphabetService the service managing the per-game alphabets
-   * @param wordService the service generating the random words of the pool
-   * @param restTemplate the template used to resolve users by database id
-   * @param gameStatsService the service managing the game stats
-   */
-  public HangmanGameRoomServiceImpl(
-      HangmanGameRoomRepository gameRoomRepository,
-      UserStatsService userStatsService,
-      HangmanGameService gameService,
-      AlphabetService alphabetService,
-      WordService wordService,
-      RestTemplate restTemplate,
-      GameStatsService gameStatsService) {
-
-    this.gameRoomRepository = gameRoomRepository;
-    this.userStatsService = userStatsService;
-    this.gameService = gameService;
-    this.alphabetService = alphabetService;
-    this.wordService = wordService;
-    this.restTemplate = restTemplate;
-    this.gameStatsService = gameStatsService;
-  }
 
   @Override
   public List<HangmanGameRoom> getAllRooms() {
@@ -302,7 +268,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   private User fetchUserById(String userId) {
 
     try {
-      return restTemplate.getForObject(USER_SERVICE_URL_BY_ID, User.class, userId);
+      return userServiceClient.findById(userId);
     } catch (Exception e) {
       throw new UserServiceException(e.getMessage());
     }

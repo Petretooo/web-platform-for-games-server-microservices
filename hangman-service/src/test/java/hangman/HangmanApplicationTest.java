@@ -58,7 +58,7 @@ class HangmanApplicationTest {
     "alphabetServiceImpl",
     "gameRecordProducerService",
     "statusListener",
-    "restTemplateConfig"
+    "userServiceClientConfig"
   };
 
   @MockitoBean private GameRepository gameRepository;

@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.GameRoomInfoDto;
 import hangman.dto.GameRoomResultsDto;
 import hangman.dto.GameRoomTryDto;
@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
 
 class HangmanMultiplayerServiceImplTest {
 
@@ -85,7 +84,7 @@ class HangmanMultiplayerServiceImplTest {
 
   @Mock private RankService rankService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private HangmanMultiplayerServiceImpl hangmanMultiplayerService;
 
@@ -254,7 +253,7 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(restTemplate.getForObject(anyString(), any(), eq(USER_ID))).thenReturn(user);
+    when(userServiceClient.findById(USER_ID)).thenReturn(user);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
     GameRoomInfoDto result = hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message);
@@ -282,7 +281,7 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(restTemplate.getForObject(anyString(), any(), eq(USER_ID))).thenReturn(user);
+    when(userServiceClient.findById(USER_ID)).thenReturn(user);
 
     assertThrows(
         NoSuchElementException.class,
@@ -297,7 +296,7 @@ class HangmanMultiplayerServiceImplTest {
     message.setMessage(LETTER_A);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(null);
-    when(restTemplate.getForObject(anyString(), any(), anyString()))
+    when(userServiceClient.findById(anyString()))
         .thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
 
     UserServiceException exception =

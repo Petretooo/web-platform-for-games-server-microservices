@@ -5,13 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.RankingDtoList;
 import hangman.dto.User;
 import hangman.model.HangmanGame;
@@ -33,8 +32,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 
 class RankServiceImplTest {
 
@@ -66,7 +63,7 @@ class RankServiceImplTest {
 
   @Mock private RankingDao rankDao;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private RankServiceImpl rankService;
 
@@ -146,8 +143,7 @@ class RankServiceImplTest {
   @Test
   void shouldThrowUserServiceExceptionWhenFetchUsersFails() {
 
-    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
-        .thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
+    when(userServiceClient.findAll()).thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
 
     UserServiceException exception =
         assertThrows(UserServiceException.class, () -> rankService.getRankList());
@@ -170,8 +166,7 @@ class RankServiceImplTest {
                 ranking(SECOND_USER_ID, SCORE),
                 ranking(UNKNOWN_USER_ID, SCORE)));
 
-    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
-        .thenReturn(ResponseEntity.ok(users));
+    when(userServiceClient.findAll()).thenReturn(List.of(users));
     when(rankDao.findTop10ByOrderByScoreDesc()).thenReturn(ranks);
 
     RankingDtoList result = rankService.getRankList();
@@ -195,8 +190,7 @@ class RankServiceImplTest {
         new ArrayList<>(
             Arrays.asList(ranking(FIRST_USER_ID, LOW_SCORE), ranking(SECOND_USER_ID, HIGH_SCORE)));
 
-    when(restTemplate.getForEntity(anyString(), eq(User[].class)))
-        .thenReturn(ResponseEntity.ok(users));
+    when(userServiceClient.findAll()).thenReturn(List.of(users));
     when(rankDao.findAll(any(RankingSpecification.class))).thenReturn(ranks);
 
     RankingDtoList result = rankService.getRankByMonth();

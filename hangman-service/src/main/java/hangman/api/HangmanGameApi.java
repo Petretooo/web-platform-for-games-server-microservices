@@ -1,5 +1,6 @@
 package hangman.api;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
 import hangman.model.HangmanGame;
@@ -12,6 +13,7 @@ import hangman.service.userstats.UserStatsService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,7 +25,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The REST surface over the standalone hangman games: a game is created for a user, read by its id,
@@ -38,6 +39,7 @@ import org.springframework.web.client.RestTemplate;
  */
 @RestController
 @RequestMapping("/api/v1/games/hangman")
+@RequiredArgsConstructor
 public class HangmanGameApi {
 
   /**
@@ -50,12 +52,6 @@ public class HangmanGameApi {
    * record keeps this exact (double-slashed) endpoint string.
    */
   static final String CREATE_GAME_ENDPOINT = ENDPOINT + "/create/{username}";
-
-  /**
-   * The user-service URL resolving a player by username. Hardcoded service URL kept
-   * byte-identical (reported).
-   */
-  static final String USER_SERVICE_URL = "http://user-service/api/v1/users/{username}";
 
   /**
    * The self-link template added to every game returned by this controller. Hardcoded localhost
@@ -76,7 +72,7 @@ public class HangmanGameApi {
   /**
    * The template used to resolve users by username.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The service managing the game stats.
@@ -103,21 +99,6 @@ public class HangmanGameApi {
    * @param rankService the service managing the leaderboard
    * @param gameRecordProducerService the producer publishing the game-stats records
    */
-  public HangmanGameApi(
-      HangmanGameService gameService,
-      UserStatsService userStatsService,
-      RestTemplate restTemplate,
-      GameStatsService gameStatsService,
-      RankService rankService,
-      GameRecordProducerService gameRecordProducerService) {
-
-    this.gameService = gameService;
-    this.userStatsService = userStatsService;
-    this.restTemplate = restTemplate;
-    this.gameStatsService = gameStatsService;
-    this.rankService = rankService;
-    this.gameRecordProducerService = gameRecordProducerService;
-  }
 
   /**
    * Returns one game by its id with a self-link attached.
@@ -215,7 +196,7 @@ public class HangmanGameApi {
 
   private User fetchUserByName(String username) {
     try {
-      return restTemplate.getForObject(USER_SERVICE_URL, User.class, username);
+      return userServiceClient.findByUsername(username);
     } catch (Exception e) {
       throw new UserServiceException(e.getMessage());
     }

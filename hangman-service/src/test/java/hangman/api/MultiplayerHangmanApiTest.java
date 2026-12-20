@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.GameRoomDto;
 import hangman.dto.GameRoomHangmanDto;
 import hangman.dto.GameRoomInfoDto;
@@ -34,7 +35,6 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Unit tests for {@link MultiplayerHangmanApi}: every handler delegates to the room, multiplayer or
@@ -73,7 +73,7 @@ class MultiplayerHangmanApiTest {
 
   @Mock private HangmanMultiplayerService hangmanMultiplayerService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @Mock private GameRecordProducerService gameRecordProducerService;
 
@@ -87,7 +87,7 @@ class MultiplayerHangmanApiTest {
             gameRoomService,
             gameService,
             hangmanMultiplayerService,
-            restTemplate,
+            userServiceClient,
             gameRecordProducerService);
   }
 
@@ -302,7 +302,7 @@ class MultiplayerHangmanApiTest {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
     when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
-    when(restTemplate.getForObject(MultiplayerHangmanApi.USER_SERVICE_URL, User.class, USERNAME))
+    when(userServiceClient.findByUsername(USERNAME))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR));
 
     assertThrows(
@@ -332,7 +332,6 @@ class MultiplayerHangmanApiTest {
 
     User user = new User(username, EMAIL, PASSWORD);
     user.setUserId(userId);
-    when(restTemplate.getForObject(MultiplayerHangmanApi.USER_SERVICE_URL, User.class, username))
-        .thenReturn(user);
+    when(userServiceClient.findByUsername(username)).thenReturn(user);
   }
 }

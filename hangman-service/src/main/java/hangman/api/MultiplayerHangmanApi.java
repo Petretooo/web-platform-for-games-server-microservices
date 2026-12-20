@@ -1,5 +1,6 @@
 package hangman.api;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.GameRoomDto;
 import hangman.dto.GameRoomHangmanDto;
 import hangman.dto.GameRoomInfoDto;
@@ -20,6 +21,7 @@ import hangman.util.UserServiceException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +34,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The REST surface of the multiplayer hangman game: rooms are listed, created, joined, left and
@@ -46,6 +47,7 @@ import org.springframework.web.client.RestTemplate;
  */
 @RestController
 @RequestMapping("/api/v1/multiplayer/hangman")
+@RequiredArgsConstructor
 public class MultiplayerHangmanApi {
 
   /**
@@ -58,12 +60,6 @@ public class MultiplayerHangmanApi {
    * record keeps this exact (double-slashed) endpoint string.
    */
   static final String CREATE_GAME_ROOM_ENDPOINT = ENDPOINT + "/create";
-
-  /**
-   * The user-service URL resolving a player by username. Hardcoded service URL kept
-   * byte-identical (reported).
-   */
-  static final String USER_SERVICE_URL = "http://user-service/api/v1/users/{username}";
 
   /**
    * The service managing the multiplayer hangman rooms.
@@ -83,36 +79,12 @@ public class MultiplayerHangmanApi {
   /**
    * The template used to resolve users by username.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The producer publishing the game-stats records.
    */
   private final GameRecordProducerService gameRecordProducerService;
-
-  /**
-   * Constructs the controller over the room service, the game service, the multiplayer service,
-   * the user template and the record producer.
-   *
-   * @param gameRoomService the service managing the multiplayer hangman rooms
-   * @param gameService the service managing the standalone hangman games inside the rooms
-   * @param hangmanMultiplayerService the service checking the played tries
-   * @param restTemplate the template used to resolve users by username
-   * @param gameRecordProducerService the producer publishing the game-stats records
-   */
-  public MultiplayerHangmanApi(
-      HangmanGameRoomService gameRoomService,
-      HangmanGameService gameService,
-      HangmanMultiplayerService hangmanMultiplayerService,
-      RestTemplate restTemplate,
-      GameRecordProducerService gameRecordProducerService) {
-
-    this.gameRoomService = gameRoomService;
-    this.gameService = gameService;
-    this.hangmanMultiplayerService = hangmanMultiplayerService;
-    this.restTemplate = restTemplate;
-    this.gameRecordProducerService = gameRecordProducerService;
-  }
 
   /**
    * Returns every active game room with its full state.
@@ -339,7 +311,7 @@ public class MultiplayerHangmanApi {
 
   private User fetchUserByName(String username) {
     try {
-      return restTemplate.getForObject(USER_SERVICE_URL, User.class, username);
+      return userServiceClient.findByUsername(username);
     } catch (Exception e) {
       throw new UserServiceException(e.getMessage());
     }

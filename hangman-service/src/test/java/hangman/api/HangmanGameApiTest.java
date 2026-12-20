@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import hangman.client.UserServiceClient;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
 import hangman.model.HangmanGame;
@@ -31,7 +32,6 @@ import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Unit tests for {@link HangmanGameApi}: every handler delegates to the game, stats, rank or
@@ -68,7 +68,7 @@ class HangmanGameApiTest {
 
   @Mock private UserStatsService userStatsService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @Mock private GameStatsService gameStatsService;
 
@@ -85,7 +85,7 @@ class HangmanGameApiTest {
         new HangmanGameApi(
             gameService,
             userStatsService,
-            restTemplate,
+            userServiceClient,
             gameStatsService,
             rankService,
             gameRecordProducerService);
@@ -145,8 +145,7 @@ class HangmanGameApiTest {
   void shouldCreateGameAndSaveStatsWhenTheUserIsResolved() {
 
     User user = new User(USERNAME, EMAIL, PASSWORD);
-    when(restTemplate.getForObject(HangmanGameApi.USER_SERVICE_URL, User.class, USERNAME))
-        .thenReturn(user);
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(user);
 
     HangmanGame game = new HangmanGame();
     game.setId(GAME_ID);
@@ -165,8 +164,7 @@ class HangmanGameApiTest {
   @Test
   void shouldPublishRecordAndReturnNullWhenTheUserIsNotResolved() {
 
-    when(restTemplate.getForObject(HangmanGameApi.USER_SERVICE_URL, User.class, USERNAME))
-        .thenReturn(null);
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
 
     ResponseEntity<String> response = hangmanGameApi.createGame(USERNAME);
 
@@ -179,7 +177,7 @@ class HangmanGameApiTest {
   @Test
   void shouldRaiseUserServiceExceptionWhenTheUserLookupFails() {
 
-    when(restTemplate.getForObject(HangmanGameApi.USER_SERVICE_URL, User.class, USERNAME))
+    when(userServiceClient.findByUsername(USERNAME))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR));
 
     assertThrows(UserServiceException.class, () -> hangmanGameApi.createGame(USERNAME));

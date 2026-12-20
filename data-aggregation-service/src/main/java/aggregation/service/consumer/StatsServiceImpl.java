@@ -45,10 +45,7 @@ public class StatsServiceImpl implements StatsService {
    */
   @Override
   public List<StatsDto> findAll() {
-
-    List<Stats> storedStats = statsRepository.findAll();
-    List<StatsDto> retrievedStats = mapToStatsDtos(storedStats);
-    return calculatePopularity(retrievedStats);
+    return calculatePopularity(mapToStatsDtos(statsRepository.findAll()));
   }
 
   /**
@@ -56,10 +53,7 @@ public class StatsServiceImpl implements StatsService {
    */
   @Override
   public List<StatsDto> findAllByGameTitle(String gameTitle) {
-
-    List<Stats> storedStats = statsRepository.findAllByGameTitle(gameTitle);
-    List<StatsDto> retrievedStats = mapToStatsDtos(storedStats);
-    return calculatePopularity(retrievedStats);
+    return calculatePopularity(mapToStatsDtos(statsRepository.findAllByGameTitle(gameTitle)));
   }
 
   private List<StatsDto> mapToStatsDtos(List<Stats> storedStats) {
@@ -67,6 +61,7 @@ public class StatsServiceImpl implements StatsService {
     List<StatsDto> retrievedStats = storedStats.stream().map(this::mapToStatsDto).toList();
     return retrievedStats;
   }
+
   private List<StatsDto> calculatePopularity(List<StatsDto> retrievedStats) {
 
     Map<String, List<StatsDto>> groupedByTitle =
@@ -86,16 +81,14 @@ public class StatsServiceImpl implements StatsService {
   }
 
   private void sumPopularity(List<StatsDto> modeStats, List<StatsDto> calculatedStats) {
-
-    boolean modeStatsPresent = !modeStats.isEmpty();
-    if (!modeStatsPresent) {
+    if (modeStats.isEmpty()) {
       return;
     }
 
     int popularitySum =
         modeStats.stream().map(StatsDto::getPopularityCounter).reduce(0, Integer::sum);
 
-    StatsDto firstStats = modeStats.get(0);
+    StatsDto firstStats = modeStats.getFirst();
     firstStats.setPopularityCounter(popularitySum);
     calculatedStats.add(firstStats);
   }

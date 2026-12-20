@@ -37,22 +37,13 @@ public class ChatServiceImpl implements ChatService {
   @Override
   public MessageDiscussion handleChatMessage(String roomId, Message message) {
 
-    GameRoomStatus status = message.getStatus();
-
-    if (status == GameRoomStatus.MESSAGE) {
-      return messageDiscussionForNewMessage(roomId, message);
-    }
-
-    if (status == GameRoomStatus.JOIN) {
-      return messageDiscussionForRoomHistory(roomId);
-    }
-
-    if (status == GameRoomStatus.LEAVE) {
-      return messageDiscussionAfterLeave(roomId);
-    }
-
-    // Null status: the message is ignored and nothing is broadcast.
-    return null;
+    // Switch expression over the status enum; a null status is ignored and nothing is broadcast.
+    return switch (message.getStatus()) {
+      case MESSAGE -> messageDiscussionForNewMessage(roomId, message);
+      case JOIN -> messageDiscussionForRoomHistory(roomId);
+      case LEAVE -> messageDiscussionAfterLeave(roomId);
+      case null -> null;
+    };
   }
 
   /**
@@ -138,12 +129,6 @@ public class ChatServiceImpl implements ChatService {
   }
 
   private static String toDateString(Instant timestamp) {
-
-    if (timestamp == null) {
-      return null;
-    }
-
-    String date = timestamp.toString();
-    return date;
+    return timestamp == null ? null : timestamp.toString();
   }
 }

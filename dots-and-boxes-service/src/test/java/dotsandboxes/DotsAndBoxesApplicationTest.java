@@ -58,7 +58,7 @@ class DotsAndBoxesApplicationTest {
       "dotsAndBoxesMultiplayerServiceImpl",
       "gameRecordProducerService",
       "statusListener",
-      "restTemplateConfig",
+      "userServiceClientConfig",
       "boardSeeder"
     };
 

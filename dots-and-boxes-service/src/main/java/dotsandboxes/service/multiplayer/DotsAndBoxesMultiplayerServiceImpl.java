@@ -1,5 +1,6 @@
 package dotsandboxes.service.multiplayer;
 
+import dotsandboxes.client.UserServiceClient;
 import dotsandboxes.dto.BoxDetailsDto;
 import dotsandboxes.dto.DotsAndBoxesDto;
 import dotsandboxes.dto.DotsAndBoxesResultDto;
@@ -18,9 +19,9 @@ import dotsandboxes.utils.UserServiceException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The multiplayer game check, enforced against the server-side truth: the room is re-read from
@@ -30,14 +31,13 @@ import org.springframework.web.client.RestTemplate;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplayerService {
 
   /**
    * The user-service endpoint resolving the winner by id. Wire contract: the api-gateway routes
    * this path; it must not change.
    */
-  static final String USER_URL = "http://user-service/api/v1/users/id/{id}";
-
   /**
    * The size of the board rendered by the clients.
    */
@@ -149,29 +149,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   private final EdgeRepository edgeRepository;
 
   /**
-   * The template calling the user service.
+   * The declarative client calling the user service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the multiplayer service over the repositories and the user-service template.
-   *
-   * @param gameRoomRepository the repository persisting the game rooms
-   * @param boxRepository the repository persisting the boxes of the boards
-   * @param edgeRepository the repository persisting the edges of the boards
-   * @param restTemplate the template calling the user service
-   */
-  public DotsAndBoxesMultiplayerServiceImpl(
-      DotsAndBoxesGameRoomRepository gameRoomRepository,
-      BoxRepository boxRepository,
-      EdgeRepository edgeRepository,
-      RestTemplate restTemplate) {
-
-    this.gameRoomRepository = gameRoomRepository;
-    this.boxRepository = boxRepository;
-    this.edgeRepository = edgeRepository;
-    this.restTemplate = restTemplate;
-  }
+  private final UserServiceClient userServiceClient;
 
   /**
    * {@inheritDoc}
@@ -459,7 +439,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   private User fetchUser(String userId) {
 
     try {
-      return restTemplate.getForObject(USER_URL, User.class, userId);
+      return userServiceClient.findById(userId);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

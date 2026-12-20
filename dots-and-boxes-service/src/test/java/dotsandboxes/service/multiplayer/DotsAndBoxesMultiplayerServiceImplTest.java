@@ -5,12 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dotsandboxes.client.UserServiceClient;
 import dotsandboxes.dto.DotsAndBoxesDto;
 import dotsandboxes.dto.DotsAndBoxesResultDto;
 import dotsandboxes.dto.User;
@@ -29,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
 
 public class DotsAndBoxesMultiplayerServiceImplTest {
 
@@ -49,7 +47,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
 
   @Mock private EdgeRepository edgeRepository;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private DotsAndBoxesMultiplayerServiceImpl service;
 
@@ -121,8 +119,8 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
     when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
     when(boxRepository.findByGameId(game.getId())).thenReturn(boxes);
-    when(restTemplate.getForObject(anyString(), any(), eq(FIRST_USER_ID))).thenReturn(firstUser);
-    when(restTemplate.getForObject(anyString(), any(), eq(SECOND_USER_ID))).thenReturn(secondUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+    when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
     DotsAndBoxesDto message = new DotsAndBoxesDto();
     message.setSenderId(senderId);

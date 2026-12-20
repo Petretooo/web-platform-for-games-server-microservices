@@ -1,5 +1,6 @@
 package dotsandboxes.service.gameroom;
 
+import dotsandboxes.client.UserServiceClient;
 import dotsandboxes.dto.BoxDetailsDto;
 import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.EdgeDetailsDto;
@@ -23,9 +24,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The operations on the dots-and-boxes rooms. Joining a room fills its slots and starts the turn
@@ -34,14 +35,13 @@ import org.springframework.web.client.RestTemplate;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class GameRoomServiceImpl implements GameRoomService {
 
   /**
    * The user-service endpoint resolving a user by id. Wire contract: the api-gateway routes this
    * path; it must not change.
    */
-  static final String USER_URL = "http://user-service/api/v1/users/id/{id}";
-
   /**
    * The message of the error raised for an unknown room id.
    */
@@ -144,36 +144,9 @@ public class GameRoomServiceImpl implements GameRoomService {
   private final GameService gameService;
 
   /**
-   * The template calling the user service.
+   * The declarative client calling the user service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the room service over the repositories, the game service and the user-service
-   * template.
-   *
-   * @param gameRoomRepository the repository persisting the game rooms
-   * @param boxRepository the repository persisting the boxes of the boards
-   * @param edgeRepository the repository persisting the edges of the boards
-   * @param gameRepository the repository persisting the games
-   * @param gameService the service creating the games the rooms are played on
-   * @param restTemplate the template calling the user service
-   */
-  public GameRoomServiceImpl(
-      DotsAndBoxesGameRoomRepository gameRoomRepository,
-      BoxRepository boxRepository,
-      EdgeRepository edgeRepository,
-      DotsAndBoxesGameRepository gameRepository,
-      GameService gameService,
-      RestTemplate restTemplate) {
-
-    this.gameRoomRepository = gameRoomRepository;
-    this.boxRepository = boxRepository;
-    this.edgeRepository = edgeRepository;
-    this.gameRepository = gameRepository;
-    this.gameService = gameService;
-    this.restTemplate = restTemplate;
-  }
+  private final UserServiceClient userServiceClient;
 
   /**
    * {@inheritDoc}
@@ -404,7 +377,7 @@ public class GameRoomServiceImpl implements GameRoomService {
   private User fetchUser(String userId) {
 
     try {
-      return restTemplate.getForObject(USER_URL, User.class, userId);
+      return userServiceClient.findById(userId);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

@@ -4,16 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dotsandboxes.client.UserServiceClient;
 import dotsandboxes.dto.BoxDetailsDto;
 import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.EdgeDetailsDto;
 import dotsandboxes.dto.GameDetailsDto;
-import dotsandboxes.dto.User;
 import dotsandboxes.model.Box;
 import dotsandboxes.model.Dot;
 import dotsandboxes.model.Edge;
@@ -35,7 +33,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Board-level tests for {@link GameRoomServiceImpl}: the full 6×6 board maps to the exact render
@@ -107,7 +104,7 @@ class GameRoomServiceImplBoardTest {
 
   @Mock private GameService gameService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private GameRoomServiceImpl service;
 
@@ -257,7 +254,7 @@ class GameRoomServiceImplBoardTest {
 
     GameRoom room = new GameRoom();
     when(gameRoomRepository.findByGameRoomId(ROOM_ID)).thenReturn(room);
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
+    when(userServiceClient.findById(FIRST_USER_ID))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR_MESSAGE));
 
     assertThatThrownBy(() -> service.joinGameRoom(roomPlayerDto))

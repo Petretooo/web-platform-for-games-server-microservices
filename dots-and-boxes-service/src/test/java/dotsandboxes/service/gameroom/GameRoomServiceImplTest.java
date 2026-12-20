@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dotsandboxes.client.UserServiceClient;
 import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.User;
 import dotsandboxes.model.Game;
@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
 
 public class GameRoomServiceImplTest {
 
@@ -58,7 +57,7 @@ public class GameRoomServiceImplTest {
 
   @Mock private GameService gameService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private GameRoomServiceImpl service;
 
@@ -167,8 +166,7 @@ public class GameRoomServiceImplTest {
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
-        .thenReturn(firstUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(gameRoomId);
@@ -177,7 +175,7 @@ public class GameRoomServiceImplTest {
     service.joinGameRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findByGameRoomId(gameRoomId);
-    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    verify(userServiceClient).findById(FIRST_USER_ID);
 
     assertEquals(FIRST_USER_ID, gameRoom.getFirstUser());
     assertNull(gameRoom.getSecondUser());
@@ -208,8 +206,7 @@ public class GameRoomServiceImplTest {
     User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
     secondUser.setUserId(SECOND_USER_ID);
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(SECOND_USER_ID)))
-        .thenReturn(secondUser);
+    when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(gameRoomId);
@@ -247,8 +244,7 @@ public class GameRoomServiceImplTest {
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
-        .thenReturn(firstUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(gameRoomId);
@@ -286,8 +282,7 @@ public class GameRoomServiceImplTest {
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
-        .thenReturn(firstUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(gameRoomId);
@@ -296,7 +291,7 @@ public class GameRoomServiceImplTest {
     service.leaveGameRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findById(gameRoomId);
-    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    verify(userServiceClient).findById(FIRST_USER_ID);
 
     assertNull(gameRoom.getFirstUser());
     assertTrue(game.getPlayers().isEmpty());

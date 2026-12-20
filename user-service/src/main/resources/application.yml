@@ -2,8 +2,6 @@ spring:
   eureka:
     instance:
       hostname: ${APPLICATION_DOMAIN}
-  kafka:
-   bootstrap-server: localhost:9092
   jpa:
     generate-ddl: 'true'
     properties:

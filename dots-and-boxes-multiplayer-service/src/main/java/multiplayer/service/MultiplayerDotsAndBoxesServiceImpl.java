@@ -60,16 +60,8 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
    */
   @Override
   public DotsAndBoxesResultDto processGameTry(String gameRoomId, DotsAndBoxesDto message) {
-
     GameRoom room = fetchRoom(gameRoomId);
-
-    boolean tryMessagePresent = message.getMessage() != null;
-    if (!tryMessagePresent) {
-      return resultWithoutTry(room);
-    }
-
-    DotsAndBoxesResultDto resultsDto = postCheckGame(room, message);
-    return resultsDto;
+    return message.getMessage() == null ? resultWithoutTry(room) : postCheckGame(room, message);
   }
 
   /**
@@ -77,18 +69,13 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
    */
   @Override
   public LobbyDto assignLobbySlot(LobbyDto message) {
-
-    String senderStatus = message.getSenderStatus();
-
-    boolean joinRequested = LOBBY_STATUS_JOIN.equalsIgnoreCase(senderStatus);
-    if (joinRequested) {
-      assignJoinSlot(message);
-      return message;
-    }
-
-    boolean readyRequested = LOBBY_STATUS_READY.equalsIgnoreCase(senderStatus);
-    if (readyRequested) {
-      assignReadySlot(message);
+    // Switch expression on the normalized status; unknown/null statuses are ignored.
+    switch (message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase()) {
+      case LOBBY_STATUS_JOIN -> assignJoinSlot(message);
+      case LOBBY_STATUS_READY -> assignReadySlot(message);
+      default -> {
+        // Unknown status: leave the lobby untouched.
+      }
     }
     return message;
   }
@@ -186,9 +173,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   }
 
   private boolean isSlotFree(String slotUsername) {
-
-    boolean slotUsernameAbsent = slotUsername == null;
-    boolean slotBlank = !slotUsernameAbsent && slotUsername.isBlank();
-    return slotUsernameAbsent || slotBlank;
+    return slotUsername == null || slotUsername.isBlank();
   }
 }

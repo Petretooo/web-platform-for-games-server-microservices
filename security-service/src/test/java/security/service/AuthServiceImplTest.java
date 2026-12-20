@@ -15,7 +15,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,7 +28,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
+import security.client.UserServiceClient;
 import security.config.SessionSecurityContextRepository;
 import security.dto.request.LoginForm;
 import security.dto.request.SignUpForm;
@@ -68,7 +67,7 @@ class AuthServiceImplTest {
 
   @Mock private AuthenticationManager authenticationManager;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @Mock private PasswordEncoder encoder;
 
@@ -124,9 +123,7 @@ class AuthServiceImplTest {
     when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
         .thenReturn(authentication);
     when(jwtProvider.generateJwtToken(authentication)).thenReturn(JWT);
-    when(restTemplate.getForObject(
-            eq(AuthServiceImpl.INTERNAL_USER_URL), eq(User.class), eq(USERNAME)))
-        .thenReturn(wireUser());
+    when(userServiceClient.findInternalByUsername(USERNAME)).thenReturn(wireUser());
 
     MockHttpServletRequest request = new MockHttpServletRequest();
     MockHttpServletResponse response = new MockHttpServletResponse();
@@ -153,7 +150,7 @@ class AuthServiceImplTest {
     when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
         .thenReturn(authentication);
     when(jwtProvider.generateJwtToken(authentication)).thenReturn(JWT);
-    when(restTemplate.getForObject(anyString(), eq(User.class), ArgumentMatchers.<Object>any()))
+    when(userServiceClient.findInternalByUsername(anyString()))
         .thenThrow(new RestClientException(CONNECTION_FAILURE));
 
     MockHttpServletRequest request = new MockHttpServletRequest();
@@ -167,8 +164,7 @@ class AuthServiceImplTest {
   @Test
   void testRegisterUserCreatesTheUserWithTheEncodedPasswordAndTheDefaultRole() {
 
-    when(restTemplate.getForObject(eq(AuthServiceImpl.USER_URL), eq(User.class), eq(USERNAME)))
-        .thenReturn(null);
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
     when(encoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
 
     SignUpOutcome signUpOutcome = authService.registerUser(signUpForm());
@@ -176,8 +172,7 @@ class AuthServiceImplTest {
     assertThat(signUpOutcome).isEqualTo(SignUpOutcome.SUCCESS);
 
     ArgumentCaptor<User> createdUser = ArgumentCaptor.forClass(User.class);
-    verify(restTemplate)
-        .postForObject(eq(AuthServiceImpl.USERS_URL), createdUser.capture(), eq(User.class));
+    verify(userServiceClient).create(createdUser.capture());
 
     User newUser = createdUser.getValue();
     assertThat(newUser.getUsername()).isEqualTo(USERNAME);
@@ -189,19 +184,18 @@ class AuthServiceImplTest {
   @Test
   void testRegisterUserRefusesATakenUsernameWithoutCreating() {
 
-    when(restTemplate.getForObject(eq(AuthServiceImpl.USER_URL), eq(User.class), eq(USERNAME)))
-        .thenReturn(wireUser());
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(wireUser());
 
     SignUpOutcome signUpOutcome = authService.registerUser(signUpForm());
 
     assertThat(signUpOutcome).isEqualTo(SignUpOutcome.USERNAME_TAKEN);
-    verify(restTemplate, never()).postForObject(anyString(), any(), eq(User.class));
+    verify(userServiceClient, never()).create(any(User.class));
   }
 
   @Test
   void testRegisterUserWrAFailingExistenceCheckInUserServiceException() {
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), ArgumentMatchers.<Object>any()))
+    when(userServiceClient.findByUsername(anyString()))
         .thenThrow(new RestClientException(CONNECTION_FAILURE));
 
     assertThatThrownBy(() -> authService.registerUser(signUpForm()))
@@ -212,10 +206,9 @@ class AuthServiceImplTest {
   @Test
   void testRegisterUserWrAFailingCreationInUserServiceException() {
 
-    when(restTemplate.getForObject(eq(AuthServiceImpl.USER_URL), eq(User.class), eq(USERNAME)))
-        .thenReturn(null);
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
     when(encoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
-    when(restTemplate.postForObject(anyString(), any(), eq(User.class)))
+    when(userServiceClient.create(any(User.class)))
         .thenThrow(new RestClientException(CONNECTION_FAILURE));
 
     assertThatThrownBy(() -> authService.registerUser(signUpForm()))

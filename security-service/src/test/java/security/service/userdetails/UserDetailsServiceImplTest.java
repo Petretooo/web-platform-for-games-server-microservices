@@ -4,21 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
+import security.client.UserServiceClient;
 import security.model.Role;
 import security.model.User;
 import security.util.RoleEnum;
@@ -28,7 +26,7 @@ class UserDetailsServiceImplTest {
 
   private static final String INTERNAL_URL = "http://user-service/api/v1/users/internal/{username}";
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private UserDetailsServiceImpl userDetailsService;
 
@@ -50,8 +48,7 @@ class UserDetailsServiceImplTest {
 
   @Test
   void loadsUserFromInternalEndpointAndMapsRolesToAuthorities() {
-    when(restTemplate.getForObject(anyString(), eq(User.class), ArgumentMatchers.<Object>any()))
-        .thenReturn(user("petar"));
+    when(userServiceClient.findInternalByUsername(anyString())).thenReturn(user("petar"));
 
     UserDetails loaded = userDetailsService.loadUserByUsername("petar");
 
@@ -67,13 +64,12 @@ class UserDetailsServiceImplTest {
             .anyMatch(a -> a.getAuthority().equals(RoleEnum.ROLE_PM.name())));
 
     // The password hash may only ever be fetched through the internal endpoint.
-    verify(restTemplate).getForObject(eq(INTERNAL_URL), eq(User.class), eq("petar"));
+    verify(userServiceClient).findInternalByUsername("petar");
   }
 
   @Test
   void missingUserThrowsUsernameNotFound() {
-    when(restTemplate.getForObject(anyString(), eq(User.class), ArgumentMatchers.<Object>any()))
-        .thenReturn(null);
+    when(userServiceClient.findInternalByUsername(anyString())).thenReturn(null);
 
     assertThrows(
         UsernameNotFoundException.class, () -> userDetailsService.loadUserByUsername("ghost"));
@@ -81,7 +77,7 @@ class UserDetailsServiceImplTest {
 
   @Test
   void userLookupFailureIsWrappedInUserServiceException() {
-    when(restTemplate.getForObject(anyString(), eq(User.class), ArgumentMatchers.<Object>any()))
+    when(userServiceClient.findInternalByUsername(anyString()))
         .thenThrow(new RestClientException("connection refused"));
 
     UserServiceException ex =

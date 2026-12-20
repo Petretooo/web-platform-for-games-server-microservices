@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -12,7 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import security.client.UserServiceClient;
 import security.config.SessionSecurityContextRepository;
 import security.dto.request.LoginForm;
 import security.dto.request.SignUpForm;
@@ -29,25 +30,8 @@ import security.util.UserServiceException;
  * through the user service, and the current identity is read from the security context.
  */
 @Service
+@RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
-
-  /**
-   * The user service endpoint returning one user including the password hash. Wire contract: the
-   * api-gateway blocks /api/v1/users/internal/** from outside; only this call and sign-in may
-   * fetch password hashes.
-   */
-  static final String INTERNAL_USER_URL = "http://user-service/api/v1/users/internal/{username}";
-
-  /**
-   * The user service endpoint returning one user without the password hash. Wire contract: must
-   * not change.
-   */
-  static final String USER_URL = "http://user-service/api/v1/users/{username}";
-
-  /**
-   * The user service endpoint creating a user. Wire contract: must not change.
-   */
-  static final String USERS_URL = "http://user-service/api/v1/users";
 
   /**
    * The manager authenticating the login form against the user details service.
@@ -57,7 +41,7 @@ public class AuthServiceImpl implements AuthService {
   /**
    * The load-balanced template calling the user service.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The encoder hashing the chosen password before the user is created.
@@ -73,28 +57,6 @@ public class AuthServiceImpl implements AuthService {
    * The repository persisting the security context into the session.
    */
   private final SessionSecurityContextRepository securityContextRepository;
-
-  /**
-   * Constructs the authentication service over its collaborators.
-   *
-   * @param authenticationManager the manager authenticating login forms
-   * @param restTemplate the template calling the user service
-   * @param encoder the encoder hashing passwords before creation
-   * @param jwtProvider the provider issuing the platform JWT
-   * @param securityContextRepository the repository persisting contexts into sessions
-   */
-  public AuthServiceImpl(
-      AuthenticationManager authenticationManager,
-      RestTemplate restTemplate,
-      PasswordEncoder encoder,
-      JwtProvider jwtProvider,
-      SessionSecurityContextRepository securityContextRepository) {
-    this.authenticationManager = authenticationManager;
-    this.restTemplate = restTemplate;
-    this.encoder = encoder;
-    this.jwtProvider = jwtProvider;
-    this.securityContextRepository = securityContextRepository;
-  }
 
   /**
    * {@inheritDoc}
@@ -175,7 +137,7 @@ public class AuthServiceImpl implements AuthService {
 
     User user;
     try {
-      user = restTemplate.getForObject(INTERNAL_USER_URL, User.class, username);
+      user = userServiceClient.findInternalByUsername(username);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
@@ -186,7 +148,7 @@ public class AuthServiceImpl implements AuthService {
 
     User existingUser;
     try {
-      existingUser = restTemplate.getForObject(USER_URL, User.class, username);
+      existingUser = userServiceClient.findByUsername(username);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
@@ -196,7 +158,7 @@ public class AuthServiceImpl implements AuthService {
   private void createUser(User newUser) {
 
     try {
-      restTemplate.postForObject(USERS_URL, newUser, User.class);
+      userServiceClient.create(newUser);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

@@ -1,11 +1,12 @@
 package security.service.userdetails;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
+import security.client.UserServiceClient;
 import security.model.User;
 import security.util.UserServiceException;
 
@@ -15,28 +16,13 @@ import security.util.UserServiceException;
  * and maps the roles to the granted authorities.
  */
 @Service
+@RequiredArgsConstructor
 public class UserDetailsServiceImpl implements UserDetailsService {
-
-  /**
-   * The user service endpoint returning one user including the password hash. Wire contract: the
-   * api-gateway blocks /api/v1/users/internal/** from outside; only this call (and sign-in) may
-   * fetch password hashes. Must not change.
-   */
-  static final String INTERNAL_USER_URL = "http://user-service/api/v1/users/internal/{username}";
 
   /**
    * The load-balanced template calling the user service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the user details service over the REST template.
-   *
-   * @param restTemplate the template calling the user service
-   */
-  public UserDetailsServiceImpl(RestTemplate restTemplate) {
-    this.restTemplate = restTemplate;
-  }
+  private final UserServiceClient userServiceClient;
 
   /**
    * {@inheritDoc}
@@ -61,7 +47,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     User user;
     try {
-      user = restTemplate.getForObject(INTERNAL_USER_URL, User.class, username);
+      user = userServiceClient.findInternalByUsername(username);
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

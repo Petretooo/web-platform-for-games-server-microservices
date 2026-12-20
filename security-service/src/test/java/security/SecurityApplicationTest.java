@@ -41,7 +41,7 @@ class SecurityApplicationTest {
       "authApi",
       "authServiceImpl",
       "webSecurityConfig",
-      "restTemplateConfig",
+      "userServiceClientConfig",
       "jwtProvider",
       "jwtAuthEntryPoint",
       "userDetailsServiceImpl",

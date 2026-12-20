@@ -55,9 +55,8 @@ public class WordApi {
   public ResponseEntity<WordDto> getPage(@RequestParam int page) {
 
     List<Word> words = wordService.findByPage(page);
-    words.forEach(
-        word ->
-            word.add(Link.of(String.format(URL_WORD_SELF_REF, word.getWordId())).withSelfRel()));
+    words.forEach(word ->
+        word.add(Link.of(String.format(URL_WORD_SELF_REF, word.getWordId())).withSelfRel()));
 
     WordDto bean = new WordDto();
     bean.setPageCount(wordService.numberPages());

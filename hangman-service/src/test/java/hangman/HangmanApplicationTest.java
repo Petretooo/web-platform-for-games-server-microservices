@@ -14,9 +14,9 @@ import hangman.repository.word.WordDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Boots the hangman application context and verifies the core beans are wired.
@@ -61,21 +61,21 @@ class HangmanApplicationTest {
     "restTemplateConfig"
   };
 
-  @MockBean private GameRepository gameRepository;
+  @MockitoBean private GameRepository gameRepository;
 
-  @MockBean private HangmanGameDao hangmanGameDao;
+  @MockitoBean private HangmanGameDao hangmanGameDao;
 
-  @MockBean private HangmanGameRoomRepository hangmanGameRoomRepository;
+  @MockitoBean private HangmanGameRoomRepository hangmanGameRoomRepository;
 
-  @MockBean private GameStatsDao gameStatsDao;
+  @MockitoBean private GameStatsDao gameStatsDao;
 
-  @MockBean private RankingDao rankingDao;
+  @MockitoBean private RankingDao rankingDao;
 
-  @MockBean private UserStatsDao userStatsDao;
+  @MockitoBean private UserStatsDao userStatsDao;
 
-  @MockBean private WordDao wordDao;
+  @MockitoBean private WordDao wordDao;
 
-  @MockBean private SymbolDao symbolDao;
+  @MockitoBean private SymbolDao symbolDao;
 
   @Autowired private ApplicationContext applicationContext;
 

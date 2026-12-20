@@ -110,20 +110,18 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
 
     RoomUserDto userDto =
         Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-            .filter(
-                player ->
-                    player != null
-                        && player.getUserId() != null
-                        && player.getUserId().equalsIgnoreCase(userId))
+            .filter(player ->
+                player != null
+                    && player.getUserId() != null
+                    && player.getUserId().equalsIgnoreCase(userId))
             .findFirst()
             .orElse(null);
     RoomUserDto competitorDto =
         Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-            .filter(
-                player ->
-                    player != null
-                        && player.getUserId() != null
-                        && !player.getUserId().equalsIgnoreCase(userId))
+            .filter(player ->
+                player != null
+                    && player.getUserId() != null
+                    && !player.getUserId().equalsIgnoreCase(userId))
             .findFirst()
             .orElse(null);
 
@@ -171,39 +169,55 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     HangmanGame userGame = gameService.getGame(userDto.getGameInfo().getId());
     HangmanGame competitorGame = gameService.getGame(competitorDto.getGameInfo().getId());
 
-    boolean isDraw = userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() <= 0;
-    boolean senderOutOfTries =
-        userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() >= 0;
-    boolean wordSolved =
-        userGame.getCurrentWord().contentEquals(new String(userGame.getHiddenWord()));
+    MatchOutcome outcome = decideOutcome(userGame, competitorGame);
 
-    if (isDraw) {
-      saveMatchResults(userGame, GameStatus.DRAW);
-      saveMatchResults(competitorGame, GameStatus.DRAW);
-      room.setActive(false);
-      return new GameRoomResultsDto(isDraw);
+    return switch (outcome) {
+      case DRAW -> {
+        saveMatchResults(userGame, GameStatus.DRAW);
+        saveMatchResults(competitorGame, GameStatus.DRAW);
+        room.setActive(false);
+        yield new GameRoomResultsDto(true);
+      }
+      case SENDER_OUT_OF_TRIES -> {
+        // The sender ran out of tries: the competitor wins, both players' stats are
+        // saved and the room is deactivated so it leaves the lobby.
+        saveMatchResults(userGame, GameStatus.LOST);
+        saveMatchResults(competitorGame, GameStatus.WON);
+        room.setActive(false);
+        GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
+        outOfTries.setWinnerId(competitorDto.getUserId());
+        outOfTries.setLoserId(userDto.getUserId());
+        yield outOfTries;
+      }
+      case WORD_SOLVED -> {
+        saveMatchResults(userGame, GameStatus.WON);
+        saveMatchResults(competitorGame, GameStatus.LOST);
+        room.setActive(false);
+        yield new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
+      }
+      case ONGOING -> null;
+    };
+  }
+
+  private static MatchOutcome decideOutcome(HangmanGame userGame, HangmanGame competitorGame) {
+    if (userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() <= 0) {
+      return MatchOutcome.DRAW;
     }
-
-    if (senderOutOfTries) {
-      // The sender ran out of tries: the competitor wins, both players' stats are
-      // saved and the room is deactivated so it leaves the lobby.
-      saveMatchResults(userGame, GameStatus.LOST);
-      saveMatchResults(competitorGame, GameStatus.WON);
-      room.setActive(false);
-      GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
-      outOfTries.setWinnerId(competitorDto.getUserId());
-      outOfTries.setLoserId(userDto.getUserId());
-      return outOfTries;
+    if (userGame.getNumberTries() <= 0) {
+      return MatchOutcome.SENDER_OUT_OF_TRIES;
     }
-
-    if (wordSolved) {
-      saveMatchResults(userGame, GameStatus.WON);
-      saveMatchResults(competitorGame, GameStatus.LOST);
-      room.setActive(false);
-      return new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
+    if (userGame.getCurrentWord().contentEquals(new String(userGame.getHiddenWord()))) {
+      return MatchOutcome.WORD_SOLVED;
     }
+    return MatchOutcome.ONGOING;
+  }
 
-    return null;
+  /** Terminal outcome of a multiplayer match, decided before any stats are saved. */
+  private enum MatchOutcome {
+    DRAW,
+    SENDER_OUT_OF_TRIES,
+    WORD_SOLVED,
+    ONGOING
   }
 
   private void saveMatchResults(HangmanGame game, GameStatus status) {

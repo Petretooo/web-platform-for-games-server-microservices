@@ -3,7 +3,6 @@ package gateway.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -261,9 +260,9 @@ public class AuthenticationFilterTest {
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
 
     return Jwts.builder()
-        .setSubject(TEST_USERNAME)
-        .setExpiration(expiration)
-        .signWith(signingKey, SignatureAlgorithm.HS512)
+        .subject(TEST_USERNAME)
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
   }
 
@@ -275,9 +274,9 @@ public class AuthenticationFilterTest {
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
 
     return Jwts.builder()
-        .setSubject(TEST_USERNAME)
-        .setExpiration(expiration)
-        .signWith(signingKey, SignatureAlgorithm.HS512)
+        .subject(TEST_USERNAME)
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
   }
 

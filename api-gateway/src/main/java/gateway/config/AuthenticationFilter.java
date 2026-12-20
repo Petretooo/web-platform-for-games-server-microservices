@@ -4,7 +4,7 @@ import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
+import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.GatewayFilterFactory;
@@ -55,7 +55,7 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
   /**
    * Signing key derived from the shared platform JWT secret; fixed after construction.
    */
-  private final Key signingKey;
+  private final SecretKey signingKey;
 
   /**
    * Constructs the filter for the shared platform JWT secret, deriving the HMAC signing key once
@@ -117,19 +117,19 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
   private boolean isAuthenticated(ServerHttpRequest request) {
 
     String authorizationHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-    boolean headerPresent = authorizationHeader != null;
-    if (!headerPresent) {
+    // Guarded switch pattern: only a Bearer header carries a token.
+    String bearerToken =
+        switch (authorizationHeader) {
+          case null -> null;
+          case String header when header.startsWith(BEARER_PREFIX) ->
+              header.substring(BEARER_PREFIX.length());
+          default -> null;
+        };
+    if (bearerToken == null) {
       return false;
     }
 
-    boolean bearerHeaderPresent = authorizationHeader.startsWith(BEARER_PREFIX);
-    if (!bearerHeaderPresent) {
-      return false;
-    }
-
-    int bearerPrefixLength = BEARER_PREFIX.length();
-    String bearerToken = authorizationHeader.substring(bearerPrefixLength);
-    JwtParser tokenParser = Jwts.parserBuilder().setSigningKey(signingKey).build();
+    JwtParser tokenParser = Jwts.parser().verifyWith(signingKey).build();
     try {
       tokenParser.parseClaimsJws(bearerToken);
       return true;
@@ -144,6 +144,7 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
     response.setStatusCode(HttpStatus.FORBIDDEN);
     return response.setComplete();
   }
+
   /**
    * Returns the arguments type of this filter factory.
    *

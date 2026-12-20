@@ -1,34 +1,23 @@
 package multiplayer.service;
 
+import lombok.RequiredArgsConstructor;
+import multiplayer.client.TicTacToeGameServiceClient;
 import multiplayer.dto.LobbyDto;
 import multiplayer.dto.TicTacToeDto;
 import multiplayer.dto.TicTacToeResultDto;
 import multiplayer.dto.TicTacToeTryDto;
 import multiplayer.model.TicTacToeGameRoom;
 import multiplayer.util.TicTacToeServiceException;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the tictactoe game service,
- * so this implementation calls it with the shared REST template and applies the lobby slot rules
- * locally.
+ * so this implementation calls it through the declarative {@link TicTacToeGameServiceClient} and
+ * applies the lobby slot rules locally.
  */
 @Service
+@RequiredArgsConstructor
 public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeService {
-
-  /**
-   * The tictactoe game service endpoint returning one room. Wire contract: must not change.
-   */
-  static final String ROOM_URL =
-      "http://tictactoe-service/api/v1/multiplayer/tictactoe/{gameRoomId}";
-
-  /**
-   * The tictactoe game service endpoint checking a played try. Wire contract: must not change.
-   */
-  static final String CHECK_GAME_URL =
-      "http://tictactoe-service/api/v1/multiplayer/tictactoe/checkgame";
 
   /**
    * The lobby status a client sends to join a room.
@@ -41,18 +30,9 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   static final String LOBBY_STATUS_READY = "READY";
 
   /**
-   * The REST template calling the tictactoe game service.
+   * The declarative client calling the tictactoe game service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the multiplayer service over the REST template calling the game service.
-   *
-   * @param restTemplate the template calling the tictactoe game service
-   */
-  public MultiplayerTicTacToeServiceImpl(RestTemplate restTemplate) {
-    this.restTemplate = restTemplate;
-  }
+  private final TicTacToeGameServiceClient ticTacToeGameServiceClient;
 
   /**
    * {@inheritDoc}
@@ -80,14 +60,11 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   }
 
   private TicTacToeGameRoom fetchRoom(String gameRoomId) {
-
-    TicTacToeGameRoom room;
     try {
-      room = restTemplate.getForObject(ROOM_URL, TicTacToeGameRoom.class, gameRoomId);
+      return ticTacToeGameServiceClient.findRoom(gameRoomId);
     } catch (Exception exception) {
       throw new TicTacToeServiceException(exception.getMessage());
     }
-    return room;
   }
 
   private TicTacToeResultDto resultWithoutTry(TicTacToeGameRoom room) {
@@ -103,70 +80,41 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     tryDto.setRoom(room);
     tryDto.setMessage(message);
 
-    TicTacToeResultDto resultsDto;
     try {
-      ResponseEntity<TicTacToeResultDto> checkResponse =
-          restTemplate.postForEntity(CHECK_GAME_URL, tryDto, TicTacToeResultDto.class);
-      resultsDto = checkResponse.getBody();
+      return ticTacToeGameServiceClient.checkGame(tryDto);
     } catch (Exception exception) {
       throw new TicTacToeServiceException(exception.getMessage());
     }
-    return resultsDto;
   }
 
   private void assignJoinSlot(LobbyDto message) {
-
     String senderUsername = message.getSenderUsername();
-    boolean senderUsernamePresent = senderUsername != null;
-    if (!senderUsernamePresent) {
+    if (senderUsername == null) {
       return;
     }
-
-    boolean senderIsFirstUser = senderUsername.equalsIgnoreCase(message.getFirstUserUsername());
-    if (senderIsFirstUser) {
+    if (senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
       // Re-join (e.g. reconnect): refresh the sender's own slot status.
       message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean senderIsSecondUser = senderUsername.equalsIgnoreCase(message.getSecondUserUsername());
-    if (senderIsSecondUser) {
+    } else if (senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
       message.setSecondUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean firstSlotFree = isSlotFree(message.getFirstUserUsername());
-    if (firstSlotFree) {
+    } else if (isSlotFree(message.getFirstUserUsername())) {
       message.setFirstUserUsername(senderUsername);
       message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean secondSlotFree = isSlotFree(message.getSecondUserUsername());
-    if (secondSlotFree) {
+    } else if (isSlotFree(message.getSecondUserUsername())) {
       message.setSecondUserUsername(senderUsername);
       message.setSecondUserStatus(message.getSenderStatus());
-      return;
     }
-    // The room is already full: the join is ignored.
+    // Otherwise the room is already full: the join is ignored.
   }
 
   private void assignReadySlot(LobbyDto message) {
-
     String senderUsername = message.getSenderUsername();
-    boolean senderUsernamePresent = senderUsername != null;
-    if (!senderUsernamePresent) {
+    if (senderUsername == null) {
       return;
     }
-
-    boolean senderIsFirstUser = senderUsername.equalsIgnoreCase(message.getFirstUserUsername());
-    if (senderIsFirstUser) {
+    if (senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
       message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean senderIsSecondUser = senderUsername.equalsIgnoreCase(message.getSecondUserUsername());
-    if (senderIsSecondUser) {
+    } else if (senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
       message.setSecondUserStatus(message.getSenderStatus());
     }
   }

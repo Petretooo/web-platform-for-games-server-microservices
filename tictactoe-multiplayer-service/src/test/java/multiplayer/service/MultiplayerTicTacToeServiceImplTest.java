@@ -3,12 +3,12 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import multiplayer.client.TicTacToeGameServiceClient;
 import multiplayer.dto.LobbyDto;
 import multiplayer.dto.TicTacToeDto;
 import multiplayer.dto.TicTacToeResultDto;
@@ -21,9 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Unit tests for {@link MultiplayerTicTacToeServiceImpl}: game tries are forwarded to the tictactoe
@@ -61,7 +59,7 @@ class MultiplayerTicTacToeServiceImplTest {
 
   private static final List<String> BOARD_SQUARES = List.of("square-0", "square-1");
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private TicTacToeGameServiceClient ticTacToeGameServiceClient;
 
   @InjectMocks private MultiplayerTicTacToeServiceImpl multiplayerTicTacToeService;
 
@@ -70,17 +68,14 @@ class MultiplayerTicTacToeServiceImplTest {
 
     TicTacToeGameRoom room = roomWithFirstUser(FIRST_USER_ID);
     TicTacToeDto message = tryMessage(null);
-    when(restTemplate.getForObject(
-            MultiplayerTicTacToeServiceImpl.ROOM_URL, TicTacToeGameRoom.class, ROOM_ID))
-        .thenReturn(room);
+    when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
     TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
 
-    verify(restTemplate)
-        .getForObject(MultiplayerTicTacToeServiceImpl.ROOM_URL, TicTacToeGameRoom.class, ROOM_ID);
+    verify(ticTacToeGameServiceClient).findRoom(ROOM_ID);
     String senderId = resultsDto.getSenderId();
     assertThat(senderId).isEqualTo(FIRST_USER_ID);
-    verifyNoMoreInteractions(restTemplate);
+    verifyNoMoreInteractions(ticTacToeGameServiceClient);
   }
 
   @Test
@@ -89,25 +84,15 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeGameRoom room = roomWithFirstUser(FIRST_USER_ID);
     TicTacToeDto message = tryMessage(TRY_MESSAGE);
     TicTacToeResultDto checkResult = decidedCheckResult();
-    when(restTemplate.getForObject(
-            MultiplayerTicTacToeServiceImpl.ROOM_URL, TicTacToeGameRoom.class, ROOM_ID))
-        .thenReturn(room);
-    when(restTemplate.postForEntity(
-            eq(MultiplayerTicTacToeServiceImpl.CHECK_GAME_URL),
-            any(TicTacToeTryDto.class),
-            eq(TicTacToeResultDto.class)))
-        .thenReturn(ResponseEntity.ok(checkResult));
+    when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
+    when(ticTacToeGameServiceClient.checkGame(any(TicTacToeTryDto.class))).thenReturn(checkResult);
 
     TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<TicTacToeTryDto> tryCaptor = ArgumentCaptor.forClass(TicTacToeTryDto.class);
-    verify(restTemplate)
-        .postForEntity(
-            eq(MultiplayerTicTacToeServiceImpl.CHECK_GAME_URL),
-            tryCaptor.capture(),
-            eq(TicTacToeResultDto.class));
+    verify(ticTacToeGameServiceClient).checkGame(tryCaptor.capture());
     TicTacToeTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -117,9 +102,7 @@ class MultiplayerTicTacToeServiceImplTest {
   void testProcessGameTryWrapsRoomLookupFailuresInAServiceException() {
 
     RestClientException roomLookupFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.getForObject(
-            MultiplayerTicTacToeServiceImpl.ROOM_URL, TicTacToeGameRoom.class, ROOM_ID))
-        .thenThrow(roomLookupFailure);
+    when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenThrow(roomLookupFailure);
 
     assertThatThrownBy(
             () -> multiplayerTicTacToeService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
@@ -131,15 +114,9 @@ class MultiplayerTicTacToeServiceImplTest {
   void testProcessGameTryWrapsCheckFailuresInAServiceException() {
 
     TicTacToeGameRoom room = roomWithFirstUser(FIRST_USER_ID);
-    when(restTemplate.getForObject(
-            MultiplayerTicTacToeServiceImpl.ROOM_URL, TicTacToeGameRoom.class, ROOM_ID))
-        .thenReturn(room);
+    when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.postForEntity(
-            eq(MultiplayerTicTacToeServiceImpl.CHECK_GAME_URL),
-            any(TicTacToeTryDto.class),
-            eq(TicTacToeResultDto.class)))
-        .thenThrow(checkFailure);
+    when(ticTacToeGameServiceClient.checkGame(any(TicTacToeTryDto.class))).thenThrow(checkFailure);
 
     assertThatThrownBy(
             () -> multiplayerTicTacToeService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))

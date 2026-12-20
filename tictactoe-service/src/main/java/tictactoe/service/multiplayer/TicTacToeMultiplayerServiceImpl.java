@@ -1,9 +1,10 @@
 package tictactoe.service.multiplayer;
 
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
+import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToeDto;
 import tictactoe.dto.TicTacToeResultDto;
 import tictactoe.dto.User;
@@ -19,13 +20,8 @@ import tictactoe.utils.UserServiceException;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerService {
-
-  /**
-   * The user-service endpoint resolving the winner by id. Wire contract: the api-gateway routes
-   * this path; it must not change.
-   */
-  static final String USER_URL = "http://user-service/api/v1/users/id/{id}";
 
   /**
    * The number of squares of the tic-tac-toe board.
@@ -72,22 +68,9 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
   private final TicTacToeGameRoomService gameRoomService;
 
   /**
-   * The load-balanced template resolving the winner against the user service.
+   * The declarative client resolving the winner against the user service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the multiplayer service over the room service and the user-service template.
-   *
-   * @param gameRoomService the room service loading the rooms and closing them with the winner
-   * @param restTemplate the template resolving the winner against the user service
-   */
-  public TicTacToeMultiplayerServiceImpl(
-      TicTacToeGameRoomService gameRoomService, RestTemplate restTemplate) {
-
-    this.gameRoomService = gameRoomService;
-    this.restTemplate = restTemplate;
-  }
+  private final UserServiceClient userServiceClient;
 
   /**
    * {@inheritDoc}
@@ -184,7 +167,7 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       User winnerUser = null;
 
       try {
-        winnerUser = this.restTemplate.getForObject(USER_URL, User.class, senderId);
+        winnerUser = userServiceClient.findById(senderId);
       } catch (Exception exception) {
         throw new UserServiceException(exception.getMessage());
       }

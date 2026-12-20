@@ -58,7 +58,7 @@ class TicTacToeApplicationTest {
       "ticTacToeMultiplayerServiceImpl",
       "gameRecordProducerService",
       "statusListener",
-      "restTemplateConfig"
+      "userServiceClientConfig"
     };
 
     for (String beanName : expectedBeanNames) {

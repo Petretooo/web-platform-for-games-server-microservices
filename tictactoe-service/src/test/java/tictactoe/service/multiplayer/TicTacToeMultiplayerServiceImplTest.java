@@ -2,8 +2,6 @@ package tictactoe.service.multiplayer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
@@ -13,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
+import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToeDto;
 import tictactoe.dto.TicTacToeResultDto;
 import tictactoe.dto.User;
@@ -40,7 +38,7 @@ class TicTacToeMultiplayerServiceImplTest {
 
   @Mock private TicTacToeGameRoomService gameRoomService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private TicTacToeMultiplayerServiceImpl ticTacToeMultiplayerService;
 
@@ -89,8 +87,7 @@ class TicTacToeMultiplayerServiceImplTest {
     ticTacToeResultDto.setSenderId(FIRST_USER_ID);
     ticTacToeResultDto.setSquares(board);
 
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq("senderId")))
-        .thenReturn(firstUser);
+    when(userServiceClient.findById("senderId")).thenReturn(firstUser);
     // P1 fix: checkGame now re-reads the room (and its server-side board)
     // from the DB instead of trusting the client-relayed room object.
     when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);

@@ -3,9 +3,10 @@ package tictactoe.service.gameroom;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.HashSet;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
+import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.User;
 import tictactoe.model.TicTacToeGame;
@@ -24,13 +25,8 @@ import tictactoe.utils.UserServiceException;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
-
-  /**
-   * The user-service endpoint resolving a user by id. Wire contract: the api-gateway routes this
-   * path; it must not change.
-   */
-  static final String USER_URL = "http://user-service/api/v1/users/id/{id}";
 
   /**
    * The symbol the first player of a room plays.
@@ -58,35 +54,14 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   private final TicTacToeGameService gameService;
 
   /**
-   * The load-balanced template resolving the players against the user service.
+   * The declarative client resolving the players against the user service.
    */
-  private final RestTemplate restTemplate;
+  private final UserServiceClient userServiceClient;
 
   /**
    * The repository persisting the user-to-game join rows.
    */
   private final TicTacToeGameUserRepository gameUserRepository;
-
-  /**
-   * Constructs the room service over the room repository, the game service, the user-service
-   * template and the join-row repository.
-   *
-   * @param gameRoomRepository the repository persisting the rooms
-   * @param gameService the service creating and closing the games of the rooms
-   * @param restTemplate the template resolving the players against the user service
-   * @param gameUserRepository the repository persisting the join rows
-   */
-  public TicTacToeGameRoomServiceImpl(
-      TicTacToeGameRoomRepository gameRoomRepository,
-      TicTacToeGameService gameService,
-      RestTemplate restTemplate,
-      TicTacToeGameUserRepository gameUserRepository) {
-
-    this.gameRoomRepository = gameRoomRepository;
-    this.gameService = gameService;
-    this.restTemplate = restTemplate;
-    this.gameUserRepository = gameUserRepository;
-  }
 
   /**
    * {@inheritDoc}
@@ -146,7 +121,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
 
     TicTacToeGameRoom gameRoom = getGameRoom(roomPlayerDto.getGameRoomId());
 
-    User user = this.restTemplate.getForObject(USER_URL, User.class, roomPlayerDto.getUserId());
+    User user = userServiceClient.findById(roomPlayerDto.getUserId());
 
     boolean alreadyJoined =
         isPlayerInSlot(gameRoom.getFirstUser(), playerId)
@@ -198,7 +173,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
 
     User user;
     try {
-      user = this.restTemplate.getForObject(USER_URL, User.class, roomPlayerDto.getUserId());
+      user = userServiceClient.findById(roomPlayerDto.getUserId());
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

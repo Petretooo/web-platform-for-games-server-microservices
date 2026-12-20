@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.client.RestTemplate;
+import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.User;
 import tictactoe.model.TicTacToeGame;
@@ -53,7 +51,7 @@ class TicTacToeGameRoomServiceImplTest {
 
   @Mock private TicTacToeGameService gameService;
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private UserServiceClient userServiceClient;
 
   // P1 fix: leaveGameRoom now deletes the join row explicitly via this repository.
   @Mock private TicTacToeGameUserRepository ticTacToeGameUserRepository;
@@ -188,15 +186,13 @@ class TicTacToeGameRoomServiceImplTest {
 
     when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
     when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
-        .thenReturn(firstUser);
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(SECOND_USER_ID)))
-        .thenReturn(secondUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+    when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
     gameRoomService.joinGameRoom(firstUserDto);
     gameRoomService.joinGameRoom(secondUserDto);
 
-    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    verify(userServiceClient).findById(FIRST_USER_ID);
 
     assertEquals(2, gameRoomOne.getGame().getUsers().size());
     assertEquals(FIRST_USER, gameRoomOne.getFirstUser());
@@ -243,15 +239,14 @@ class TicTacToeGameRoomServiceImplTest {
 
     when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
         .thenReturn(Optional.of(gameRoomOne));
-    when(restTemplate.getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID)))
-        .thenReturn(firstUser);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     // P1 fix: the join row must be deleted explicitly - the old
     // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
     when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
 
     gameRoomService.leaveGameRoom(firstUserDto);
 
-    verify(restTemplate).getForObject(anyString(), eq(User.class), eq(FIRST_USER_ID));
+    verify(userServiceClient).findById(FIRST_USER_ID);
     verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
 
     assertNull(gameRoomOne.getFirstUser());

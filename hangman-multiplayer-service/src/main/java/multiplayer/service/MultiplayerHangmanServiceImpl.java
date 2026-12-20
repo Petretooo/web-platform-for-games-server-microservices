@@ -58,18 +58,11 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
    */
   @Override
   public GameRoomResultsDto processTry(String gameRoomId, GameRoomTryDto message) {
-
-    boolean tryMessagePresent = message.getMessage() != null;
-    if (!tryMessagePresent) {
-      // A lobby-only message is answered with an empty result without calling the game service.
-      GameRoomResultsDto emptyResults = new GameRoomResultsDto();
-      return emptyResults;
+    // A lobby-only message is answered with an empty result without calling the game service.
+    if (message.getMessage() == null) {
+      return new GameRoomResultsDto();
     }
-
-    GameRoomInfoDto room = fetchRoom(gameRoomId);
-
-    GameRoomResultsDto resultsDto = postCheckGame(room, message);
-    return resultsDto;
+    return postCheckGame(fetchRoom(gameRoomId), message);
   }
 
   /**
@@ -77,18 +70,13 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
    */
   @Override
   public LobbyDto assignLobbySlot(LobbyDto message) {
-
-    String senderStatus = message.getSenderStatus();
-
-    boolean joinRequested = LOBBY_STATUS_JOIN.equalsIgnoreCase(senderStatus);
-    if (joinRequested) {
-      assignJoinSlot(message);
-      return message;
-    }
-
-    boolean readyRequested = LOBBY_STATUS_READY.equalsIgnoreCase(senderStatus);
-    if (readyRequested) {
-      assignReadySlot(message);
+    // Switch expression on the normalized status; unknown/null statuses are ignored.
+    switch (message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase()) {
+      case LOBBY_STATUS_JOIN -> assignJoinSlot(message);
+      case LOBBY_STATUS_READY -> assignReadySlot(message);
+      default -> {
+        // Unknown status: leave the lobby untouched.
+      }
     }
     return message;
   }

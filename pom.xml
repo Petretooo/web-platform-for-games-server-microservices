@@ -26,28 +26,39 @@
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<maven.compiler.source>17</maven.compiler.source>
-		<maven.compiler.target>17</maven.compiler.target>
-		<spring.boot.maven.plugin.version>3.5.16</spring.boot.maven.plugin.version>
-		<spring.boot.dependencies.version>3.5.16</spring.boot.dependencies.version>
-		<spring.cloud-version>2025.0.3</spring.cloud-version>
-		<!-- Overrides the Boot 2.7.8-managed Lombok 1.18.24, which crashes on JDK 21+ -->
-		<lombok.version>1.18.36</lombok.version>
+		<!-- Java 25 (LTS) for every module; Spring Boot 4.2.1 / Framework 7.1.1
+		     and Spring Cloud 2026.0.1 (Paddington) are the latest LTS generations. -->
+		<maven.compiler.release>25</maven.compiler.release>
+		<spring.boot.maven.plugin.version>4.2.1</spring.boot.maven.plugin.version>
+		<spring.boot.dependencies.version>4.2.1</spring.boot.dependencies.version>
+		<spring.cloud-version>2026.0.1</spring.cloud-version>
+		<!-- Lombok 1.18.48: JDK 25-compatible (1.18.36 predates JDK 25) -->
+		<lombok.version>1.18.48</lombok.version>
 	</properties>
 
 	<dependencyManagement>
 		<dependencies>
-			<!-- P0 build fix: explicit lombok management. A lombok.version property
-			     override does NOT work against an imported BOM (spring-boot-dependencies
-			     resolves with its own lombok.version=1.18.24, which crashes on JDK 21+
-			     with "JCTree$JCImport does not have member field qualid"). Locally
-			     declared dependencyManagement entries take precedence over imported
-			     BOMs, so this pins Lombok ${lombok.version} (JDK 21-compatible) for
-			     every module, regardless of how the module declares the dependency. -->
+			<!-- Explicit lombok management: a lombok.version property override does
+			     NOT work against an imported BOM. Locally declared dependencyManagement
+			     entries take precedence over imported BOMs, so this pins Lombok
+			     ${lombok.version} (JDK 25-compatible) for every module, regardless
+			     of how the module declares the dependency. -->
 			<dependency>
 				<groupId>org.projectlombok</groupId>
 				<artifactId>lombok</artifactId>
 				<version>${lombok.version}</version>
+			</dependency>
+			<!-- Boot 4.2.1 no longer manages these; pin them here so modules that
+			     still declare them (without a version) resolve. -->
+			<dependency>
+				<groupId>org.hibernate.orm</groupId>
+				<artifactId>hibernate-jpamodelgen</artifactId>
+				<version>7.4.18.Final</version>
+			</dependency>
+			<dependency>
+				<groupId>io.rest-assured</groupId>
+				<artifactId>rest-assured</artifactId>
+				<version>7.0.1</version>
 			</dependency>
 			<dependency>
 				<groupId>org.springframework.boot</groupId>
@@ -100,10 +111,9 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
-				<version>3.13.0</version>
+				<version>3.14.1</version>
 				<configuration>
-					<source>17</source>
-					<target>17</target>
+					<release>${maven.compiler.release}</release>
 					<!-- Spring Framework 6.1+ resolves method-parameter names only from
 					     this flag (LocalVariableTable discovery was removed); without it
 					     every @PathVariable/@RequestParam without an explicit name

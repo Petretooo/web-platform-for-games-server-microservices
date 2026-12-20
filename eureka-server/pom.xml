@@ -23,7 +23,8 @@
 			<plugin>
 				<groupId>com.diffplug.spotless</groupId>
 				<artifactId>spotless-maven-plugin</artifactId>
-				<version>2.43.0</version>
+				<!-- 2.43.0/2.46.1 crash on JDK 25 (javac Log$DeferredDiagnosticHandler API change) -->
+				<version>3.12.0</version>
 				<configuration>
 					<java>
 						<googleJavaFormat>
@@ -49,7 +50,8 @@
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
-				<version>0.8.12</version>
+				<!-- 0.8.12 cannot instrument JDK 25 classes -->
+				<version>0.8.14</version>
 				<executions>
 					<execution>
 						<id>jacoco-prepare-agent</id>
@@ -95,15 +97,7 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
 		</dependency>
-<!-- 
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-sleuth</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-sleuth-zipkin</artifactId>
-		</dependency>
--->
+		<!-- Sleuth/Zipkin removed: Spring Cloud Sleuth was removed in the
+		     2026.0.x train; tracing now uses Micrometer Tracing / OTel. -->
 	</dependencies>
 </project>

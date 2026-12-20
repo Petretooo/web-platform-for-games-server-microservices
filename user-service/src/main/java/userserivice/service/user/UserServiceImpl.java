@@ -1,6 +1,5 @@
 package userserivice.service.user;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -38,13 +37,8 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public User createUser(User user) {
-
-    Set<Role> defaultRoles = new HashSet<>();
-    defaultRoles.add(new Role(RoleEnum.ROLE_USER));
-    user.setRoles(defaultRoles);
-
-    User savedUser = userRepository.save(user);
-    return savedUser;
+    user.setRoles(Set.of(new Role(RoleEnum.ROLE_USER)));
+    return userRepository.save(user);
   }
 
   /**
@@ -60,9 +54,7 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public List<User> getAllUsers() {
-
-    List<User> users = userRepository.findAll();
-    return users;
+    return userRepository.findAll();
   }
 
   /**
@@ -70,9 +62,7 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public Optional<User> findUserById(String userId) {
-
-    Optional<User> user = userRepository.findById(userId);
-    return user;
+    return userRepository.findById(userId);
   }
 
   /**
@@ -80,8 +70,6 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public Optional<User> findUserByName(String username) {
-
-    Optional<User> user = userRepository.findByUsername(username);
-    return user;
+    return userRepository.findByUsername(username);
   }
 }

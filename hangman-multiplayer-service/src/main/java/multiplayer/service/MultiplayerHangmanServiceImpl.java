@@ -1,33 +1,23 @@
 package multiplayer.service;
 
+import lombok.RequiredArgsConstructor;
+import multiplayer.client.HangmanGameServiceClient;
 import multiplayer.dto.GameRoomDto;
 import multiplayer.dto.GameRoomInfoDto;
 import multiplayer.dto.GameRoomResultsDto;
 import multiplayer.dto.GameRoomTryDto;
 import multiplayer.dto.LobbyDto;
 import multiplayer.util.HangmanServiceException;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 /**
- * The multiplayer operations over REST: rooms and game checks live in the hangman game service, so
- * this implementation calls it with the shared REST template and applies the lobby slot rules
- * locally.
+ * The multiplayer operations over REST: rooms and game checks live in the hangman game service,
+ * so this implementation calls it through the declarative {@link HangmanGameServiceClient} and
+ * applies the lobby slot rules locally.
  */
 @Service
+@RequiredArgsConstructor
 public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService {
-
-  /**
-   * The hangman game service endpoint returning one room. Wire contract: must not change.
-   */
-  static final String ROOM_URL = "http://hangman-service/api/v1/multiplayer/hangman/{gameRoomId}";
-
-  /**
-   * The hangman game service endpoint checking a played try. Wire contract: must not change.
-   */
-  static final String CHECK_GAME_URL =
-      "http://hangman-service/api/v1/multiplayer/hangman/check/game";
 
   /**
    * The lobby status a client sends to join a room.
@@ -40,18 +30,9 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
   static final String LOBBY_STATUS_READY = "READY";
 
   /**
-   * The REST template calling the hangman game service.
+   * The declarative client calling the hangman game service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the multiplayer service over the REST template calling the game service.
-   *
-   * @param restTemplate the template calling the hangman game service
-   */
-  public MultiplayerHangmanServiceImpl(RestTemplate restTemplate) {
-    this.restTemplate = restTemplate;
-  }
+  private final HangmanGameServiceClient hangmanGameServiceClient;
 
   /**
    * {@inheritDoc}
@@ -82,16 +63,11 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
   }
 
   private GameRoomInfoDto fetchRoom(String gameRoomId) {
-
-    GameRoomInfoDto room;
     try {
-      ResponseEntity<GameRoomInfoDto> roomResponse =
-          restTemplate.getForEntity(ROOM_URL, GameRoomInfoDto.class, gameRoomId);
-      room = roomResponse.getBody();
+      return hangmanGameServiceClient.findRoom(gameRoomId);
     } catch (Exception exception) {
       throw new HangmanServiceException(exception.getMessage());
     }
-    return room;
   }
 
   private GameRoomResultsDto postCheckGame(GameRoomInfoDto room, GameRoomTryDto message) {
@@ -100,15 +76,11 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     gameRoomDto.setGameRoomInfoDto(room);
     gameRoomDto.setGameRoomTryDto(message);
 
-    GameRoomResultsDto resultsDto;
     try {
-      ResponseEntity<GameRoomResultsDto> checkResponse =
-          restTemplate.postForEntity(CHECK_GAME_URL, gameRoomDto, GameRoomResultsDto.class);
-      resultsDto = checkResponse.getBody();
+      return hangmanGameServiceClient.checkGame(gameRoomDto);
     } catch (Exception exception) {
       throw new HangmanServiceException(exception.getMessage());
     }
-    return resultsDto;
   }
 
   private void assignJoinSlot(LobbyDto message) {

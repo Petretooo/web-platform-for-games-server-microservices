@@ -1,0 +1,53 @@
+package multiplayer.config;
+
+import multiplayer.client.DotsAndBoxesGameServiceClient;
+import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.support.RestClientAdapter;
+import org.springframework.web.service.invoker.HttpServiceProxyFactory;
+
+/**
+ * The HTTP client wiring of the multiplayer service: a load-balanced {@link RestClient} (the
+ * the dots-and-boxes-service host is resolved through Eureka, as the old {@code @LoadBalanced}
+ * {@code RestTemplate} was) backing the declarative {@link DotsAndBoxesGameServiceClient} proxy.
+ */
+@Configuration
+public class DotsAndBoxesGameServiceClientConfig {
+
+  /**
+   * The virtual host of the dots-and-boxes game service, resolved through Eureka by the load
+   * balancer.
+   */
+  static final String BASE_URL = "http://dots-and-boxes-service";
+
+  /**
+   * Creates the load-balanced REST client builder, applying Boot's REST client customizations.
+   *
+   * @param configurer Boot's REST client builder customizations
+   * @return the load-balanced builder used for the game service client
+   */
+  @Bean
+  @LoadBalanced
+  public RestClient.Builder loadBalancedRestClientBuilder(RestClientBuilderConfigurer configurer) {
+    return configurer.configure(RestClient.builder());
+  }
+
+  /**
+   * Creates the declarative client proxy for the dots-and-boxes game service.
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy calling the game service's room and game-check endpoints
+   */
+  @Bean
+  public DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient(
+      @LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl(BASE_URL).build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(DotsAndBoxesGameServiceClient.class);
+  }
+}

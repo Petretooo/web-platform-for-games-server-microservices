@@ -3,11 +3,11 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import multiplayer.client.DotsAndBoxesGameServiceClient;
 import multiplayer.dto.DotsAndBoxesDto;
 import multiplayer.dto.DotsAndBoxesResultDto;
 import multiplayer.dto.DotsAndBoxesTryDto;
@@ -20,9 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Unit tests for {@link MultiplayerDotsAndBoxesServiceImpl}: game tries are forwarded to the
@@ -59,7 +57,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
 
   private static final String LOSER_ID = "loser-user";
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient;
 
   @InjectMocks private MultiplayerDotsAndBoxesServiceImpl multiplayerDotsAndBoxesService;
 
@@ -68,18 +66,15 @@ class MultiplayerDotsAndBoxesServiceImplTest {
 
     GameRoom room = roomWithFirstUser(FIRST_USER_ID);
     DotsAndBoxesDto message = tryMessage(null);
-    when(restTemplate.getForObject(
-            MultiplayerDotsAndBoxesServiceImpl.ROOM_URL, GameRoom.class, ROOM_ID))
-        .thenReturn(room);
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
     DotsAndBoxesResultDto resultsDto =
         multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, message);
 
-    verify(restTemplate)
-        .getForObject(MultiplayerDotsAndBoxesServiceImpl.ROOM_URL, GameRoom.class, ROOM_ID);
+    verify(dotsAndBoxesGameServiceClient).findRoom(ROOM_ID);
     String senderId = resultsDto.getSenderId();
     assertThat(senderId).isEqualTo(FIRST_USER_ID);
-    verifyNoMoreInteractions(restTemplate);
+    verifyNoMoreInteractions(dotsAndBoxesGameServiceClient);
   }
 
   @Test
@@ -88,14 +83,9 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     GameRoom room = roomWithFirstUser(FIRST_USER_ID);
     DotsAndBoxesDto message = tryMessage(TRY_MESSAGE);
     DotsAndBoxesResultDto checkResult = decidedCheckResult();
-    when(restTemplate.getForObject(
-            MultiplayerDotsAndBoxesServiceImpl.ROOM_URL, GameRoom.class, ROOM_ID))
-        .thenReturn(room);
-    when(restTemplate.postForEntity(
-            eq(MultiplayerDotsAndBoxesServiceImpl.CHECK_GAME_URL),
-            any(DotsAndBoxesTryDto.class),
-            eq(DotsAndBoxesResultDto.class)))
-        .thenReturn(ResponseEntity.ok(checkResult));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
+    when(dotsAndBoxesGameServiceClient.checkGame(any(DotsAndBoxesTryDto.class)))
+        .thenReturn(checkResult);
 
     DotsAndBoxesResultDto resultsDto =
         multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, message);
@@ -104,11 +94,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
 
     ArgumentCaptor<DotsAndBoxesTryDto> tryCaptor =
         ArgumentCaptor.forClass(DotsAndBoxesTryDto.class);
-    verify(restTemplate)
-        .postForEntity(
-            eq(MultiplayerDotsAndBoxesServiceImpl.CHECK_GAME_URL),
-            tryCaptor.capture(),
-            eq(DotsAndBoxesResultDto.class));
+    verify(dotsAndBoxesGameServiceClient).checkGame(tryCaptor.capture());
     DotsAndBoxesTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -118,9 +104,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
   void testProcessGameTryWrapsRoomLookupFailuresInAServiceException() {
 
     RestClientException roomLookupFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.getForObject(
-            MultiplayerDotsAndBoxesServiceImpl.ROOM_URL, GameRoom.class, ROOM_ID))
-        .thenThrow(roomLookupFailure);
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenThrow(roomLookupFailure);
 
     assertThatThrownBy(
             () -> multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
@@ -132,14 +116,9 @@ class MultiplayerDotsAndBoxesServiceImplTest {
   void testProcessGameTryWrapsCheckFailuresInAServiceException() {
 
     GameRoom room = roomWithFirstUser(FIRST_USER_ID);
-    when(restTemplate.getForObject(
-            MultiplayerDotsAndBoxesServiceImpl.ROOM_URL, GameRoom.class, ROOM_ID))
-        .thenReturn(room);
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.postForEntity(
-            eq(MultiplayerDotsAndBoxesServiceImpl.CHECK_GAME_URL),
-            any(DotsAndBoxesTryDto.class),
-            eq(DotsAndBoxesResultDto.class)))
+    when(dotsAndBoxesGameServiceClient.checkGame(any(DotsAndBoxesTryDto.class)))
         .thenThrow(checkFailure);
 
     assertThatThrownBy(

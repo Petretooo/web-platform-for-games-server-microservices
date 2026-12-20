@@ -29,7 +29,7 @@ class HangmanMultiplayerApplicationTest {
     String[] expectedBeanNames = {
       "multiplayerHangmanController",
       "multiplayerHangmanServiceImpl",
-      "restTemplateConfig",
+      "hangmanGameServiceClientConfig",
       "webSocketConfig"
     };
 

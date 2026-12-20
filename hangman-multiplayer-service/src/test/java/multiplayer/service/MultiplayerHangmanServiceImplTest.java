@@ -3,11 +3,11 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import multiplayer.client.HangmanGameServiceClient;
 import multiplayer.dto.GameRoomDto;
 import multiplayer.dto.GameRoomInfoDto;
 import multiplayer.dto.GameRoomResultsDto;
@@ -20,9 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Unit tests for {@link MultiplayerHangmanServiceImpl}: game tries are forwarded to the hangman
@@ -57,7 +55,7 @@ class MultiplayerHangmanServiceImplTest {
 
   private static final String LOSER_ID = "loser-user";
 
-  @Mock private RestTemplate restTemplate;
+  @Mock private HangmanGameServiceClient hangmanGameServiceClient;
 
   @InjectMocks private MultiplayerHangmanServiceImpl multiplayerHangmanService;
 
@@ -77,7 +75,7 @@ class MultiplayerHangmanServiceImplTest {
     assertThat(loserId).isNull();
     boolean draw = resultsDto.isDraw();
     assertThat(draw).isFalse();
-    verifyNoInteractions(restTemplate);
+    verifyNoInteractions(hangmanGameServiceClient);
   }
 
   @Test
@@ -86,25 +84,15 @@ class MultiplayerHangmanServiceImplTest {
     GameRoomInfoDto room = roomInfo();
     GameRoomTryDto message = tryMessage(TRY_MESSAGE);
     GameRoomResultsDto checkResult = decidedCheckResult();
-    when(restTemplate.getForEntity(
-            MultiplayerHangmanServiceImpl.ROOM_URL, GameRoomInfoDto.class, ROOM_ID))
-        .thenReturn(ResponseEntity.ok(room));
-    when(restTemplate.postForEntity(
-            eq(MultiplayerHangmanServiceImpl.CHECK_GAME_URL),
-            any(GameRoomDto.class),
-            eq(GameRoomResultsDto.class)))
-        .thenReturn(ResponseEntity.ok(checkResult));
+    when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
+    when(hangmanGameServiceClient.checkGame(any(GameRoomDto.class))).thenReturn(checkResult);
 
     GameRoomResultsDto resultsDto = multiplayerHangmanService.processTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<GameRoomDto> gameRoomCaptor = ArgumentCaptor.forClass(GameRoomDto.class);
-    verify(restTemplate)
-        .postForEntity(
-            eq(MultiplayerHangmanServiceImpl.CHECK_GAME_URL),
-            gameRoomCaptor.capture(),
-            eq(GameRoomResultsDto.class));
+    verify(hangmanGameServiceClient).checkGame(gameRoomCaptor.capture());
     GameRoomDto postedGameRoom = gameRoomCaptor.getValue();
     assertThat(postedGameRoom.getGameRoomInfoDto()).isSameAs(room);
     assertThat(postedGameRoom.getGameRoomTryDto()).isSameAs(message);
@@ -114,9 +102,7 @@ class MultiplayerHangmanServiceImplTest {
   void testProcessTryWrapsRoomLookupFailuresInAServiceException() {
 
     RestClientException roomLookupFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.getForEntity(
-            MultiplayerHangmanServiceImpl.ROOM_URL, GameRoomInfoDto.class, ROOM_ID))
-        .thenThrow(roomLookupFailure);
+    when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenThrow(roomLookupFailure);
 
     assertThatThrownBy(() -> multiplayerHangmanService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(HangmanServiceException.class)
@@ -127,15 +113,9 @@ class MultiplayerHangmanServiceImplTest {
   void testProcessTryWrapsCheckFailuresInAServiceException() {
 
     GameRoomInfoDto room = roomInfo();
-    when(restTemplate.getForEntity(
-            MultiplayerHangmanServiceImpl.ROOM_URL, GameRoomInfoDto.class, ROOM_ID))
-        .thenReturn(ResponseEntity.ok(room));
+    when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(restTemplate.postForEntity(
-            eq(MultiplayerHangmanServiceImpl.CHECK_GAME_URL),
-            any(GameRoomDto.class),
-            eq(GameRoomResultsDto.class)))
-        .thenThrow(checkFailure);
+    when(hangmanGameServiceClient.checkGame(any(GameRoomDto.class))).thenThrow(checkFailure);
 
     assertThatThrownBy(() -> multiplayerHangmanService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(HangmanServiceException.class)

@@ -1,35 +1,23 @@
 package multiplayer.service;
 
+import lombok.RequiredArgsConstructor;
+import multiplayer.client.DotsAndBoxesGameServiceClient;
 import multiplayer.dto.DotsAndBoxesDto;
 import multiplayer.dto.DotsAndBoxesResultDto;
 import multiplayer.dto.DotsAndBoxesTryDto;
 import multiplayer.dto.LobbyDto;
 import multiplayer.model.GameRoom;
 import multiplayer.util.DotsAndBoxesServiceException;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the dots-and-boxes game
- * service, so this implementation calls it with the shared REST template and applies the lobby
- * slot rules locally.
+ * service, so this implementation calls it through the declarative
+ * {@link DotsAndBoxesGameServiceClient} and applies the lobby slot rules locally.
  */
 @Service
+@RequiredArgsConstructor
 public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBoxesService {
-
-  /**
-   * The dots-and-boxes game service endpoint returning one room. Wire contract: must not change.
-   */
-  static final String ROOM_URL =
-      "http://dots-and-boxes-service/api/v1/multiplayer/dotsandboxes/{gameRoomId}";
-
-  /**
-   * The dots-and-boxes game service endpoint checking a played try. Wire contract: must not
-   * change.
-   */
-  static final String CHECK_GAME_URL =
-      "http://dots-and-boxes-service/api/v1/multiplayer/dotsandboxes/checkgame";
 
   /**
    * The lobby status a client sends to join a room.
@@ -42,18 +30,9 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   static final String LOBBY_STATUS_READY = "READY";
 
   /**
-   * The REST template calling the dots-and-boxes game service.
+   * The declarative client calling the dots-and-boxes game service.
    */
-  private final RestTemplate restTemplate;
-
-  /**
-   * Constructs the multiplayer service over the REST template calling the game service.
-   *
-   * @param restTemplate the template calling the dots-and-boxes game service
-   */
-  public MultiplayerDotsAndBoxesServiceImpl(RestTemplate restTemplate) {
-    this.restTemplate = restTemplate;
-  }
+  private final DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient;
 
   /**
    * {@inheritDoc}
@@ -81,14 +60,11 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   }
 
   private GameRoom fetchRoom(String gameRoomId) {
-
-    GameRoom room;
     try {
-      room = restTemplate.getForObject(ROOM_URL, GameRoom.class, gameRoomId);
+      return dotsAndBoxesGameServiceClient.findRoom(gameRoomId);
     } catch (Exception exception) {
       throw new DotsAndBoxesServiceException(exception.getMessage());
     }
-    return room;
   }
 
   private DotsAndBoxesResultDto resultWithoutTry(GameRoom room) {
@@ -104,15 +80,11 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     tryDto.setRoom(room);
     tryDto.setMessage(message);
 
-    DotsAndBoxesResultDto resultsDto;
     try {
-      ResponseEntity<DotsAndBoxesResultDto> checkResponse =
-          restTemplate.postForEntity(CHECK_GAME_URL, tryDto, DotsAndBoxesResultDto.class);
-      resultsDto = checkResponse.getBody();
+      return dotsAndBoxesGameServiceClient.checkGame(tryDto);
     } catch (Exception exception) {
       throw new DotsAndBoxesServiceException(exception.getMessage());
     }
-    return resultsDto;
   }
 
   private void assignJoinSlot(LobbyDto message) {

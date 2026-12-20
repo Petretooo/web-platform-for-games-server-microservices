@@ -11,9 +11,9 @@ import dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Boots the dots-and-boxes application context and verifies the core beans are wired.
@@ -27,17 +27,17 @@ import org.springframework.test.context.TestPropertySource;
     properties = {"eureka.client.enabled=false", "spring.kafka.listener.auto-startup=false"})
 class DotsAndBoxesApplicationTest {
 
-  @MockBean private DotsAndBoxesGameRoomRepository dotsAndBoxesGameRoomRepository;
+  @MockitoBean private DotsAndBoxesGameRoomRepository dotsAndBoxesGameRoomRepository;
 
-  @MockBean private DotsAndBoxesGameRepository dotsAndBoxesGameRepository;
+  @MockitoBean private DotsAndBoxesGameRepository dotsAndBoxesGameRepository;
 
-  @MockBean private DotRepository dotRepository;
+  @MockitoBean private DotRepository dotRepository;
 
-  @MockBean private BoxRepository boxRepository;
+  @MockitoBean private BoxRepository boxRepository;
 
-  @MockBean private EdgeRepository edgeRepository;
+  @MockitoBean private EdgeRepository edgeRepository;
 
-  @MockBean private BoardSeeder boardSeeder;
+  @MockitoBean private BoardSeeder boardSeeder;
 
   @Autowired private ApplicationContext applicationContext;
 

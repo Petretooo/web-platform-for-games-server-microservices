@@ -192,13 +192,12 @@ public class GameServiceImplTest {
 
     boolean found =
         edges.stream()
-            .anyMatch(
-                edge ->
-                    edge.getFromDot().getXAxis().equals(fromXAxis)
-                        && edge.getFromDot().getYAxis().equals(fromYAxis)
-                        && edge.getToDot().getXAxis().equals(toXAxis)
-                        && edge.getToDot().getYAxis().equals(toYAxis)
-                        && edge.getOrderEdge() == order);
+            .anyMatch(edge ->
+                edge.getFromDot().getXAxis().equals(fromXAxis)
+                    && edge.getFromDot().getYAxis().equals(fromYAxis)
+                    && edge.getToDot().getXAxis().equals(toXAxis)
+                    && edge.getToDot().getYAxis().equals(toYAxis)
+                    && edge.getOrderEdge() == order);
 
     assertTrue(found, "missing edge " + fromXAxis + fromYAxis + "-" + toXAxis + toYAxis);
   }

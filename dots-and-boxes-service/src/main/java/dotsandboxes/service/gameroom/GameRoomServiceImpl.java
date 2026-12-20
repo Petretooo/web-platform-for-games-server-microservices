@@ -291,10 +291,9 @@ public class GameRoomServiceImpl implements GameRoomService {
     GameRoom gameRoom =
         this.gameRoomRepository
             .findById(roomPlayerDto.getGameRoomId())
-            .orElseThrow(
-                () ->
-                    new EntityNotFoundException(
-                        GAME_ROOM_NOT_FOUND_MESSAGE + roomPlayerDto.getGameRoomId()));
+            .orElseThrow(() ->
+                new EntityNotFoundException(
+                    GAME_ROOM_NOT_FOUND_MESSAGE + roomPlayerDto.getGameRoomId()));
 
     User user = fetchUser(roomPlayerDto.getUserId());
 

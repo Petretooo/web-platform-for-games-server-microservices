@@ -235,6 +235,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         edgePosition != null && edgePosition.length() >= MIN_EDGE_POSITION_LENGTH;
     return hasMinimalLength && edgePosition.charAt(SEPARATOR_INDEX) == DOT_SEPARATOR;
   }
+
   private GameDetailsDto getGameDetails(
       GameRoom room, DotsAndBoxesDto message, DotsAndBoxesResultDto resultDto) {
 
@@ -309,14 +310,16 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     String winnerId = null;
     String loserId = null;
 
-    if (firstUserScore > secondUserScore) {
-      winnerId = room.getFirstUser();
-      loserId = room.getSecondUser();
-    } else if (secondUserScore > firstUserScore) {
-      winnerId = room.getSecondUser();
-      loserId = room.getFirstUser();
-    } else {
-      resultDto.setDraw(true);
+    switch (Long.compare(firstUserScore, secondUserScore)) {
+      case 1 -> {
+        winnerId = room.getFirstUser();
+        loserId = room.getSecondUser();
+      }
+      case -1 -> {
+        winnerId = room.getSecondUser();
+        loserId = room.getFirstUser();
+      }
+      default -> resultDto.setDraw(true);
     }
 
     if (winnerId != null) {
@@ -395,6 +398,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         .filter(edge -> edge.getBox() != null && edge.getBox().getBoxId().equals(box.getBoxId()))
         .toList();
   }
+
   private boolean completesBoxWithMove(List<Edge> edges, String edgePosition) {
 
     for (Edge edge : edges) {

@@ -1,6 +1,5 @@
 package tictactoe.service.multiplayer;
 
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -207,32 +206,19 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
   }
 
   private boolean isRoomPlayer(String playerId, String senderId) {
-
-    boolean slotTaken = playerId != null;
-    boolean samePlayer = slotTaken && playerId.equalsIgnoreCase(senderId);
-    return samePlayer;
+    return playerId != null && playerId.equalsIgnoreCase(senderId);
   }
-  private long countMark(String board, char mark) {
 
-    long count = 0;
-    for (char squareMark : board.toCharArray()) {
-      boolean markMatches = squareMark == mark;
-      if (markMatches) {
-        count++;
-      }
-    }
-    return count;
+  private long countMark(String board, char mark) {
+    return board.chars().filter(squareMark -> squareMark == mark).count();
   }
 
   private List<String> toSquares(String board) {
-
-    List<String> squares = new ArrayList<>(board.length());
-    for (char squareMark : board.toCharArray()) {
-      boolean squareEmpty = squareMark == EMPTY_SQUARE;
-      String square = squareEmpty ? null : String.valueOf(squareMark);
-      squares.add(square);
-    }
-    return squares;
+    return board
+        .chars()
+        .mapToObj(
+            squareMark -> squareMark == EMPTY_SQUARE ? null : String.valueOf((char) squareMark))
+        .toList();
   }
 
   /**

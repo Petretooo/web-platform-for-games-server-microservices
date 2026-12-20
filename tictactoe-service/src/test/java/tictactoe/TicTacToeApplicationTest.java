@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tictactoe.repository.game.TicTacToeGameRepository;
 import tictactoe.repository.gameroom.TicTacToeGameRoomRepository;
 import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
@@ -33,11 +33,11 @@ import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
     })
 class TicTacToeApplicationTest {
 
-  @MockBean private TicTacToeGameRepository ticTacToeGameRepository;
+  @MockitoBean private TicTacToeGameRepository ticTacToeGameRepository;
 
-  @MockBean private TicTacToeGameRoomRepository ticTacToeGameRoomRepository;
+  @MockitoBean private TicTacToeGameRoomRepository ticTacToeGameRoomRepository;
 
-  @MockBean private TicTacToeGameUserRepository ticTacToeGameUserRepository;
+  @MockitoBean private TicTacToeGameUserRepository ticTacToeGameUserRepository;
 
   @Autowired private ApplicationContext applicationContext;
 

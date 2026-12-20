@@ -247,6 +247,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     boolean samePlayer = slotTaken && slotUserId.equalsIgnoreCase(playerId);
     return samePlayer;
   }
+
   private void removePlayerFromGame(TicTacToeGameRoom gameRoom, User user) {
 
     TicTacToeGame game = gameRoom.getGame();

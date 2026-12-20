@@ -44,11 +44,10 @@ public class JwtHandshakeAutoConfigurationTest {
 
     contextRunner
         .withPropertyValues(VALID_SECRET_SETTING)
-        .run(
-            context -> {
-              assertThat(context).hasSingleBean(JwtTokenValidator.class);
-              assertThat(context).hasSingleBean(JwtHandshakeInterceptor.class);
-            });
+        .run(context -> {
+          assertThat(context).hasSingleBean(JwtTokenValidator.class);
+          assertThat(context).hasSingleBean(JwtHandshakeInterceptor.class);
+        });
   }
 
   @Test
@@ -56,12 +55,11 @@ public class JwtHandshakeAutoConfigurationTest {
 
     contextRunner
         .withPropertyValues(BLANK_SECRET_SETTING)
-        .run(
-            context -> {
-              assertThat(context).hasFailed();
-              Throwable startupFailure = context.getStartupFailure();
-              assertThat(startupFailure).hasRootCauseInstanceOf(IllegalArgumentException.class);
-            });
+        .run(context -> {
+          assertThat(context).hasFailed();
+          Throwable startupFailure = context.getStartupFailure();
+          assertThat(startupFailure).hasRootCauseInstanceOf(IllegalArgumentException.class);
+        });
   }
 
   @Test
@@ -79,10 +77,9 @@ public class JwtHandshakeAutoConfigurationTest {
   @Test
   void testNoBeansWhenSecretPropertyAbsent() {
 
-    contextRunner.run(
-        context -> {
-          assertThat(context).doesNotHaveBean(JwtTokenValidator.class);
-          assertThat(context).doesNotHaveBean(JwtHandshakeInterceptor.class);
-        });
+    contextRunner.run(context -> {
+      assertThat(context).doesNotHaveBean(JwtTokenValidator.class);
+      assertThat(context).doesNotHaveBean(JwtHandshakeInterceptor.class);
+    });
   }
 }

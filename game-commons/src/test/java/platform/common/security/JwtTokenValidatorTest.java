@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -79,10 +78,10 @@ public class JwtTokenValidatorTest {
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
 
     return Jwts.builder()
-        .setSubject(subject)
-        .setIssuedAt(issuedAt)
-        .setExpiration(expiration)
-        .signWith(signingKey, SignatureAlgorithm.HS512)
+        .subject(subject)
+        .issuedAt(issuedAt)
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
   }
 
@@ -145,9 +144,9 @@ public class JwtTokenValidatorTest {
     SecretKey otherSigningKey = Keys.hmacShaKeyFor(otherSecretBytes);
     String foreignToken =
         Jwts.builder()
-            .setSubject(MALLORY)
-            .setExpiration(expiration)
-            .signWith(otherSigningKey, SignatureAlgorithm.HS512)
+            .subject(MALLORY)
+            .expiration(expiration)
+            .signWith(otherSigningKey, Jwts.SIG.HS512)
             .compact();
 
     Optional<String> username = validator.validate(foreignToken);
@@ -164,10 +163,7 @@ public class JwtTokenValidatorTest {
     byte[] secretBytes = SECRET.getBytes(StandardCharsets.UTF_8);
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
     String subjectlessToken =
-        Jwts.builder()
-            .setExpiration(expiration)
-            .signWith(signingKey, SignatureAlgorithm.HS512)
-            .compact();
+        Jwts.builder().expiration(expiration).signWith(signingKey, Jwts.SIG.HS512).compact();
 
     Optional<String> username = validator.validate(subjectlessToken);
     boolean resultIsEmpty = username.isEmpty();

@@ -71,9 +71,9 @@ public class JwtTokenValidator {
     }
 
     try {
-      JwtParser jwtParser = Jwts.parserBuilder().setSigningKey(signingKey).build();
+      JwtParser jwtParser = Jwts.parser().verifyWith(signingKey).build();
       Jws<Claims> signedJwt = jwtParser.parseClaimsJws(token);
-      Claims claims = signedJwt.getBody();
+      Claims claims = signedJwt.getPayload();
       String subject = claims.getSubject();
       return Optional.ofNullable(subject);
     } catch (JwtException | IllegalArgumentException e) {

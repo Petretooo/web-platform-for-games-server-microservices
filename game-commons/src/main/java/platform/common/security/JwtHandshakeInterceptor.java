@@ -1,6 +1,5 @@
 package platform.common.security;
 
-import java.net.URI;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -9,10 +8,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
-import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -114,29 +111,22 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
   private String resolveToken(ServerHttpRequest request) {
 
-    URI requestUri = request.getURI();
-    UriComponents uriComponents = UriComponentsBuilder.fromUri(requestUri).build();
-    MultiValueMap<String, String> queryParams = uriComponents.getQueryParams();
-    String token = queryParams.getFirst(TOKEN_QUERY_PARAM);
+    String token =
+        UriComponentsBuilder.fromUri(request.getURI())
+            .build()
+            .getQueryParams()
+            .getFirst(TOKEN_QUERY_PARAM);
     if (token != null) {
       return token;
     }
 
-    HttpHeaders headers = request.getHeaders();
-    String authHeader = headers.getFirst(HttpHeaders.AUTHORIZATION);
-
-    boolean authHeaderPresent = authHeader != null;
-    if (!authHeaderPresent) {
-      return null;
-    }
-
-    boolean bearerHeaderPresent = authHeader.startsWith(BEARER_PREFIX);
-    if (!bearerHeaderPresent) {
-      return null;
-    }
-
-    int bearerPrefixLength = BEARER_PREFIX.length();
-    String bearerToken = authHeader.substring(bearerPrefixLength);
-    return bearerToken;
+    String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+    // Guarded switch pattern: only a Bearer header carries a token.
+    return switch (authHeader) {
+      case null -> null;
+      case String header when header.startsWith(BEARER_PREFIX) ->
+          header.substring(BEARER_PREFIX.length());
+      default -> null;
+    };
   }
 }

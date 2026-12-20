@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -96,10 +95,10 @@ public class JwtHandshakeInterceptorTest {
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
 
     return Jwts.builder()
-        .setSubject(subject)
-        .setIssuedAt(issuedAt)
-        .setExpiration(expiration)
-        .signWith(signingKey, SignatureAlgorithm.HS512)
+        .subject(subject)
+        .issuedAt(issuedAt)
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
   }
 
@@ -189,9 +188,9 @@ public class JwtHandshakeInterceptorTest {
     SecretKey otherSigningKey = Keys.hmacShaKeyFor(otherSecretBytes);
     String foreignToken =
         Jwts.builder()
-            .setSubject(MALLORY)
-            .setExpiration(expiration)
-            .signWith(otherSigningKey, SignatureAlgorithm.HS512)
+            .subject(MALLORY)
+            .expiration(expiration)
+            .signWith(otherSigningKey, Jwts.SIG.HS512)
             .compact();
 
     String requestUrl = WS_URL + TOKEN_QUERY_STRING + foreignToken;

@@ -22,14 +22,14 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
    * The dots-and-boxes game service endpoint returning one room. Wire contract: must not change.
    */
   static final String ROOM_URL =
-      "http://localhost:8089/api/v1/multiplayer/dotsandboxes/{gameRoomId}";
+      "http://dots-and-boxes-service/api/v1/multiplayer/dotsandboxes/{gameRoomId}";
 
   /**
    * The dots-and-boxes game service endpoint checking a played try. Wire contract: must not
    * change.
    */
   static final String CHECK_GAME_URL =
-      "http://localhost:8089/api/v1/multiplayer/dotsandboxes/checkgame";
+      "http://dots-and-boxes-service/api/v1/multiplayer/dotsandboxes/checkgame";
 
   /**
    * The lobby status a client sends to join a room.

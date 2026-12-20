@@ -21,13 +21,13 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
   /**
    * The hangman game service endpoint returning one room. Wire contract: must not change.
    */
-  static final String ROOM_URL = "http://localhost:8082/api/v1/multiplayer/hangman/{gameRoomId}";
+  static final String ROOM_URL = "http://hangman-service/api/v1/multiplayer/hangman/{gameRoomId}";
 
   /**
    * The hangman game service endpoint checking a played try. Wire contract: must not change.
    */
   static final String CHECK_GAME_URL =
-      "http://localhost:8082/api/v1/multiplayer/hangman/check/game";
+      "http://hangman-service/api/v1/multiplayer/hangman/check/game";
 
   /**
    * The lobby status a client sends to join a room.

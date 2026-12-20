@@ -1,5 +1,6 @@
 package multiplayer.config;
 
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
@@ -17,6 +18,7 @@ public class RestTemplateConfig {
    * @return the template used for the room lookups and game checks
    */
   @Bean
+  @LoadBalanced
   public RestTemplate restTemplate() {
 
     RestTemplate restTemplate = new RestTemplate();

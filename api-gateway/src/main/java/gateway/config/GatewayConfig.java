@@ -79,7 +79,7 @@ public class GatewayConfig {
             r ->
                 r.path("/api/v1/stats/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
-                    .uri("http://localhost:8088"))
+                    .uri("lb://data-aggregation-service"))
         .route(
             "dots-and-boxes-service",
             r ->
@@ -89,14 +89,14 @@ public class GatewayConfig {
         // --- WebSocket routes: one SockJS/STOMP endpoint path per service, unfiltered ---
         .route(
             "tictactoe-service-multiplayer",
-            r -> r.path("/tictactoe-ws/**").uri("http://localhost:8086"))
+            r -> r.path("/tictactoe-ws/**").uri("lb://tictactoe-multiplayer-service"))
         .route(
             "hangman-service-multiplayer",
-            r -> r.path("/hangman-ws/**").uri("http://localhost:8087"))
-        .route("chat-service", r -> r.path("/chat-ws/**").uri("http://localhost:8084"))
+            r -> r.path("/hangman-ws/**").uri("lb://hangman-multiplayer-service"))
+        .route("chat-service", r -> r.path("/chat-ws/**").uri("lb://chat-service"))
         .route(
             "dots-and-boxes-service-multiplayer",
-            r -> r.path("/dotsandboxes-ws/**").uri("http://localhost:8090"))
+            r -> r.path("/dotsandboxes-ws/**").uri("lb://dots-and-boxes-multiplayer-service"))
         .build();
   }
 }

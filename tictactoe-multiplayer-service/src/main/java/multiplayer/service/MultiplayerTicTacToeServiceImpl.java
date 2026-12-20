@@ -21,13 +21,14 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   /**
    * The tictactoe game service endpoint returning one room. Wire contract: must not change.
    */
-  static final String ROOM_URL = "http://localhost:8083/api/v1/multiplayer/tictactoe/{gameRoomId}";
+  static final String ROOM_URL =
+      "http://tictactoe-service/api/v1/multiplayer/tictactoe/{gameRoomId}";
 
   /**
    * The tictactoe game service endpoint checking a played try. Wire contract: must not change.
    */
   static final String CHECK_GAME_URL =
-      "http://localhost:8083/api/v1/multiplayer/tictactoe/checkgame";
+      "http://tictactoe-service/api/v1/multiplayer/tictactoe/checkgame";
 
   /**
    * The lobby status a client sends to join a room.

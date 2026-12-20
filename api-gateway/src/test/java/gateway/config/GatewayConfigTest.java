@@ -40,9 +40,10 @@ public class GatewayConfigTest {
   private static final String TICTACTOE_WS_ROUTE_ID = "tictactoe-service-multiplayer";
 
   /**
-   * Expected direct destination of the tictactoe WebSocket route.
+   * Expected load-balanced destination of the tictactoe WebSocket route.
    */
-  private static final URI TICTACTOE_WS_ROUTE_URI = URI.create("http://localhost:8086");
+  private static final URI TICTACTOE_WS_ROUTE_URI =
+      URI.create("lb://tictactoe-multiplayer-service");
 
   /**
    * Number of routes the platform route table declares.

@@ -70,9 +70,6 @@ public class JwtTokenValidatorTest {
     validator = new JwtTokenValidator(SECRET);
   }
 
-  /**
-   * Builds a token signed with the test secret for the given subject.
-   */
   private String token(String subject, long ttlMillis) {
 
     Date issuedAt = new Date();

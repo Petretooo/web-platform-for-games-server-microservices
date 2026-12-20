@@ -27,8 +27,5 @@ final class KafkaTopics {
    */
   static final String DATA_AGGREGATION = "dataAggregationDataTopic";
 
-  /**
-   * Constructs the topic constants holder; no instances.
-   */
   private KafkaTopics() {}
 }

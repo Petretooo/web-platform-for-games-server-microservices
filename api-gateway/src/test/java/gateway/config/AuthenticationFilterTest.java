@@ -253,9 +253,6 @@ public class AuthenticationFilterTest {
     assertThat(configClass).isEqualTo(AuthenticationFilter.Config.class);
   }
 
-  /**
-   * Builds a token signed with the test secret, valid for one hour from now.
-   */
   private static String validToken() {
 
     long expirationMillis = System.currentTimeMillis() + TOKEN_TTL_MILLIS;
@@ -270,9 +267,6 @@ public class AuthenticationFilterTest {
         .compact();
   }
 
-  /**
-   * Builds a token signed with the test secret that expired one hour ago.
-   */
   private static String expiredToken() {
 
     long expiredMillis = System.currentTimeMillis() - TOKEN_TTL_MILLIS;
@@ -287,10 +281,6 @@ public class AuthenticationFilterTest {
         .compact();
   }
 
-  /**
-   * Builds an exchange for the given method and path, carrying the authorization header when
-   * one is provided.
-   */
   private static MockServerWebExchange exchangeFor(
       HttpMethod method, String path, String authorizationHeader) {
 
@@ -311,9 +301,6 @@ public class AuthenticationFilterTest {
     return MockServerWebExchange.from(request);
   }
 
-  /**
-   * Reads the status the filter set on the exchange's response.
-   */
   private static HttpStatusCode statusCodeOf(MockServerWebExchange exchange) {
 
     ServerHttpResponse response = exchange.getResponse();

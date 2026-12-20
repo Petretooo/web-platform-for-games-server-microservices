@@ -87,9 +87,6 @@ public class JwtHandshakeInterceptorTest {
     interceptor = new JwtHandshakeInterceptor(tokenValidator);
   }
 
-  /**
-   * Builds a token signed with the test secret for the given subject.
-   */
   private String token(String subject, long ttlMillis) {
 
     Date issuedAt = new Date();
@@ -106,9 +103,6 @@ public class JwtHandshakeInterceptorTest {
         .compact();
   }
 
-  /**
-   * Mocks a handshake request for the given URL with empty headers.
-   */
   private ServerHttpRequest request(String url) {
 
     ServerHttpRequest request = mock(ServerHttpRequest.class);

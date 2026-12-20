@@ -161,9 +161,6 @@ class StatsServiceImplTest {
     assertThat(popularity).isEqualTo(COUNTER_FIVE);
   }
 
-  /**
-   * Builds one counted stats row with the given title, mode and popularity counter.
-   */
   private static Stats statsRow(String gameTitle, String gameMode, int popularityCounter) {
 
     Stats stats = new Stats();
@@ -173,11 +170,6 @@ class StatsServiceImplTest {
     return stats;
   }
 
-  /**
-   * Finds the aggregated group of one title and mode among the returned stats. The groups come
-   * back in the order the grouping map iterates them, so the test looks each group up by its key
-   * instead of by position.
-   */
   private static StatsDto findGroup(
       List<StatsDto> aggregatedStats, String gameTitle, String gameMode) {
 

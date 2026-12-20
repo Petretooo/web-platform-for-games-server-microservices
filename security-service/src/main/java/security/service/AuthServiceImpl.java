@@ -171,12 +171,6 @@ public class AuthServiceImpl implements AuthService {
     return username;
   }
 
-  /**
-   * Loads the user including the password hash from the user service's internal endpoint.
-   *
-   * @param username the username to look up
-   * @return the user carrying the password hash
-   */
   private User fetchInternalUser(String username) {
 
     User user;
@@ -188,12 +182,6 @@ public class AuthServiceImpl implements AuthService {
     return user;
   }
 
-  /**
-   * Looks up a user by username without fetching the password hash.
-   *
-   * @param username the username to look up
-   * @return the existing user, or null when the username is free
-   */
   private User lookupUser(String username) {
 
     User existingUser;
@@ -205,11 +193,6 @@ public class AuthServiceImpl implements AuthService {
     return existingUser;
   }
 
-  /**
-   * Creates the user through the user service.
-   *
-   * @param newUser the user to create
-   */
   private void createUser(User newUser) {
 
     try {

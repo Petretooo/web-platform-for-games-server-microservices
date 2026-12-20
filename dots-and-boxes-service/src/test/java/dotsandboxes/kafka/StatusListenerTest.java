@@ -61,12 +61,6 @@ class StatusListenerTest {
     assertThat(record.value().getStatus()).isEqualTo(STATUS_PENDING);
   }
 
-  /**
-   * Builds one status record carrying the given status.
-   *
-   * @param status the processing status the record carries
-   * @return the consumer record received by the listener
-   */
   private ConsumerRecord<String, GameRecord> buildRecord(String status) {
 
     GameRecord recordValue =

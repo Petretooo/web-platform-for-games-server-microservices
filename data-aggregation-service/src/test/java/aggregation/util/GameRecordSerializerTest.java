@@ -41,9 +41,6 @@ class GameRecordSerializerTest {
     assertThat(serializedJson).contains(STATUS);
   }
 
-  /**
-   * Builds a fully populated game record.
-   */
   private static GameRecord gameRecord() {
 
     GameRecord gameRecord = new GameRecord();

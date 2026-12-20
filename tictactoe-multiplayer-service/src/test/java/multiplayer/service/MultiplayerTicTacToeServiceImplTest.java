@@ -344,9 +344,6 @@ class MultiplayerTicTacToeServiceImplTest {
     assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
   }
 
-  /**
-   * Builds a lobby message with the sender and the two slot occupants.
-   */
   private static LobbyDto lobbyMessage(
       String senderUsername,
       String senderStatus,
@@ -365,9 +362,6 @@ class MultiplayerTicTacToeServiceImplTest {
     return message;
   }
 
-  /**
-   * Builds a room carrying the given first user.
-   */
   private static TicTacToeGameRoom roomWithFirstUser(String firstUser) {
 
     TicTacToeGameRoom room = new TicTacToeGameRoom();
@@ -375,9 +369,6 @@ class MultiplayerTicTacToeServiceImplTest {
     return room;
   }
 
-  /**
-   * Builds a game try carrying the given message payload.
-   */
   private static TicTacToeDto tryMessage(String message) {
 
     TicTacToeDto messageDto = new TicTacToeDto();
@@ -385,9 +376,6 @@ class MultiplayerTicTacToeServiceImplTest {
     return messageDto;
   }
 
-  /**
-   * Builds a decided game-check result.
-   */
   private static TicTacToeResultDto decidedCheckResult() {
 
     TicTacToeResultDto resultsDto = new TicTacToeResultDto();

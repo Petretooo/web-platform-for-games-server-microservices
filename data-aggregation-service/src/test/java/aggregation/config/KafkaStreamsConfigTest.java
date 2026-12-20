@@ -111,9 +111,6 @@ class KafkaStreamsConfigTest {
     assertThat(status).isEqualTo(STATUS_FAILURE);
   }
 
-  /**
-   * Builds a game record for the given title and mode.
-   */
   private static GameRecord gameRecord(GameTitle gameTitle, GameMode gameMode) {
 
     GameRecord gameRecord = new GameRecord();

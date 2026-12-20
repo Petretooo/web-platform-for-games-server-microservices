@@ -112,20 +112,12 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
     // nothing to do after the handshake
   }
 
-  /**
-   * Resolves the JWT carried by a handshake request: the {@value #TOKEN_QUERY_PARAM} query
-   * parameter takes precedence, falling back to the {@code Authorization: Bearer} header.
-   *
-   * @param request the handshake request
-   * @return the raw token, or {@code null} when neither source carries one
-   */
   private String resolveToken(ServerHttpRequest request) {
 
     URI requestUri = request.getURI();
     UriComponents uriComponents = UriComponentsBuilder.fromUri(requestUri).build();
     MultiValueMap<String, String> queryParams = uriComponents.getQueryParams();
     String token = queryParams.getFirst(TOKEN_QUERY_PARAM);
-
     if (token != null) {
       return token;
     }

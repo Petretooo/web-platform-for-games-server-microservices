@@ -241,28 +241,12 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     game.setWinnerUsername(username);
   }
 
-  /**
-   * Checks whether a player occupies a room slot: the slot is taken by the player.
-   *
-   * @param slotUserId the user id occupying the slot, if any
-   * @param playerId the user id of the player to check
-   * @return true when the slot is occupied by the player
-   */
   private boolean isPlayerInSlot(String slotUserId, String playerId) {
 
     boolean slotTaken = slotUserId != null;
     boolean samePlayer = slotTaken && slotUserId.equalsIgnoreCase(playerId);
     return samePlayer;
   }
-
-  /**
-   * P1 fix: deletes the join row of a leaving player explicitly by composite key. The old leave
-   * code called game.getUsers().remove(user) - removing a dto User from a Set of join rows is a
-   * type mismatch that is always a no-op, so tictactoe_game_user join rows leaked forever.
-   *
-   * @param gameRoom the room the player leaves
-   * @param user the player leaving
-   */
   private void removePlayerFromGame(TicTacToeGameRoom gameRoom, User user) {
 
     TicTacToeGame game = gameRoom.getGame();

@@ -91,9 +91,6 @@ public class GatewayConfigTest {
     assertThat(authenticationFilterApplied).isFalse();
   }
 
-  /**
-   * Builds the platform route table through the booted configuration under test.
-   */
   private List<Route> platformRoutes() {
 
     RouteLocator routeLocator = gatewayConfig.customRouteLocator(routeLocatorBuilder);
@@ -101,9 +98,6 @@ public class GatewayConfigTest {
     return routes;
   }
 
-  /**
-   * Finds the route with the given id.
-   */
   private static Route routeWithId(List<Route> routes, String routeId) {
 
     Route route =

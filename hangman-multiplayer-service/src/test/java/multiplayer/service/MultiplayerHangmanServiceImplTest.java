@@ -339,17 +339,6 @@ class MultiplayerHangmanServiceImplTest {
     assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
   }
 
-  /**
-   * Builds a lobby message with the sender and the two slot occupants.
-   *
-   * @param senderUsername the username of the message's sender
-   * @param senderStatus the status the sender requests
-   * @param firstUserUsername the username occupying the first slot, if any
-   * @param secondUserUsername the username occupying the second slot, if any
-   * @param firstUserStatus the status of the first slot's occupant
-   * @param secondUserStatus the status of the second slot's occupant
-   * @return the lobby message under test
-   */
   private static LobbyDto lobbyMessage(
       String senderUsername,
       String senderStatus,
@@ -368,11 +357,6 @@ class MultiplayerHangmanServiceImplTest {
     return message;
   }
 
-  /**
-   * Builds the room state the game service reports for the test room.
-   *
-   * @return the room state under test
-   */
   private static GameRoomInfoDto roomInfo() {
 
     GameRoomInfoDto room = new GameRoomInfoDto();
@@ -380,12 +364,6 @@ class MultiplayerHangmanServiceImplTest {
     return room;
   }
 
-  /**
-   * Builds a game try carrying the given message payload.
-   *
-   * @param message the try payload, null for lobby-only messages
-   * @return the game try under test
-   */
   private static GameRoomTryDto tryMessage(String message) {
 
     GameRoomTryDto messageDto = new GameRoomTryDto();
@@ -393,11 +371,6 @@ class MultiplayerHangmanServiceImplTest {
     return messageDto;
   }
 
-  /**
-   * Builds a decided game-check result.
-   *
-   * @return the game check result under test
-   */
   private static GameRoomResultsDto decidedCheckResult() {
 
     GameRoomResultsDto resultsDto = new GameRoomResultsDto();

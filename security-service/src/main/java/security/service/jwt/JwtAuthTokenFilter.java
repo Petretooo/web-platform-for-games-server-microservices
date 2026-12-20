@@ -80,11 +80,6 @@ public class JwtAuthTokenFilter extends OncePerRequestFilter {
     filterChain.doFilter(request, response);
   }
 
-  /**
-   * Sets the authentication when the request carries a valid Bearer token.
-   *
-   * @param request the request being authenticated
-   */
   private void authenticateRequest(HttpServletRequest request) {
 
     String jwt = getJwt(request);
@@ -106,12 +101,6 @@ public class JwtAuthTokenFilter extends OncePerRequestFilter {
     SecurityContextHolder.getContext().setAuthentication(authentication);
   }
 
-  /**
-   * Extracts the token from the Authorization header.
-   *
-   * @param request the request carrying the header
-   * @return the token, or null when the header is absent or not a Bearer header
-   */
   private String getJwt(HttpServletRequest request) {
 
     String authHeader = request.getHeader(AUTHORIZATION_HEADER);

@@ -223,9 +223,6 @@ class UserApiTest {
     assertThat(response.getBody()).isNull();
   }
 
-  /**
-   * Builds a user with the shared fixture credentials and the default role.
-   */
   private static User newUser() {
     User user = new User(USERNAME, EMAIL, PASSWORD);
     user.setUserId(USER_ID);

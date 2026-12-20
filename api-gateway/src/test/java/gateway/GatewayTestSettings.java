@@ -24,8 +24,5 @@ public class GatewayTestSettings {
    */
   public static final String EUREKA_DISABLED_PROPERTY = "eureka.client.enabled=false";
 
-  /**
-   * Constructs the settings holder; the class is a constant home and is never instantiated.
-   */
   private GatewayTestSettings() {}
 }

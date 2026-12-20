@@ -92,12 +92,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     return message;
   }
 
-  /**
-   * Loads the room of the try from the tictactoe game service.
-   *
-   * @param gameRoomId the id of the room to load
-   * @return the room carrying the current game state
-   */
   private TicTacToeGameRoom fetchRoom(String gameRoomId) {
 
     TicTacToeGameRoom room;
@@ -109,12 +103,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     return room;
   }
 
-  /**
-   * Builds the result answering a lobby-only message: the room's first user receives it back.
-   *
-   * @param room the room the message was sent to
-   * @return the result carrying the first user as sender
-   */
   private TicTacToeResultDto resultWithoutTry(TicTacToeGameRoom room) {
 
     TicTacToeResultDto resultsDto = new TicTacToeResultDto();
@@ -122,13 +110,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     return resultsDto;
   }
 
-  /**
-   * Posts the try to the tictactoe game service and returns its check result.
-   *
-   * @param room the room carrying the current game state
-   * @param message the try received from a client
-   * @return the game check result of the try
-   */
   private TicTacToeResultDto postCheckGame(TicTacToeGameRoom room, TicTacToeDto message) {
 
     TicTacToeTryDto tryDto = new TicTacToeTryDto();
@@ -146,12 +127,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     return resultsDto;
   }
 
-  /**
-   * Assigns a joining sender to a lobby slot: the sender's own slot is refreshed on re-join, an
-   * empty slot is taken, and a join to a full room is ignored.
-   *
-   * @param message the lobby message carrying the joining sender
-   */
   private void assignJoinSlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -189,11 +164,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     // The room is already full: the join is ignored.
   }
 
-  /**
-   * Marks a ready sender's lobby slot as ready; a sender occupying no slot cannot mark readiness.
-   *
-   * @param message the lobby message carrying the ready sender
-   */
   private void assignReadySlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -214,12 +184,6 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     }
   }
 
-  /**
-   * Checks whether a lobby slot is free: its username is absent or blank.
-   *
-   * @param slotUsername the username currently occupying the slot, if any
-   * @return true when the slot can take a joining sender
-   */
   private boolean isSlotFree(String slotUsername) {
 
     boolean slotUsernameAbsent = slotUsername == null;

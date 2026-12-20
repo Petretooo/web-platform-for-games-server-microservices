@@ -49,11 +49,6 @@ public class JwtProvider {
   @Value("${platform.app.jwtExpiration}")
   private long jwtExpiration;
 
-  /**
-   * Derives the signing key from the shared secret.
-   *
-   * @return the HS512 signing key
-   */
   private Key getSigningKey() {
 
     Key signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));

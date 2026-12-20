@@ -146,14 +146,6 @@ public class UserApi {
     return response;
   }
 
-  /**
-   * Builds the 200 response for a lookup: the value when present, an empty body when absent — the
-   * historical contract callers rely on for missing users.
-   *
-   * @param value the lookup result
-   * @param <T> the payload type
-   * @return a 200 response carrying the value, or empty when absent
-   */
   private static <T> ResponseEntity<T> presentOrEmpty(Optional<T> value) {
 
     boolean valuePresent = value.isPresent();

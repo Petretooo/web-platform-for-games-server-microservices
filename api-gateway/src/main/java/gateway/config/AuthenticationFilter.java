@@ -114,13 +114,6 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
     };
   }
 
-  /**
-   * Checks the request's authorization header for a bearer token with a valid signature and
-   * unexpired claims; anything missing, malformed, forged or expired means not authenticated.
-   *
-   * @param request the incoming gateway request
-   * @return true when the request carries a valid platform JWT
-   */
   private boolean isAuthenticated(ServerHttpRequest request) {
 
     String authorizationHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
@@ -146,18 +139,11 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
     }
   }
 
-  /**
-   * Completes the response with 403 FORBIDDEN.
-   *
-   * @param response the gateway response to forbid
-   * @return the completion signal the gateway filter chain expects
-   */
   private static Mono<Void> respondForbidden(ServerHttpResponse response) {
 
     response.setStatusCode(HttpStatus.FORBIDDEN);
     return response.setComplete();
   }
-
   /**
    * Returns the arguments type of this filter factory.
    *

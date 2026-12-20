@@ -152,9 +152,6 @@ class UserServiceImplTest {
     assertThat(userPresent).isFalse();
   }
 
-  /**
-   * Builds a user with the given username and the shared fixture credentials.
-   */
   private static User newUser(String username) {
     User user = new User(username, EMAIL, PASSWORD);
     return user;

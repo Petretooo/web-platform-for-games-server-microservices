@@ -57,12 +57,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     return UserPrinciple.build(user);
   }
 
-  /**
-   * Loads the user including the password hash from the internal endpoint of the user service.
-   *
-   * @param username the username to look up
-   * @return the user carrying the password hash, or null when the user service returns none
-   */
   private User fetchInternalUser(String username) {
 
     User user;

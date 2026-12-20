@@ -265,14 +265,6 @@ class GameRoomServiceImplBoardTest {
         .hasMessage(USER_SERVICE_ERROR_MESSAGE);
   }
 
-  /**
-   * Builds the full 6×6 board: every box carries its four edges in the render orders, and the box
-   * and edge ownership cycles through the first player, the second player and unowned so every
-   * color branch is exercised.
-   *
-   * @param edgesOut the list the created edges are collected into
-   * @return the 36 box nodes of the board
-   */
   private List<Box> buildFullBoard(List<Edge> edgesOut) {
 
     List<Box> boxes = new ArrayList<>();
@@ -312,13 +304,6 @@ class GameRoomServiceImplBoardTest {
     return boxes;
   }
 
-  /**
-   * Picks the owner of the box and its edges at the given board position, cycling through the two
-   * players and the unowned state.
-   *
-   * @param orderBox the render position of the box on the board
-   * @return the id of the owner, null while unowned
-   */
   private String ownerIdFor(int orderBox) {
 
     if (orderBox % 3 == 1) {

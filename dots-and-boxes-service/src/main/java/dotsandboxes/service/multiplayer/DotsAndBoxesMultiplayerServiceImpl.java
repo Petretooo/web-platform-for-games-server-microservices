@@ -225,44 +225,16 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return resultDto;
   }
 
-  /**
-   * Tells whether the given player id belongs to the given room slot.
-   *
-   * @param playerId the id recorded in the room slot
-   * @param senderId the id of the player sending the move
-   * @return true when the slot is taken by this player
-   */
   private boolean isRoomPlayer(String playerId, String senderId) {
 
     return playerId != null && playerId.equalsIgnoreCase(senderId);
   }
 
-  /**
-   * Tells whether the given edge position carries the "A1-B2" shape: the from-dot at chars 0-1,
-   * the separator at char 2 and the to-dot at chars 3-4.
-   *
-   * @param edgePosition the edge position sent by the player
-   * @return true when the position can be parsed
-   */
   private boolean isValidEdgePosition(String edgePosition) {
-
     boolean hasMinimalLength =
         edgePosition != null && edgePosition.length() >= MIN_EDGE_POSITION_LENGTH;
     return hasMinimalLength && edgePosition.charAt(SEPARATOR_INDEX) == DOT_SEPARATOR;
   }
-
-  /**
-   * Applies one accepted move to the stored board and reports the outcome: the boxes completed by
-   * the move, the scores and the winner once the board is full, and the next turn.
-   *
-   * <p>Neo4j has no dirty checking: every mutation is collected in memory and persisted by
-   * {@link #persistMove} at the end, in the one order that keeps the cascading saves consistent.
-   *
-   * @param room the server-side room the move is played in
-   * @param message the edge move sent by the player
-   * @param resultDto the result the outcome is written to
-   * @return the full board state after the move
-   */
   private GameDetailsDto getGameDetails(
       GameRoom room, DotsAndBoxesDto message, DotsAndBoxesResultDto resultDto) {
 
@@ -274,7 +246,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     Game game = room.getGame();
     String firstPlayerId = room.getFirstUser();
     String secondPlayerId = room.getSecondUser();
-
     List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
     List<Edge> drawnEdges = drawEdges(edgesByGame, senderId, edgePosition);
     boolean edgeApplied = !drawnEdges.isEmpty();
@@ -315,17 +286,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return gameDetailsDto;
   }
 
-  /**
-   * Persists one played move. The save order is fixed by Neo4j's cascading saves: saving an entity
-   * writes the properties of its whole relationship graph, so the room — which drags the game and
-   * the box instances materialised with it — is saved first, while those instances still mirror
-   * the stored state; the drawn edges follow; the claimed boxes are saved last, so nothing writes
-   * a stale box state back over the move.
-   *
-   * @param room the server-side room the move was played in
-   * @param drawnEdges the edges the move drew, empty when the move was rejected
-   * @param claimedBoxes the boxes the move completed
-   */
   private void persistMove(GameRoom room, List<Edge> drawnEdges, List<Box> claimedBoxes) {
 
     this.gameRoomRepository.save(room);
@@ -333,17 +293,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     this.boxRepository.saveAll(claimedBoxes);
   }
 
-  /**
-   * Counts the boxes of the full board per player, records the winner when one of them leads and
-   * closes the room. A finished room must leave the active lobby list (P1 fix: previously
-   * completed games stayed active forever).
-   *
-   * @param boxes the box nodes of the game
-   * @param room the server-side room the game is played in
-   * @param game the game whose winner is recorded
-   * @param gameDetailsDto the details the winner username is written to
-   * @param resultDto the result the winner, the loser and the draw flag are written to
-   */
   private void scoreAndDecideWinner(
       List<Box> boxes,
       GameRoom room,
@@ -386,30 +335,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     room.setActive(false);
   }
 
-  /**
-   * Counts the boxes owned by one player.
-   *
-   * @param boxes the box nodes of the game
-   * @param playerId the id of the player whose boxes are counted
-   * @return the number of boxes owned by the player
-   */
   private long countBoxesOwnedBy(List<Box> boxes, String playerId) {
 
     return boxes.stream().filter(box -> box.getUserId().equalsIgnoreCase(playerId)).count();
   }
 
-  /**
-   * Advances the turn after an accepted move: completing a box (playAgain) keeps the turn with
-   * the mover, otherwise it passes to the opponent. The room change is persisted by
-   * {@link #persistMove} — Neo4j has no dirty checking (P1 fix).
-   *
-   * @param room the server-side room the move was played in
-   * @param senderId the id of the player who moved
-   * @param edgeApplied whether the move was applied to the board
-   * @param playAgain whether the move completed a box
-   */
   private void advanceTurn(GameRoom room, String senderId, boolean edgeApplied, boolean playAgain) {
-
     if (!edgeApplied) {
       return;
     }
@@ -424,16 +355,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     room.setCurrentTurnUserId(competitorId);
   }
 
-  /**
-   * Claims every still-available box whose four edges are all drawn, in memory — the claims are
-   * persisted by {@link #persistMove}. A box's edges are the edge nodes of the game bounding it.
-   *
-   * @param boxes the box nodes of the game
-   * @param edgesByGame every edge of the game
-   * @param senderId the id of the player who moved
-   * @param edgePosition the edge position of the move
-   * @return the boxes claimed by the move, in board order
-   */
   private List<Box> claimCompletedBoxes(
       List<Box> boxes, List<Edge> edgesByGame, String senderId, String edgePosition) {
 
@@ -461,16 +382,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return claimedBoxes;
   }
 
-  /**
-   * Tells whether the move completed a box: one of the claimed boxes is completed by the edge of
-   * the move itself. A box completed without the moved edge among its own cannot happen on a full
-   * board, but the check keeps the extra-turn rule exact for partial fixtures.
-   *
-   * @param claimedBoxes the boxes the move claimed
-   * @param edgesByGame every edge of the game
-   * @param edgePosition the edge position of the move
-   * @return true when the move completed one of the claimed boxes
-   */
   private boolean moveCompletedABox(
       List<Box> claimedBoxes, List<Edge> edgesByGame, String edgePosition) {
 
@@ -478,27 +389,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         .anyMatch(box -> completesBoxWithMove(edgesOfBox(edgesByGame, box), edgePosition));
   }
 
-  /**
-   * Collects the edges of the game bounding one box.
-   *
-   * @param edgesByGame every edge of the game
-   * @param box the box whose edges are collected
-   * @return the edges bounding the box
-   */
   private List<Edge> edgesOfBox(List<Edge> edgesByGame, Box box) {
 
     return edgesByGame.stream()
         .filter(edge -> edge.getBox() != null && edge.getBox().getBoxId().equals(box.getBoxId()))
         .toList();
   }
-
-  /**
-   * Tells whether the move completed a box: one of the box's drawn edges is the edge of the move.
-   *
-   * @param edges the four edges of the box, all drawn
-   * @param edgePosition the edge position of the move
-   * @return true when the move is one of the box's edges
-   */
   private boolean completesBoxWithMove(List<Edge> edges, String edgePosition) {
 
     for (Edge edge : edges) {
@@ -510,18 +406,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return false;
   }
 
-  /**
-   * Applies one edge move in memory — the drawing is persisted by {@link #persistMove}. Two
-   * passes: the first validates that the targeted edge is still available (interior edges are
-   * stored twice, once per adjacent box, and if ANY matching copy is already drawn, the whole
-   * move is rejected instead of silently overwriting the existing owner), the second draws every
-   * matching copy so the duplicate rows stay consistent.
-   *
-   * @param edgesByGame every edge of the game
-   * @param senderId the id of the player who moved
-   * @param edgePosition the edge position of the move
-   * @return the edges drawn by the move, empty when the move was rejected
-   */
   private List<Edge> drawEdges(List<Edge> edgesByGame, String senderId, String edgePosition) {
 
     List<Edge> matchingEdges =
@@ -551,14 +435,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return matchingEdges;
   }
 
-  /**
-   * Tells whether the given dots are the from-dot and the to-dot of the edge position.
-   *
-   * @param edgePosition the edge position in the "A1-B2" format
-   * @param fromDot the dot the edge starts at
-   * @param toDot the dot the edge ends at
-   * @return true when the dots match the position
-   */
   private boolean isCorrectEdge(String edgePosition, Dot fromDot, Dot toDot) {
 
     String fromDotXAxis = String.valueOf(edgePosition.charAt(FROM_DOT_LETTER_INDEX));
@@ -566,7 +442,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
     String toDotXAxis = String.valueOf(edgePosition.charAt(TO_DOT_LETTER_INDEX));
     String toDotYAxis = String.valueOf(edgePosition.charAt(TO_DOT_NUMBER_INDEX));
-
     boolean fromDotMatches =
         fromDot.getXAxis().equalsIgnoreCase(fromDotXAxis)
             && fromDot.getYAxis().equalsIgnoreCase(fromDotYAxis);
@@ -577,12 +452,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return fromDotMatches && toDotMatches;
   }
 
-  /**
-   * Reads one user from the user service; any failure is reported as a user-service error.
-   *
-   * @param userId the id of the user to read
-   * @return the user with the given id
-   */
   private User fetchUser(String userId) {
 
     try {
@@ -592,17 +461,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     }
   }
 
-  /**
-   * Walks the 6×6 board in render order and maps every edge to its client DTO: the top and left
-   * edges of each box first, the right edges on the last column, and the bottom edges after the
-   * whole board — the render order the clients expect.
-   *
-   * @param edgesByGame every edge of the game
-   * @param boxDetailsDtos the box details of the game, in box order
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the edges of the board, sorted by their render order
-   */
   private List<EdgeDetailsDto> mapEdges(
       List<Edge> edgesByGame,
       List<BoxDetailsDto> boxDetailsDtos,
@@ -695,15 +553,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return edges.stream().sorted(Comparator.comparingInt(EdgeDetailsDto::getOrderEdge)).toList();
   }
 
-  /**
-   * Maps one edge to its client DTO, colored after its owner.
-   *
-   * @param edge the edge to map
-   * @param orderEdge the render order of the edge
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the edge details of the edge
-   */
   private EdgeDetailsDto mapToEdgeDetailsDto(
       Edge edge, int orderEdge, String firstPlayerId, String secondPlayerId) {
 
@@ -720,14 +569,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return edgeDetailsDto;
   }
 
-  /**
-   * Maps one box to its client DTO, colored after its owner.
-   *
-   * @param box the box to map
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the box details of the box
-   */
   private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
 
     BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
@@ -735,21 +576,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
     boxDetailsDto.setOrderBox(box.getOrderBox());
     boxDetailsDto.setUserId(box.getUserId());
-
     String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
     boxDetailsDto.setBoxColor(boxColor);
 
     return boxDetailsDto;
   }
 
-  /**
-   * Picks the render color of an edge after its owner.
-   *
-   * @param userId the id of the player who drew the edge, null while undrawn
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the render color of the edge
-   */
   private String resolveEdgeColor(String userId, String firstPlayerId, String secondPlayerId) {
 
     if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
@@ -761,14 +593,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return EDGE_WHITE_SMOKE_COLOR_DEFAULT;
   }
 
-  /**
-   * Picks the render color of a box after its owner.
-   *
-   * @param userId the id of the player owning the box, null while unowned
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the render color of the box
-   */
   private String resolveBoxColor(String userId, String firstPlayerId, String secondPlayerId) {
 
     if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {

@@ -161,11 +161,6 @@ public class GameServiceImplTest {
     assertEquals(games, result);
   }
 
-  /**
-   * Builds the 7×7 dot grid the board materialiser wires the edges to.
-   *
-   * @return every dot of the board
-   */
   private List<Dot> fullBoardDots() {
 
     List<Dot> dots = new ArrayList<>();
@@ -182,27 +177,11 @@ public class GameServiceImplTest {
     return dots;
   }
 
-  /**
-   * Reads the wire coordinate ("A1" shape) of a dot.
-   *
-   * @param dot the dot to read
-   * @return the letter and number of the dot
-   */
   private String dotCoordinate(Dot dot) {
 
     return dot.getXAxis() + dot.getYAxis();
   }
 
-  /**
-   * Asserts one edge of the captured edges runs between the given dots in the given render order.
-   *
-   * @param edges the edges of one box
-   * @param fromXAxis the letter of the from-dot
-   * @param fromYAxis the number of the from-dot
-   * @param toXAxis the letter of the to-dot
-   * @param toYAxis the number of the to-dot
-   * @param order the expected render order of the edge
-   */
   private void assertEdge(
       List<Edge> edges,
       String fromXAxis,
@@ -224,12 +203,6 @@ public class GameServiceImplTest {
     assertTrue(found, "missing edge " + fromXAxis + fromYAxis + "-" + toXAxis + toYAxis);
   }
 
-  /**
-   * Builds a captor for a captured list argument.
-   *
-   * @param <T> the element type of the list
-   * @return the captor
-   */
   @SuppressWarnings("unchecked")
   private <T> ArgumentCaptor<List<T>> listCaptor() {
 

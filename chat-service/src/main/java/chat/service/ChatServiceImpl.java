@@ -95,10 +95,6 @@ public class ChatServiceImpl implements ChatService {
     messageRepository.deleteByRoomId(roomId);
   }
 
-  /**
-   * Builds the discussion for a new message: the persisted message alone is broadcast, so
-   * subscribers apply only the increment instead of the whole history.
-   */
   private MessageDiscussion messageDiscussionForNewMessage(String roomId, Message message) {
 
     Message savedMessage = addMessageToGameRoomChat(roomId, message);
@@ -107,9 +103,6 @@ public class ChatServiceImpl implements ChatService {
     return discussion;
   }
 
-  /**
-   * Builds the discussion for a join: the newcomer receives the room's full history as catch-up.
-   */
   private MessageDiscussion messageDiscussionForRoomHistory(String roomId) {
 
     List<Message> roomHistory = getMessagesByGameRoom(roomId);
@@ -117,10 +110,6 @@ public class ChatServiceImpl implements ChatService {
     return discussion;
   }
 
-  /**
-   * Builds the discussion for a leave: the room's persisted history is deleted first, and an
-   * empty message set is broadcast so subscribers can clear their local view.
-   */
   private MessageDiscussion messageDiscussionAfterLeave(String roomId) {
 
     deleteChat(roomId);
@@ -129,18 +118,12 @@ public class ChatServiceImpl implements ChatService {
     return discussion;
   }
 
-  /**
-   * Builds the discussion carrying the given status event and message set.
-   */
   private MessageDiscussion buildMessageDiscussion(GameRoomStatus status, List<Message> messages) {
 
     MessageDiscussion discussion = new MessageDiscussion(status, messages);
     return discussion;
   }
 
-  /**
-   * Maps a persisted message to the dto clients receive.
-   */
   private Message mapToResponseMessage(chat.model.Message storedMessage) {
 
     Instant timestamp = storedMessage.getTimestamp();
@@ -154,10 +137,6 @@ public class ChatServiceImpl implements ChatService {
     return responseMessage;
   }
 
-  /**
-   * Renders the send time as the ISO-8601 string clients receive; messages persisted before
-   * timestamps existed have none.
-   */
   private static String toDateString(Instant timestamp) {
 
     if (timestamp == null) {

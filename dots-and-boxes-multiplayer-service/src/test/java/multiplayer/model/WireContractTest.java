@@ -85,13 +85,6 @@ class WireContractTest {
 
   private final ObjectMapper objectMapper = new ObjectMapper();
 
-  /**
-   * Builds a composite game-user key over the given game and user ids.
-   *
-   * @param gameId the identifier of the game
-   * @param userId the identifier of the user
-   * @return the composite key under test
-   */
   private static GameUserId compositeId(String gameId, String userId) {
 
     GameUserId compositeId = new GameUserId();

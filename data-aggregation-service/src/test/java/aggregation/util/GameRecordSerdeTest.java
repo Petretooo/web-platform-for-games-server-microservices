@@ -88,9 +88,6 @@ class GameRecordSerdeTest {
     assertThat(gameRecordSerde).isNotNull();
   }
 
-  /**
-   * Builds a fully populated game record.
-   */
   private static GameRecord gameRecord() {
 
     GameRecord gameRecord = new GameRecord();

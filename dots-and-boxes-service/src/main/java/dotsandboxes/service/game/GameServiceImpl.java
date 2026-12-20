@@ -200,11 +200,6 @@ public class GameServiceImpl implements GameService {
     return this.gameRepository.findAll();
   }
 
-  /**
-   * Wires the four edges of every box to the dots of the board and stores them.
-   *
-   * @param boxes the box nodes of the game
-   */
   private void createEdges(List<Box> boxes) {
 
     List<Dot> dots = dotRepository.findAll();
@@ -219,14 +214,6 @@ public class GameServiceImpl implements GameService {
     edgeRepository.saveAll(edges);
   }
 
-  /**
-   * Builds the top, bottom, left and right edge of one box, wired to the four dots encoded in its
-   * name.
-   *
-   * @param box the box whose edges are built
-   * @param dots every dot of the board
-   * @return the four edges of the box, in top, bottom, left, right order
-   */
   private List<Edge> createBoxEdges(Box box, List<Dot> dots) {
 
     String boxName = box.getBoxName();
@@ -254,15 +241,6 @@ public class GameServiceImpl implements GameService {
     return boxEdges;
   }
 
-  /**
-   * Builds one undrawn edge of a box between two dots.
-   *
-   * @param box the box the edge bounds
-   * @param fromDot the dot the edge starts at
-   * @param toDot the dot the edge ends at
-   * @param order the render order of the edge
-   * @return the built edge, not yet stored
-   */
   private Edge createEdge(Box box, Dot fromDot, Dot toDot, int order) {
 
     Edge edge = new Edge();
@@ -275,14 +253,6 @@ public class GameServiceImpl implements GameService {
     return edge;
   }
 
-  /**
-   * Finds the board dot addressed by the given axis coordinates.
-   *
-   * @param dots every dot of the board
-   * @param xAxis the column coordinate (letter) of the dot
-   * @param yAxis the row coordinate (number) of the dot
-   * @return the dot with the given coordinates
-   */
   private Dot findDot(List<Dot> dots, char xAxis, char yAxis) {
 
     String xAxisLetter = String.valueOf(xAxis);
@@ -294,13 +264,6 @@ public class GameServiceImpl implements GameService {
         .orElseThrow();
   }
 
-  /**
-   * Creates one box node per board box of the game and hangs them off the game with the
-   * {@code HAS_BOX} relationship.
-   *
-   * @param game the game whose board is materialised
-   * @return the stored box nodes of the game
-   */
   private List<Box> createBoxes(Game game) {
 
     List<Box> boxes = new ArrayList<>();
@@ -327,15 +290,6 @@ public class GameServiceImpl implements GameService {
     return storedBoxes;
   }
 
-  /**
-   * Builds the name of the box at the given board position: its four corner dots in top-left,
-   * top-right, bottom-left, bottom-right order — the convention the render order and the clients
-   * expect.
-   *
-   * @param column the zero-based column index of the box
-   * @param row the zero-based row index of the box
-   * @return the name encoding the four corner dots of the box
-   */
   private String buildBoxName(int column, int row) {
 
     return dotName(column, row)
@@ -344,25 +298,12 @@ public class GameServiceImpl implements GameService {
         + dotName(column + 1, row + 1);
   }
 
-  /**
-   * Builds the name of the dot at the given board position.
-   *
-   * @param column the zero-based column index of the dot
-   * @param row the zero-based row index of the dot
-   * @return the letter and number of the dot
-   */
   private String dotName(int column, int row) {
 
     return String.valueOf((char) (FIRST_COLUMN_LETTER + column)) + (row + 1);
   }
 
-  /**
-   * Stores one empty game and returns it.
-   *
-   * @return the stored game
-   */
   private Game saveGame() {
-
     Game game = new Game();
     game.setId(UUID.randomUUID().toString());
     this.gameRepository.save(game);

@@ -135,11 +135,6 @@ public class KafkaStreamsConfig {
     }
   }
 
-  /**
-   * Sends one status record carrying the given status.
-   *
-   * @param status the SUCCESS/FAILURE status
-   */
   private void sendStatusRecord(String status) {
 
     GameRecord statusRecord = new GameRecord();

@@ -62,25 +62,11 @@ public class StatsServiceImpl implements StatsService {
     return calculatePopularity(retrievedStats);
   }
 
-  /**
-   * Maps persisted rows to their dtos.
-   *
-   * @param storedStats the rows to map
-   * @return the dto of every row
-   */
   private List<StatsDto> mapToStatsDtos(List<Stats> storedStats) {
 
     List<StatsDto> retrievedStats = storedStats.stream().map(this::mapToStatsDto).toList();
     return retrievedStats;
   }
-
-  /**
-   * Groups the dtos by title and mode and sums the popularity counters into one dto per group,
-   * keeping the insertion order of titles and modes.
-   *
-   * @param retrievedStats the dtos mapped from the persisted rows
-   * @return one dto per title-and-mode group carrying the summed popularity
-   */
   private List<StatsDto> calculatePopularity(List<StatsDto> retrievedStats) {
 
     Map<String, List<StatsDto>> groupedByTitle =
@@ -92,12 +78,6 @@ public class StatsServiceImpl implements StatsService {
     return calculatedStats;
   }
 
-  /**
-   * Sums the popularity of every mode group of one title.
-   *
-   * @param titleStats the dtos of one title
-   * @param calculatedStats the accumulator collecting the summed dtos
-   */
   private void calculateStatsForMode(List<StatsDto> titleStats, List<StatsDto> calculatedStats) {
 
     Map<String, List<StatsDto>> groupedByMode =
@@ -105,12 +85,6 @@ public class StatsServiceImpl implements StatsService {
     groupedByMode.forEach((mode, modeStats) -> sumPopularity(modeStats, calculatedStats));
   }
 
-  /**
-   * Sums the popularity counters of one mode group into its first dto and collects it.
-   *
-   * @param modeStats the dtos of one title-and-mode group
-   * @param calculatedStats the accumulator collecting the summed dtos
-   */
   private void sumPopularity(List<StatsDto> modeStats, List<StatsDto> calculatedStats) {
 
     boolean modeStatsPresent = !modeStats.isEmpty();
@@ -126,12 +100,6 @@ public class StatsServiceImpl implements StatsService {
     calculatedStats.add(firstStats);
   }
 
-  /**
-   * Maps one persisted row to its dto.
-   *
-   * @param stats the row to map
-   * @return the dto carrying the title, mode and popularity counter of the row
-   */
   private StatsDto mapToStatsDto(Stats stats) {
 
     StatsDto dto = new StatsDto();

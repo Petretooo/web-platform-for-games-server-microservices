@@ -206,27 +206,12 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
     return result;
   }
 
-  /**
-   * Checks whether a player is one of the two players of a room.
-   *
-   * @param playerId the user id occupying the room slot, if any
-   * @param senderId the user id of the sender to check
-   * @return true when the sender plays in the room
-   */
   private boolean isRoomPlayer(String playerId, String senderId) {
 
     boolean slotTaken = playerId != null;
     boolean samePlayer = slotTaken && playerId.equalsIgnoreCase(senderId);
     return samePlayer;
   }
-
-  /**
-   * Counts how often a mark occurs on the board string.
-   *
-   * @param board the board to count the marks on
-   * @param mark the mark to count
-   * @return the number of occurrences of the mark
-   */
   private long countMark(String board, char mark) {
 
     long count = 0;
@@ -239,12 +224,6 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
     return count;
   }
 
-  /**
-   * Renders the board string as the wire squares list: empty squares become null entries.
-   *
-   * @param board the board to render
-   * @return the squares list carrying the mark of every square
-   */
   private List<String> toSquares(String board) {
 
     List<String> squares = new ArrayList<>(board.length());

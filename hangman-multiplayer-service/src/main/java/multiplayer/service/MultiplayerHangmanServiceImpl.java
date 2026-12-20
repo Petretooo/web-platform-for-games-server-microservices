@@ -93,12 +93,6 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     return message;
   }
 
-  /**
-   * Loads the room of the try from the hangman game service.
-   *
-   * @param gameRoomId the id of the room to load
-   * @return the room carrying the current game state
-   */
   private GameRoomInfoDto fetchRoom(String gameRoomId) {
 
     GameRoomInfoDto room;
@@ -112,13 +106,6 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     return room;
   }
 
-  /**
-   * Posts the try to the hangman game service and returns its check result.
-   *
-   * @param room the room carrying the current game state
-   * @param message the try received from a client
-   * @return the game check result of the try
-   */
   private GameRoomResultsDto postCheckGame(GameRoomInfoDto room, GameRoomTryDto message) {
 
     GameRoomDto gameRoomDto = new GameRoomDto();
@@ -136,12 +123,6 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     return resultsDto;
   }
 
-  /**
-   * Assigns a joining sender to a lobby slot: the sender's own slot is refreshed on re-join, an
-   * empty slot is taken, and a join to a full room is ignored.
-   *
-   * @param message the lobby message carrying the joining sender
-   */
   private void assignJoinSlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -179,11 +160,6 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     // The room is already full: the join is ignored.
   }
 
-  /**
-   * Marks a ready sender's lobby slot as ready; a sender occupying no slot cannot mark readiness.
-   *
-   * @param message the lobby message carrying the ready sender
-   */
   private void assignReadySlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -204,12 +180,6 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     }
   }
 
-  /**
-   * Checks whether a lobby slot is free: its username is absent or blank.
-   *
-   * @param slotUsername the username currently occupying the slot, if any
-   * @return true when the slot can take a joining sender
-   */
   private boolean isSlotFree(String slotUsername) {
 
     boolean slotUsernameAbsent = slotUsername == null;

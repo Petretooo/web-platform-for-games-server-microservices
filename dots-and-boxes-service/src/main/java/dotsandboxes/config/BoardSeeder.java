@@ -56,12 +56,6 @@ public class BoardSeeder implements ApplicationRunner {
     }
   }
 
-  /**
-   * Seeds one dot of the grid when no dot is stored under its coordinates yet.
-   *
-   * @param column the zero-based column index of the dot
-   * @param row the zero-based row index of the dot
-   */
   private void seedDot(int column, int row) {
 
     String xAxis = String.valueOf((char) (FIRST_COLUMN_LETTER + column));

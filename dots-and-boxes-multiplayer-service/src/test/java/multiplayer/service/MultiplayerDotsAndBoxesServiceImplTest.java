@@ -345,17 +345,6 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
   }
 
-  /**
-   * Builds a lobby message with the sender and the two slot occupants.
-   *
-   * @param senderUsername the username of the message's sender
-   * @param senderStatus the status the sender requests
-   * @param firstUserUsername the username occupying the first slot, if any
-   * @param secondUserUsername the username occupying the second slot, if any
-   * @param firstUserStatus the status of the first slot's occupant
-   * @param secondUserStatus the status of the second slot's occupant
-   * @return the lobby message under test
-   */
   private static LobbyDto lobbyMessage(
       String senderUsername,
       String senderStatus,
@@ -374,12 +363,6 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     return message;
   }
 
-  /**
-   * Builds a room carrying the given first user.
-   *
-   * @param firstUser the id of the room's first user
-   * @return the room under test
-   */
   private static GameRoom roomWithFirstUser(String firstUser) {
 
     GameRoom room = new GameRoom();
@@ -387,12 +370,6 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     return room;
   }
 
-  /**
-   * Builds a game try carrying the given message payload.
-   *
-   * @param message the try payload, null for lobby-only messages
-   * @return the game try under test
-   */
   private static DotsAndBoxesDto tryMessage(String message) {
 
     DotsAndBoxesDto messageDto = new DotsAndBoxesDto();
@@ -400,11 +377,6 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     return messageDto;
   }
 
-  /**
-   * Builds a decided game-check result.
-   *
-   * @return the game check result under test
-   */
   private static DotsAndBoxesResultDto decidedCheckResult() {
 
     DotsAndBoxesResultDto resultsDto = new DotsAndBoxesResultDto();

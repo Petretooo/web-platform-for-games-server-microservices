@@ -310,12 +310,6 @@ public class GameRoomServiceImplTest {
     verify(gameRoomRepository).save(gameRoom);
   }
 
-  /**
-   * Reads the player ids of the membership of a game.
-   *
-   * @param game the game whose membership is read
-   * @return the set of player ids
-   */
   private Set<String> playerIds(Game game) {
 
     return game.getPlayers().stream().map(Player::getUserId).collect(Collectors.toSet());

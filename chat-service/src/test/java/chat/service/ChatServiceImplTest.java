@@ -196,9 +196,6 @@ class ChatServiceImplTest {
     verify(messageRepository).deleteByRoomId(ROOM_ID);
   }
 
-  /**
-   * Builds an incoming dto message carrying the given chat room status.
-   */
   private static Message incomingMessage(GameRoomStatus status) {
 
     Message message = new Message();
@@ -209,9 +206,6 @@ class ChatServiceImplTest {
     return message;
   }
 
-  /**
-   * Builds a message as persisted in MongoDB, with the given send time.
-   */
   private static chat.model.Message persistedMessage(Instant timestamp) {
 
     chat.model.Message storedMessage = new chat.model.Message();

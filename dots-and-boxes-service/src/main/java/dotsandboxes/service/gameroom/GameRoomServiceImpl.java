@@ -380,15 +380,6 @@ public class GameRoomServiceImpl implements GameRoomService {
     return gameDetailsDto;
   }
 
-  /**
-   * Removes the {@code HAS_MEMBER} relationship of the leaving player explicitly. The old leave
-   * code called {@code game.getUsers().remove(user)} — removing a dto User from a
-   * {@code Set<GameUser>} is a type mismatch that is always a no-op — so the membership leaked
-   * forever (P1 fix).
-   *
-   * @param gameRoom the room the player leaves
-   * @param user the player leaving
-   */
   private void removePlayerFromGame(GameRoom gameRoom, User user) {
 
     Game game = gameRoom.getGame();
@@ -411,12 +402,6 @@ public class GameRoomServiceImpl implements GameRoomService {
     this.gameRepository.deleteMembership(game.getId(), user.getUserId());
   }
 
-  /**
-   * Reads one user from the user service; any failure is reported as a user-service error.
-   *
-   * @param userId the id of the user to read
-   * @return the user with the given id
-   */
   private User fetchUser(String userId) {
 
     try {
@@ -426,29 +411,11 @@ public class GameRoomServiceImpl implements GameRoomService {
     }
   }
 
-  /**
-   * Tells whether the given player id belongs to the given room slot.
-   *
-   * @param playerId the id recorded in the room slot, null when the slot is free
-   * @param userId the id of the player to check
-   * @return true when the slot is taken by this player
-   */
   private boolean isPlayer(String playerId, String userId) {
 
     return playerId != null && playerId.equalsIgnoreCase(userId);
   }
 
-  /**
-   * Walks the 6×6 board in render order and maps every edge to its client DTO: the top and left
-   * edges of each box first, the right edges on the last column, and the bottom edges after the
-   * whole board — the render order the clients expect.
-   *
-   * @param edgesByGame every edge of the game
-   * @param boxDetailsDtos the box details of the game, in box order
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the edges of the board, sorted by their render order
-   */
   private List<EdgeDetailsDto> mapEdges(
       List<Edge> edgesByGame,
       List<BoxDetailsDto> boxDetailsDtos,
@@ -541,15 +508,6 @@ public class GameRoomServiceImpl implements GameRoomService {
     return edges.stream().sorted(Comparator.comparingInt(EdgeDetailsDto::getOrderEdge)).toList();
   }
 
-  /**
-   * Maps one edge to its client DTO, colored after its owner.
-   *
-   * @param edge the edge to map
-   * @param orderEdge the render order of the edge
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the edge details of the edge
-   */
   private EdgeDetailsDto mapToEdgeDetailsDto(
       Edge edge, int orderEdge, String firstPlayerId, String secondPlayerId) {
 
@@ -566,14 +524,6 @@ public class GameRoomServiceImpl implements GameRoomService {
     return edgeDetailsDto;
   }
 
-  /**
-   * Maps one box to its client DTO, colored after its owner.
-   *
-   * @param box the box to map
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the box details of the box
-   */
   private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
 
     BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
@@ -581,21 +531,12 @@ public class GameRoomServiceImpl implements GameRoomService {
     boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
     boxDetailsDto.setOrderBox(box.getOrderBox());
     boxDetailsDto.setUserId(box.getUserId());
-
     String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
     boxDetailsDto.setBoxColor(boxColor);
 
     return boxDetailsDto;
   }
 
-  /**
-   * Picks the render color of an edge after its owner.
-   *
-   * @param userId the id of the player who drew the edge, null while undrawn
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the render color of the edge
-   */
   private String resolveEdgeColor(String userId, String firstPlayerId, String secondPlayerId) {
 
     if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
@@ -607,14 +548,6 @@ public class GameRoomServiceImpl implements GameRoomService {
     return EDGE_WHITE_SMOKE_COLOR_DEFAULT;
   }
 
-  /**
-   * Picks the render color of a box after its owner.
-   *
-   * @param userId the id of the player owning the box, null while unowned
-   * @param firstPlayerId the id of the first player
-   * @param secondPlayerId the id of the second player
-   * @return the render color of the box
-   */
   private String resolveBoxColor(String userId, String firstPlayerId, String secondPlayerId) {
 
     if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {

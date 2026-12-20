@@ -93,12 +93,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return message;
   }
 
-  /**
-   * Loads the room of the try from the dots-and-boxes game service.
-   *
-   * @param gameRoomId the id of the room to load
-   * @return the room carrying the current game state
-   */
   private GameRoom fetchRoom(String gameRoomId) {
 
     GameRoom room;
@@ -110,12 +104,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return room;
   }
 
-  /**
-   * Builds the result answering a lobby-only message: the room's first user receives it back.
-   *
-   * @param room the room the message was sent to
-   * @return the result carrying the first user as sender
-   */
   private DotsAndBoxesResultDto resultWithoutTry(GameRoom room) {
 
     DotsAndBoxesResultDto resultsDto = new DotsAndBoxesResultDto();
@@ -123,13 +111,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return resultsDto;
   }
 
-  /**
-   * Posts the try to the dots-and-boxes game service and returns its check result.
-   *
-   * @param room the room carrying the current game state
-   * @param message the try received from a client
-   * @return the game check result of the try
-   */
   private DotsAndBoxesResultDto postCheckGame(GameRoom room, DotsAndBoxesDto message) {
 
     DotsAndBoxesTryDto tryDto = new DotsAndBoxesTryDto();
@@ -147,12 +128,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return resultsDto;
   }
 
-  /**
-   * Assigns a joining sender to a lobby slot: the sender's own slot is refreshed on re-join, an
-   * empty slot is taken, and a join to a full room is ignored.
-   *
-   * @param message the lobby message carrying the joining sender
-   */
   private void assignJoinSlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -190,11 +165,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     // The room is already full: the join is ignored.
   }
 
-  /**
-   * Marks a ready sender's lobby slot as ready; a sender occupying no slot cannot mark readiness.
-   *
-   * @param message the lobby message carrying the ready sender
-   */
   private void assignReadySlot(LobbyDto message) {
 
     String senderUsername = message.getSenderUsername();
@@ -215,12 +185,6 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     }
   }
 
-  /**
-   * Checks whether a lobby slot is free: its username is absent or blank.
-   *
-   * @param slotUsername the username currently occupying the slot, if any
-   * @return true when the slot can take a joining sender
-   */
   private boolean isSlotFree(String slotUsername) {
 
     boolean slotUsernameAbsent = slotUsername == null;

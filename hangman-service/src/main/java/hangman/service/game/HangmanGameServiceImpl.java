@@ -12,6 +12,7 @@ import hangman.service.word.WordService;
 import hangman.util.CharacterNotFoundException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -113,17 +114,46 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public HangmanGame enterCharacter(String id, String letter) {
 
+    // GAME-05: a guess is exactly one letter. Null, empty, multi-character and
+    // non-letter guesses are rejected (mapped to 400 by the API advice)
+    // instead of crashing on charAt(0) or silently using only the first char.
+    if (letter == null || letter.length() != 1) {
+      throw new IllegalArgumentException("letter must be a single character");
+    }
+    char normalizedLetter = Character.toUpperCase(letter.charAt(0));
+    boolean letterInRange = normalizedLetter >= FIRST_LETTER && normalizedLetter <= LAST_LETTER;
+    if (!letterInRange) {
+      throw new IllegalArgumentException("letter must be between A and Z");
+    }
+    String normalized = String.valueOf(normalizedLetter);
+
     HangmanGame game = gameDao.get(id);
 
-    boolean letterInRange = letter.charAt(0) >= FIRST_LETTER && letter.charAt(0) <= LAST_LETTER;
-    if (letterInRange) {
-      Symbol character = new Symbol();
-      character.setLetter(letter.charAt(0));
-      game.getCharacters().add(character);
-      alphabetService.saveCharacterWithUsed(game.getId(), character, game.getCharacters());
-
-      checkCharacterInWord(game, letter);
+    // GAME-06: guesses are idempotent. A letter already tried (case-insensitively,
+    // after normalization) changes nothing - in particular a repeated wrong
+    // guess consumes at most one try - and a finished game accepts no more.
+    boolean alreadyTried =
+        game.getCharacters() != null
+            && game.getCharacters().stream()
+                .anyMatch(tried -> tried.getLetter() == normalizedLetter);
+    boolean terminal =
+        game.getNumberTries() <= 0
+            || (game.getCurrentWord() != null
+                && game.getHiddenWord() != null
+                && game.getCurrentWord().contentEquals(new String(game.getHiddenWord())));
+    if (alreadyTried || terminal) {
+      return game;
     }
+
+    if (game.getCharacters() == null) {
+      game.setCharacters(new HashSet<>());
+    }
+    Symbol character = new Symbol();
+    character.setLetter(normalizedLetter);
+    game.getCharacters().add(character);
+    alphabetService.saveCharacterWithUsed(game.getId(), character, game.getCharacters());
+
+    checkCharacterInWord(game, normalized);
 
     return game;
   }
@@ -213,12 +243,16 @@ public class HangmanGameServiceImpl implements HangmanGameService {
 
   private HangmanGame newGame(String word) {
 
+    // GAME-05: normalize dictionary/custom words to uppercase A-Z and reject
+    // empty or non-letter words before any substring/hidden-word work.
+    String normalizedWord = normalizeWord(word);
+
     HangmanGame game = new HangmanGame();
     game.setCharacters(new HashSet<Symbol>());
     game.setNumberTries(INITIAL_TRIES);
-    game.setCurrentWord(word);
+    game.setCurrentWord(normalizedWord);
 
-    char[] hidden = buildHiddenWord(word);
+    char[] hidden = buildHiddenWord(normalizedWord);
     game.setHiddenWord(hidden);
     game.setUsers(new HashSet<HangmanGameUser>());
 
@@ -241,6 +275,24 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     enterCharacter(game.getId(), lastLetter);
 
     return game;
+  }
+
+  private static String normalizeWord(String word) {
+
+    if (word == null || word.isBlank()) {
+      throw new IllegalArgumentException("word must not be empty");
+    }
+    String normalized = word.trim().toUpperCase(Locale.ROOT);
+    boolean lettersAndSpacesOnly =
+        normalized
+            .chars()
+            .allMatch(letter -> letter == ' ' || (letter >= FIRST_LETTER && letter <= LAST_LETTER));
+    boolean hasLetter =
+        normalized.chars().anyMatch(letter -> letter >= FIRST_LETTER && letter <= LAST_LETTER);
+    if (!lettersAndSpacesOnly || !hasLetter) {
+      throw new IllegalArgumentException("word must contain only letters A-Z and spaces");
+    }
+    return normalized;
   }
 
   private char[] buildHiddenWord(String word) {

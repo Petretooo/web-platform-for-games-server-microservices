@@ -56,8 +56,21 @@ public class WordServiceImpl implements WordService {
   @Override
   public Word saveWord(String word, int levelDif) {
 
+    // GAME-05: dictionary entries are normalized to uppercase A-Z and empty
+    // or non-letter words are rejected before they can reach a new game.
+    if (word == null || word.isBlank()) {
+      throw new IllegalArgumentException("word must not be empty");
+    }
+    String normalized = word.trim().toUpperCase(java.util.Locale.ROOT);
+    boolean lettersAndSpacesOnly =
+        normalized.chars().allMatch(letter -> letter == ' ' || (letter >= 'A' && letter <= 'Z'));
+    boolean hasLetter = normalized.chars().anyMatch(letter -> letter >= 'A' && letter <= 'Z');
+    if (!lettersAndSpacesOnly || !hasLetter) {
+      throw new IllegalArgumentException("word must contain only letters A-Z and spaces");
+    }
+
     Word savedWord = new Word();
-    savedWord.setWordName(word);
+    savedWord.setWordName(normalized);
     savedWord.setLevelDifficulty(levelDif);
 
     return wordDao.save(savedWord);

@@ -105,7 +105,7 @@ class HangmanGameServiceImplTest {
   }
 
   @Test
-  void shouldIgnoreLetterOutsideTheRange() {
+  void shouldNormalizeLowercaseLetter() {
 
     HangmanGame game = gameWithWord(WORD_APPLE);
 
@@ -114,8 +114,95 @@ class HangmanGameServiceImplTest {
     HangmanGame result = gameService.enterCharacter(GAME_ID, LOWERCASE_P);
 
     assertNotNull(result);
+    assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
+  }
+
+  @Test
+  void shouldConsumeOnlyOneTryForRepeatedWrongGuess() {
+
+    HangmanGame game = gameWithWord(WORD_APPLE);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    gameService.enterCharacter(GAME_ID, LETTER_Q);
+    gameService.enterCharacter(GAME_ID, LETTER_Q);
+    gameService.enterCharacter(GAME_ID, "q"); // same letter, different case
+
+    assertEquals(INITIAL_TRIES - 1, game.getNumberTries());
+    assertEquals(1, game.getCharacters().size());
+  }
+
+  @Test
+  void shouldIgnoreRepeatedCorrectGuess() {
+
+    HangmanGame game = gameWithWord(WORD_APPLE);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    gameService.enterCharacter(GAME_ID, LETTER_P);
+    gameService.enterCharacter(GAME_ID, LETTER_P);
+
+    assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
+    assertEquals(1, game.getCharacters().size());
+    assertEquals(INITIAL_TRIES, game.getNumberTries());
+  }
+
+  @Test
+  void shouldIgnoreGuessesAfterGameFinished() {
+
+    HangmanGame game = gameWithWord(WORD_APPLE);
+    game.setNumberTries(0);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    gameService.enterCharacter(GAME_ID, LETTER_P);
+
     assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
     assertTrue(game.getCharacters().isEmpty());
+  }
+
+  @Test
+  void shouldRejectInvalidGuesses() {
+
+    HangmanGame game = gameWithWord(WORD_APPLE);
+
+    when(gameDao.get(GAME_ID)).thenReturn(game);
+
+    String[] invalidGuesses = {null, "", "PP", "1", " "};
+    for (String invalidGuess : invalidGuesses) {
+      org.junit.jupiter.api.Assertions.assertThrows(
+          IllegalArgumentException.class, () -> gameService.enterCharacter(GAME_ID, invalidGuess));
+    }
+    assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
+    assertTrue(game.getCharacters().isEmpty());
+  }
+
+  @Test
+  void shouldRejectInvalidWords() {
+
+    String[] invalidWords = {null, "", " ", "APPLE1", "APPLE!"};
+    for (String invalidWord : invalidWords) {
+      org.junit.jupiter.api.Assertions.assertThrows(
+          IllegalArgumentException.class,
+          () -> gameService.createGameWithWord(firstUser(), invalidWord));
+    }
+  }
+
+  @Test
+  void shouldNormalizeLowercaseWord() {
+
+    when(gameRepository.save(any(HangmanGame.class)))
+        .thenAnswer(invocation -> {
+          HangmanGame saved = invocation.getArgument(0);
+          saved.setId(GAME_ID);
+          return saved;
+        });
+    when(gameDao.get(GAME_ID)).thenReturn(gameWithWord(WORD_APPLE));
+
+    HangmanGame result = gameService.createGameWithWord(firstUser(), "apple");
+
+    assertNotNull(result);
+    assertEquals(WORD_APPLE, result.getCurrentWord());
   }
 
   @Test

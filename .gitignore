@@ -16,3 +16,5 @@
 # OS files
 .DS_Store
 Thumbs.db
+# BAS-01 baseline run outputs (script + baseline.md are committed)
+docs/baseline/*/logs/

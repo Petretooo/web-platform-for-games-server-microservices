@@ -92,6 +92,12 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       return result;
     }
 
+    boolean roomInactive = !persistedRoom.isActive();
+    if (roomInactive) {
+      result.setTryAgain(true); // room closed (won, drawn, abandoned or expired) - rejected
+      return result;
+    }
+
     String firstUserId = persistedRoom.getFirstUser();
     String secondUserId = persistedRoom.getSecondUser();
 
@@ -117,6 +123,15 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       return result;
     }
 
+    boolean gameCompleted =
+        game.getWinnerUsername() != null
+            || isBoardFull(game.getBoard())
+            || hasWinningLine(game.getBoard().toCharArray());
+    if (gameCompleted) {
+      result.setTryAgain(true); // terminal result already recorded - move rejected
+      return result;
+    }
+
     // P1 fix: turn enforcement. X (the first player, per the X/O symbols assigned at room
     // creation) always starts and turns alternate; the expected player is derived from the
     // SERVER-side board, so it cannot be gamed by the client.
@@ -133,13 +148,20 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
 
     String rawSquare = message.getMessage();
 
-    boolean malformedMove = rawSquare == null || !rawSquare.trim().matches(SQUARE_PATTERN);
+    boolean malformedMove =
+        rawSquare == null || rawSquare.isBlank() || !rawSquare.trim().matches(SQUARE_PATTERN);
     if (malformedMove) {
       result.setTryAgain(true); // malformed move - move rejected
       return result;
     }
 
     int squareIndex = Integer.parseInt(rawSquare.trim());
+
+    boolean squareOutOfRange = squareIndex < 0 || squareIndex >= BOARD_SIZE;
+    if (squareOutOfRange) {
+      result.setTryAgain(true); // square outside the board - move rejected
+      return result;
+    }
 
     char[] board = game.getBoard().toCharArray();
 
@@ -196,6 +218,24 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
     return board.chars().filter(squareMark -> squareMark == mark).count();
   }
 
+  private boolean isBoardFull(String board) {
+    return board.chars().noneMatch(squareMark -> squareMark == EMPTY_SQUARE);
+  }
+
+  private boolean hasWinningLine(char[] board) {
+    for (int[] winnerPositions : WINNER_LINES) {
+      char first = board[winnerPositions[0]];
+      boolean lineComplete =
+          first != EMPTY_SQUARE
+              && first == board[winnerPositions[1]]
+              && first == board[winnerPositions[2]];
+      if (lineComplete) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private List<String> toSquares(String board) {
     return board
         .chars()
@@ -217,6 +257,7 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
 
     List<String> board = result.getSquares();
 
+    boolean hasWinner = false;
     for (int[] winnerPositions : WINNER_LINES) {
       boolean lineComplete =
           checkLine(board, winnerPositions, 0, 1)
@@ -225,10 +266,12 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       if (lineComplete) {
         result.setWinnerId(senderId);
         result.setLoserId(competitorId);
+        hasWinner = true;
       }
     }
 
-    boolean boardFull = checkDraw(board);
+    // A ninth-move win is a win only: a full board with a winner is not a draw.
+    boolean boardFull = !hasWinner && checkDraw(board);
     if (boardFull) {
       result.setDraw(true);
     }

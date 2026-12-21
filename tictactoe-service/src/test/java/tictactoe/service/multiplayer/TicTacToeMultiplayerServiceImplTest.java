@@ -175,6 +175,7 @@ class TicTacToeMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
 
     TicTacToeDto dto = new TicTacToeDto();
     dto.setSenderId(SECOND_USER_ID); // second player tries to move first
@@ -199,6 +200,7 @@ class TicTacToeMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
 
     TicTacToeDto dto = new TicTacToeDto();
     dto.setSenderId(FIRST_USER_ID);
@@ -222,6 +224,7 @@ class TicTacToeMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
 
     TicTacToeDto dto = new TicTacToeDto();
     dto.setSenderId("intruder");
@@ -233,5 +236,184 @@ class TicTacToeMultiplayerServiceImplTest {
 
     assertTrue(result.isTryAgain());
     assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
+  }
+
+  @Test
+  void shouldRejectOutOfRangeSquareNine() {
+
+    TicTacToeGame game = new TicTacToeGame(); // empty board -> X (first player) starts
+
+    TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+    gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+
+    TicTacToeDto dto = new TicTacToeDto();
+    dto.setSenderId(FIRST_USER_ID);
+    dto.setMessage("9"); // single digit, but outside 0..8 - must not index the board
+
+    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+    assertTrue(result.isTryAgain());
+    assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
+  }
+
+  @Test
+  void shouldRejectMalformedMovesWithoutChangingBoard() {
+
+    String[] malformedMoves = {"-1", "", " ", "abc", "10", " 9 ", null};
+
+    for (String malformedMove : malformedMoves) {
+      TicTacToeGame game = new TicTacToeGame();
+      game.setBoard("X.O......"); // one mark each -> back to X (first player)
+
+      TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+      gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+      gameRoom.setFirstUser(FIRST_USER_ID);
+      gameRoom.setSecondUser(SECOND_USER_ID);
+      gameRoom.setGame(game);
+      gameRoom.setActive(true);
+
+      TicTacToeDto dto = new TicTacToeDto();
+      dto.setSenderId(FIRST_USER_ID);
+      dto.setMessage(malformedMove);
+
+      when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+      TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+      assertTrue(result.isTryAgain(), "expected rejection for: " + malformedMove);
+      assertEquals("X.O......", game.getBoard()); // nothing applied
+    }
+  }
+
+  @Test
+  void shouldRejectMoveInInactiveRoom() {
+
+    TicTacToeGame game = new TicTacToeGame(); // empty board -> X (first player) starts
+
+    TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+    gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setActive(false); // closed room
+
+    TicTacToeDto dto = new TicTacToeDto();
+    dto.setSenderId(FIRST_USER_ID);
+    dto.setMessage("0");
+
+    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+    assertTrue(result.isTryAgain());
+    assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
+  }
+
+  @Test
+  void shouldRejectMoveAfterGameCompleted() {
+
+    TicTacToeGame game = new TicTacToeGame();
+    game.setBoard("XXX......"); // winning line already on the board
+    game.setWinnerUsername(FIRST_USER);
+
+    TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+    gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setActive(true);
+
+    TicTacToeDto dto = new TicTacToeDto();
+    dto.setSenderId(SECOND_USER_ID);
+    dto.setMessage("3");
+
+    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+    assertTrue(result.isTryAgain());
+    assertEquals("XXX......", game.getBoard()); // nothing applied
+  }
+
+  @Test
+  void shouldYieldWinOnlyOnNinthMoveWin() {
+
+    TicTacToeResultDto tictactoe = new TicTacToeResultDto();
+    // Full board, top row completed by the final move.
+    tictactoe.setSquares(
+        Arrays.asList(
+            FIRST_PLAYER_SYMBOL_X,
+            FIRST_PLAYER_SYMBOL_X,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O,
+            SECOND_PLAYER_SYMBOL_O,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O));
+
+    TicTacToeResultDto result =
+        ticTacToeMultiplayerService.checkWinner(tictactoe, FIRST_USER_ID, SECOND_USER_ID);
+
+    assertEquals(FIRST_USER_ID, result.getWinnerId());
+    assertEquals(SECOND_USER_ID, result.getLoserId());
+    assertEquals(false, result.isDraw());
+  }
+
+  @Test
+  void shouldYieldDrawOnlyOnFullBoardWithoutWinner() {
+
+    TicTacToeResultDto tictactoe = new TicTacToeResultDto();
+    tictactoe.setSquares(
+        Arrays.asList(
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O,
+            SECOND_PLAYER_SYMBOL_O,
+            FIRST_PLAYER_SYMBOL_X,
+            SECOND_PLAYER_SYMBOL_O));
+
+    TicTacToeResultDto result =
+        ticTacToeMultiplayerService.checkWinner(tictactoe, FIRST_USER_ID, SECOND_USER_ID);
+
+    assertEquals(null, result.getWinnerId());
+    assertEquals(null, result.getLoserId());
+    assertEquals(true, result.isDraw());
+  }
+
+  @Test
+  void shouldAcceptSquareEightWhenLegal() {
+
+    TicTacToeGame game = new TicTacToeGame();
+    game.setBoard("X.O......"); // one mark each -> back to X (first player)
+
+    TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
+    gameRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+
+    TicTacToeDto dto = new TicTacToeDto();
+    dto.setSenderId(FIRST_USER_ID);
+    dto.setMessage("8"); // last legal square
+
+    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+
+    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+
+    assertEquals("X.O.....X", game.getBoard());
+    assertEquals(FIRST_PLAYER_SYMBOL_X, result.getSquares().get(8));
   }
 }

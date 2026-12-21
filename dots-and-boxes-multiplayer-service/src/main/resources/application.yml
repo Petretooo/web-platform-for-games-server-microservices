@@ -13,6 +13,7 @@ platform:
     # P1: shared platform JWT secret - WebSocket handshake auth must verify the
     # same tokens api-gateway / security-service issue.
     jwtSecret: ${JWT_SECRET}
+    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:}
 
 eureka:
   client:
@@ -20,4 +21,3 @@ eureka:
       defaultZone: http://localhost:8761/eureka
     fetch-registry: true
     register-with-eureka: true
-    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:}

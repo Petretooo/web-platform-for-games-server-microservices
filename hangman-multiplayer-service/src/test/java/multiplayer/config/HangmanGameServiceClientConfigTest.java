@@ -27,7 +27,8 @@ class HangmanGameServiceClientConfigTest {
   @Test
   void testClientProxyIsCreatedFromTheBuilder() {
 
-    HangmanGameServiceClient client = config.hangmanGameServiceClient(RestClient.builder());
+    HangmanGameServiceClient client =
+        config.hangmanGameServiceClient(RestClient.builder(), "test-secret");
 
     assertThat(client).isNotNull();
   }

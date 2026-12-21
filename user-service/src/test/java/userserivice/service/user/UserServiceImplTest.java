@@ -70,6 +70,20 @@ class UserServiceImplTest {
   }
 
   @Test
+  void testCreateUserDiscardsClientSuppliedId() {
+
+    User incomingUser = newUser(USERNAME);
+    incomingUser.setUserId("client-chosen-id");
+    when(userRepository.save(incomingUser)).thenReturn(incomingUser);
+
+    userService.createUser(incomingUser);
+
+    ArgumentCaptor<User> savedUserCaptor = ArgumentCaptor.forClass(User.class);
+    verify(userRepository).save(savedUserCaptor.capture());
+    assertThat(savedUserCaptor.getValue().getUserId()).isNull();
+  }
+
+  @Test
   void testRemoveDeletesTheUserById() {
 
     userService.remove(USER_ID);

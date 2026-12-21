@@ -2,6 +2,7 @@ package multiplayer.config;
 
 import multiplayer.client.HangmanGameServiceClient;
 import multiplayer.client.UserServiceClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
@@ -44,8 +45,13 @@ public class HangmanGameServiceClientConfig {
    */
   @Bean
   public HangmanGameServiceClient hangmanGameServiceClient(
-      @LoadBalanced RestClient.Builder builder) {
-    RestClient restClient = builder.baseUrl(BASE_URL).build();
+      @LoadBalanced RestClient.Builder builder,
+      @Value("${platform.app.internalServiceSecret:}") String internalServiceSecret) {
+    RestClient restClient =
+        builder
+            .baseUrl(BASE_URL)
+            .defaultHeader("X-Internal-Service", internalServiceSecret)
+            .build();
     return HttpServiceProxyFactory.builder()
         .exchangeAdapter(RestClientAdapter.create(restClient))
         .build()

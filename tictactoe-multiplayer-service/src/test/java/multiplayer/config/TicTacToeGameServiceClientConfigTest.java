@@ -27,7 +27,8 @@ class TicTacToeGameServiceClientConfigTest {
   @Test
   void testClientProxyIsCreatedFromTheBuilder() {
 
-    TicTacToeGameServiceClient client = config.ticTacToeGameServiceClient(RestClient.builder());
+    TicTacToeGameServiceClient client =
+        config.ticTacToeGameServiceClient(RestClient.builder(), "test-secret");
 
     assertThat(client).isNotNull();
   }

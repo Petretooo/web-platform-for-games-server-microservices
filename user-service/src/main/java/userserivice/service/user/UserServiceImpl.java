@@ -37,6 +37,9 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public User createUser(User user) {
+    // SEC-06: ids are server-generated and roles are server-controlled; a caller must not
+    // choose either, even through the internal create path.
+    user.setUserId(null);
     user.setRoles(Set.of(new Role(RoleEnum.ROLE_USER)));
     return userRepository.save(user);
   }

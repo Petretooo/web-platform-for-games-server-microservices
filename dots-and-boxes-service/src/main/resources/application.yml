@@ -45,3 +45,5 @@ platform:
     # SEC-05: production enables the fail-closed secret guard; local is the default.
     env: ${APP_ENV:local}
     jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}
+    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:dev-internal-secret-change-me}
+    internalGuardPaths: /api/v1/multiplayer/dotsandboxes/checkgame

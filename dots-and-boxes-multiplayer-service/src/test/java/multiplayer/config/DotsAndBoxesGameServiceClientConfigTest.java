@@ -29,7 +29,7 @@ class DotsAndBoxesGameServiceClientConfigTest {
   void testClientProxyIsCreatedFromTheBuilder() {
 
     DotsAndBoxesGameServiceClient client =
-        config.dotsAndBoxesGameServiceClient(RestClient.builder());
+        config.dotsAndBoxesGameServiceClient(RestClient.builder(), "test-secret");
 
     assertThat(client).isNotNull();
   }

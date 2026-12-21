@@ -95,10 +95,9 @@
 		</dependency>
 		<!-- Sleuth/Zipkin removed: Spring Cloud Sleuth was removed in the 2026.0.x train. -->
 
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa</artifactId>
-		</dependency>
+		<!-- spring-boot-starter-data-jpa, hibernate-jpamodelgen, mysql-connector-j and
+		     postgresql removed (MIG-01): this module declares no JPA entity or repository
+		     and never opens a datasource; authentication delegates to user-service. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
@@ -122,19 +121,9 @@
 			<artifactId>spring-cloud-starter-loadbalancer</artifactId>
 		</dependency>
 
-		<dependency>
-			<!-- Boot 4: Kafka auto-configuration lives in spring-boot-kafka, pulled
-			     by the starter; a bare spring-kafka dependency creates no beans. -->
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-kafka</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.hibernate.orm</groupId>
-			<artifactId>hibernate-jpamodelgen</artifactId>
-		</dependency>
+		<!-- spring-boot-starter-kafka removed (MIG-01): no Kafka listener, producer or
+		     template in this module. -->
 
-		
-		
 		<!-- jjwt 0.13.0: 0.9.1 is EOL and fails at runtime on JDK 11+ (missing javax.xml.bind) -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
@@ -164,35 +153,12 @@
 			<optional>true</optional>
 		</dependency>
 		<dependency>
-			<groupId>com.mysql</groupId>
-			<artifactId>mysql-connector-j</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.postgresql</groupId>
-			<artifactId>postgresql</artifactId>
-		</dependency>
-		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.kafka</groupId>
-			<artifactId>spring-kafka-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.security</groupId>
-			<artifactId>spring-security-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-
+		<!-- spring-boot-starter-test is provided by the parent POM; spring-kafka-test and
+		     spring-security-test removed (MIG-01): no embedded-Kafka or MockMvc tests here. -->
 
 	</dependencies>
 </project>

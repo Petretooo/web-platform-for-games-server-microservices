@@ -11,19 +11,12 @@ import org.springframework.test.context.TestPropertySource;
 /**
  * Boots the security application context and verifies the core beans are wired.
  *
- * <p>The JDBC/JPA auto-configurations are excluded: the application.yml points at a MySQL
- * database that is not required for the authentication surface, and the module declares no JPA
- * entity, so the datasource is inert here.
+ * <p>No persistence auto-configurations are needed: this module declares no JPA entity or
+ * repository and opens no datasource (MIG-01 removed the unused data-jpa/MySQL/Postgres
+ * dependencies), so the context boots hermetically with only Eureka disabled.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(
-    properties = {
-      "eureka.client.enabled=false",
-      "spring.autoconfigure.exclude="
-          + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-          + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-          + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"
-    })
+@TestPropertySource(properties = "eureka.client.enabled=false")
 class SecurityApplicationTest {
 
   @Autowired private ApplicationContext applicationContext;

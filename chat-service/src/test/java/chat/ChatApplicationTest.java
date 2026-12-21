@@ -7,23 +7,43 @@ import chat.service.ChatService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Boots the production chat application on a random port to prove the real configuration —
- * STOMP endpoint, broker destinations, MongoDB repository and the shared JWT handshake
- * interceptor — assembles cleanly.
+ * Boots the chat application context and verifies the core beans are wired.
+ *
+ * <p>The run is hermetic: the MongoDB auto-configurations are excluded (Boot 4 package names)
+ * because the application.yml points at a MongoDB instance that is not up in the test
+ * environment, and the MongoDB repository the service needs is mocked.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestPropertySource(
+    properties = {
+      "eureka.client.enabled=false",
+      "spring.autoconfigure.exclude="
+          + "org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration,"
+          + "org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration"
+    })
 class ChatApplicationTest {
+
+  @MockitoBean private MessageRepository messageRepository;
 
   @Autowired private ChatService chatService;
 
-  @Autowired private MessageRepository messageRepository;
+  @Autowired private ApplicationContext applicationContext;
 
   @Test
-  void testApplicationContextAssemblesTheChatServiceWiring() {
+  void testApplicationContextStarts() {
+
+    assertThat(applicationContext).isNotNull();
+  }
+
+  @Test
+  void testCoreBeansAreWired() {
 
     assertThat(chatService).isNotNull();
-    assertThat(messageRepository).isNotNull();
+    assertThat(applicationContext.containsBean("chatServiceImpl")).isTrue();
   }
 }

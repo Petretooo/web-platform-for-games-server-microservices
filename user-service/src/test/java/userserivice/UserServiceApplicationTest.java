@@ -5,27 +5,48 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import userserivice.repository.user.UserRepository;
 import userserivice.service.user.UserService;
 
 /**
- * Boots the production user application on a random port with Eureka disabled to prove the real
- * configuration — MySQL datasource, Flyway migrations, JPA entities and the service wiring —
- * assembles cleanly.
+ * Boots the user application context and verifies the core beans are wired.
+ *
+ * <p>The run is hermetic: the JDBC/JPA auto-configurations are excluded (Boot 4 package names)
+ * because the application.yml points at a MySQL database that is not up in the test environment,
+ * and the JPA repository the service needs is mocked. Flyway is excluded too:
+ * spring-boot-starter-flyway would otherwise run migrations against the absent MySQL.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "eureka.client.enabled=false")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestPropertySource(
+    properties = {
+      "eureka.client.enabled=false",
+      "spring.autoconfigure.exclude="
+          + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+          + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+          + "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration,"
+          + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
+    })
 class UserServiceApplicationTest {
+
+  @MockitoBean private UserRepository userRepository;
 
   @Autowired private UserService userService;
 
-  @Autowired private UserRepository userRepository;
+  @Autowired private ApplicationContext applicationContext;
 
   @Test
-  void testApplicationContextAssemblesTheUserWiring() {
+  void testApplicationContextStarts() {
+
+    assertThat(applicationContext).isNotNull();
+  }
+
+  @Test
+  void testCoreBeansAreWired() {
 
     assertThat(userService).isNotNull();
-    assertThat(userRepository).isNotNull();
+    assertThat(applicationContext.containsBean("userServiceImpl")).isTrue();
   }
 }

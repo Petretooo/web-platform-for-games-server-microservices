@@ -15,10 +15,11 @@ import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
 /**
  * Boots the tic-tac-toe application context and verifies the core beans are wired.
  *
- * <p>The run is hermetic: the JDBC/JPA/Flyway auto-configurations are excluded because the
- * application.yml points at a MySQL database that is not up in the test environment, the three JPA
- * repositories the services need are mocked, and the Kafka listener is not auto-started because no
- * broker is up either.
+ * <p>The run is hermetic: the JDBC/JPA auto-configurations are excluded (Boot 4 package names)
+ * because the application.yml points at a MySQL database that is not up in the test environment,
+ * the three JPA repositories the services need are mocked, and the Kafka listener is not
+ * auto-started because no broker is up either. Flyway is excluded too:
+ * spring-boot-starter-flyway would otherwise run migrations against the absent MySQL.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(
@@ -26,10 +27,10 @@ import tictactoe.repository.gameuser.TicTacToeGameUserRepository;
       "eureka.client.enabled=false",
       "spring.kafka.listener.auto-startup=false",
       "spring.autoconfigure.exclude="
-          + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-          + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-          + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration,"
-          + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"
+          + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+          + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+          + "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration,"
+          + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
     })
 class TicTacToeApplicationTest {
 

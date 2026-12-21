@@ -109,19 +109,14 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(gameRoomId);
 
+    // GAME-07: resolve the room and the actor from authoritative state and
+    // reject missing/unknown players before dereferencing anything.
+    if (infoDto == null || message == null || message.getUserId() == null) {
+      return infoDto;
+    }
     User user = fetchUserById(message.getUserId());
-
-    String userId = user.getUserId();
-
-    RoomUserDto userDto = null;
-
-    boolean infoPresent = infoDto != null;
-    if (infoPresent) {
-      userDto =
-          Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-              .filter(player -> player.getUserId().equalsIgnoreCase(userId))
-              .findFirst()
-              .get();
+    if (user == null || user.getUserId() == null) {
+      return infoDto;
     }
 
     // GAME-03: do not apply a try to a closed (terminal) room.
@@ -131,10 +126,26 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       return infoDto;
     }
 
-    HangmanGame game = gameService.getGame(userDto.getGameInfo().getId());
+    // GAME-07: never trust a submitted game id - use the game attached to
+    // the actor's slot on the room entity.
+    HangmanGame game = gameForPlayer(room, user.getUserId());
+    if (game == null) {
+      return infoDto;
+    }
     gameService.enterCharacter(game.getId(), message.getMessage());
 
     return infoDto;
+  }
+
+  private HangmanGame gameForPlayer(HangmanGameRoom room, String userId) {
+
+    if (userId.equalsIgnoreCase(room.getFirstUserId())) {
+      return room.getFirstUserGame();
+    }
+    if (userId.equalsIgnoreCase(room.getSecondUserId())) {
+      return room.getSecondUserGame();
+    }
+    return null;
   }
 
   private GameRoomResultsDto resultGame(
@@ -149,8 +160,13 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       return null;
     }
 
-    HangmanGame userGame = gameService.getGame(userDto.getGameInfo().getId());
-    HangmanGame competitorGame = gameService.getGame(competitorDto.getGameInfo().getId());
+    // GAME-07: resolve both games from the room entity, not from the
+    // client-relayed game ids; a missing slot or game is a controlled null.
+    HangmanGame userGame = gameForPlayer(room, userDto.getUserId());
+    HangmanGame competitorGame = gameForPlayer(room, competitorDto.getUserId());
+    if (userGame == null || competitorGame == null) {
+      return null;
+    }
 
     MatchOutcome outcome = decideOutcome(userGame, competitorGame);
 

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -27,8 +26,6 @@ import hangman.service.gamestats.GameStatsService;
 import hangman.service.rank.RankService;
 import hangman.service.userstats.UserStatsService;
 import hangman.util.GameStatus;
-import hangman.util.UserServiceException;
-import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -104,15 +101,15 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
+    // GAME-07: resultGame resolves both games from the room entity, not the
+    // client-relayed game ids.
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(
+            roomWithPlayers(
+                USER_ID, userDto.getGameInfo(), COMPETITOR_ID, competitorDto.getGameInfo()));
     when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
         .thenReturn(new HangmanGameStats());
     when(userStatsService.update(any())).thenReturn(new UserStats());
-
-    // resultGame re-reads both games from the DB instead of trusting the client-relayed
-    // payload; stub the DB lookups with the same fixtures.
-    when(gameService.getGame(DRAW_USER_GAME_ID)).thenReturn(userDto.getGameInfo());
-    when(gameService.getGame(DRAW_COMPETITOR_GAME_ID)).thenReturn(competitorDto.getGameInfo());
 
     GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
 
@@ -135,15 +132,11 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
     when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
         .thenReturn(new HangmanGameStats());
     when(userStatsService.update(any())).thenReturn(new UserStats());
-
-    // resultGame re-reads both games from the DB instead of trusting the client-relayed
-    // payload; stub the DB lookups with the same fixtures.
-    when(gameService.getGame(WIN_USER_GAME_ID)).thenReturn(userGame);
-    when(gameService.getGame(WIN_COMPETITOR_GAME_ID)).thenReturn(competitorGame);
 
     GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
 
@@ -167,12 +160,9 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    HangmanGameRoom room = new HangmanGameRoom();
-    room.setActive(true);
+    HangmanGameRoom room = roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame);
 
     when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(room);
-    when(gameService.getGame(OUT_USER_GAME_ID)).thenReturn(userGame);
-    when(gameService.getGame(OUT_COMPETITOR_GAME_ID)).thenReturn(competitorGame);
     when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
         .thenReturn(new HangmanGameStats());
     when(userStatsService.update(any())).thenReturn(new UserStats());
@@ -227,9 +217,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
-    when(gameService.getGame(GAME_ID)).thenReturn(userGame);
-    when(gameService.getGame(COMPETITOR_GAME_ID)).thenReturn(competitorGame);
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
 
     GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
 
@@ -253,9 +242,9 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, game, COMPETITOR_ID, competitorGame));
     when(userServiceClient.findById(USER_ID)).thenReturn(user);
-    when(gameService.getGame(GAME_ID)).thenReturn(game);
 
     GameRoomInfoDto result = hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message);
 
@@ -264,14 +253,13 @@ class HangmanMultiplayerServiceImplTest {
   }
 
   @Test
-  void shouldThrowWhenMakeTryPlayerNotInRoom() {
+  void shouldRejectMakeTryWhenPlayerNotInRoom() {
 
     HangmanGame firstGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
     HangmanGame secondGame =
         game(COMPETITOR_GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
 
-    // The room filter in makeTry has no null guard, so both slots must be filled;
-    // neither player matches the sender, so findFirst().get() raises.
+    // Neither slot matches the sender: controlled rejection, no exception.
     GameRoomInfoDto infoDto =
         infoDtoWith(roomUserDto(COMPETITOR_ID, firstGame), roomUserDto(OTHER_USER_ID, secondGame));
 
@@ -282,30 +270,27 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(COMPETITOR_ID, firstGame, OTHER_USER_ID, secondGame));
     when(userServiceClient.findById(USER_ID)).thenReturn(user);
 
-    assertThrows(
-        NoSuchElementException.class,
-        () -> hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message));
+    GameRoomInfoDto result = hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message);
+
+    assertEquals(infoDto, result);
+    verify(gameService, org.mockito.Mockito.never()).enterCharacter(any(), any());
   }
 
   @Test
-  void shouldThrowUserServiceExceptionWhenUserFetchFails() {
+  void shouldRejectMakeTryWhenRoomMissing() {
 
     GameRoomTryDto message = new GameRoomTryDto();
     message.setUserId(USER_ID);
     message.setMessage(LETTER_A);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(null);
-    when(userServiceClient.findById(anyString()))
-        .thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
 
-    UserServiceException exception =
-        assertThrows(
-            UserServiceException.class,
-            () -> hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message));
-
-    assertEquals(USER_SERVICE_FAILURE, exception.getMessage());
+    assertNull(hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message));
+    verify(gameService, org.mockito.Mockito.never()).enterCharacter(any(), any());
   }
 
   @Test
@@ -334,6 +319,45 @@ class HangmanMultiplayerServiceImplTest {
     HangmanGameRoom room = new HangmanGameRoom();
     room.setActive(true);
     return room;
+  }
+
+  private HangmanGameRoom roomWithPlayers(
+      String firstUserId, HangmanGame firstGame, String secondUserId, HangmanGame secondGame) {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setActive(true);
+    room.setFirstUserId(firstUserId);
+    room.setFirstUserGame(firstGame);
+    room.setSecondUserId(secondUserId);
+    room.setSecondUserGame(secondGame);
+    return room;
+  }
+
+  @Test
+  void shouldNotApplyTryForForeignPlayer() {
+
+    HangmanGame game = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, game), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId("intruder");
+    message.setMessage(LETTER_A);
+
+    User intruder = user("intruder", "intruder@example.com", USER_PASSWORD, "intruder");
+
+    when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, game, COMPETITOR_ID, competitorGame));
+    when(userServiceClient.findById("intruder")).thenReturn(intruder);
+
+    GameRoomInfoDto result = hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message);
+
+    assertEquals(infoDto, result);
+    verify(gameService, org.mockito.Mockito.never()).enterCharacter(any(), any());
   }
 
   private HangmanGame drawUserGame() {

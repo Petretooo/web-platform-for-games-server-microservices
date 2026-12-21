@@ -167,8 +167,12 @@ public class MultiplayerHangmanApi {
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
+    if (user == null || user.getUserId() == null) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Player not found");
+    }
     String userId = user.getUserId();
-    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+    RoomUserDto userDto = requireRoomPlayer(infoDto, userId);
 
     return ResponseEntity.ok(userDto.getGameInfo());
   }
@@ -188,8 +192,12 @@ public class MultiplayerHangmanApi {
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
+    if (user == null || user.getUserId() == null) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Player not found");
+    }
     String userId = user.getUserId();
-    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+    RoomUserDto userDto = requireRoomPlayer(infoDto, userId);
 
     List<String> letters = gameService.getusedLettersArray(userDto.getGameInfo().getId());
 
@@ -213,8 +221,12 @@ public class MultiplayerHangmanApi {
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
+    if (user == null || user.getUserId() == null) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Player not found");
+    }
     String userId = user.getUserId();
-    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+    RoomUserDto userDto = requireRoomPlayer(infoDto, userId);
 
     gameService.enterCharacter(userDto.getGameInfo().getId(), letter);
   }
@@ -234,8 +246,12 @@ public class MultiplayerHangmanApi {
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
+    if (user == null || user.getUserId() == null) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Player not found");
+    }
     String userId = user.getUserId();
-    RoomUserDto userDto = findRoomPlayer(infoDto, userId);
+    RoomUserDto userDto = requireRoomPlayer(infoDto, userId);
 
     return ResponseEntity.ok(this.gameService.getUnusedCharacters(userDto.getGameInfo().getId()));
   }
@@ -319,13 +335,25 @@ public class MultiplayerHangmanApi {
 
   private RoomUserDto findRoomPlayer(GameRoomInfoDto infoDto, String userId) {
 
-    if (infoDto == null) {
+    // GAME-07: missing/foreign participants are a controlled rejection,
+    // not a NoSuchElementException or NPE on an empty slot.
+    if (infoDto == null || userId == null) {
       return null;
     }
 
     return Arrays.asList(infoDto.getFirstUser(), infoDto.getSecondUser()).stream()
-        .filter(player -> player.getUserId().equalsIgnoreCase(userId))
+        .filter(player -> player != null && userId.equalsIgnoreCase(player.getUserId()))
         .findFirst()
-        .get();
+        .orElse(null);
+  }
+
+  private RoomUserDto requireRoomPlayer(GameRoomInfoDto infoDto, String userId) {
+
+    RoomUserDto player = findRoomPlayer(infoDto, userId);
+    if (player == null || player.getGameInfo() == null) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Player not found in this room");
+    }
+    return player;
   }
 }

@@ -16,13 +16,13 @@ services:
     image: mysql:8.0
     container_name: gaming-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -31,7 +31,7 @@ services:
     image: apache/kafka:3.9.0
     container_name: gaming-kafka
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     environment:
       # Single-node KRaft cluster (broker + controller in one process).
       KAFKA_NODE_ID: 1
@@ -61,7 +61,7 @@ services:
     image: mongo:7
     container_name: gaming-mongo
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -80,13 +80,14 @@ services:
       # 'rootpass'. Override both the compose variable and the service
       # variables together outside local dev.
       NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/rootpass}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-rootpass}
     ports:
-      - "7474:7474" # HTTP - the Neo4j Browser at http://localhost:7474
-      - "7687:7687" # Bolt - the driver protocol the services connect with
+      - "127.0.0.1:7474:7474" # HTTP - the Neo4j Browser at http://localhost:7474
+      - "127.0.0.1:7687:7687" # Bolt - the driver protocol the services connect with
     volumes:
       - neo4j-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "cypher-shell -u neo4j -p rootpass 'RETURN 1' || exit 1"]
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p $${NEO4J_PASSWORD:-rootpass} 'RETURN 1' || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 30

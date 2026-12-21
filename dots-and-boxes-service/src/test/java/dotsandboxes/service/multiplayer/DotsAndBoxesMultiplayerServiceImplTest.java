@@ -79,6 +79,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
 
     Dot dotA1 = new Dot();
     dotA1.setXAxis("A");
@@ -161,6 +162,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
     gameRoom.setCurrentTurnUserId(FIRST_USER_ID); // first player is on turn
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
@@ -193,6 +195,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
     gameRoom.setGame(game);
+    gameRoom.setActive(true);
     gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
 
     Dot a1 = new Dot();
@@ -275,5 +278,36 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     verify(gameRoomRepository).save(gameRoom);
     verify(edgeRepository).saveAll(List.of(top));
     verify(boxRepository).saveAll(List.of());
+  }
+
+  @Test
+  public void testCheckGame_InactiveRoomMoveRejected() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    // active defaults to false: a closed (terminal) room
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A1-B1");
+
+    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+    assertTrue(resultDto.isTryAgain());
+    assertNull(resultDto.getGameDetails()); // nothing applied
+    verify(gameRoomRepository, never()).save(any(GameRoom.class));
+    verify(edgeRepository, never()).saveAll(any());
+    verify(boxRepository, never()).saveAll(any());
   }
 }

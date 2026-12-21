@@ -124,6 +124,13 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
               .get();
     }
 
+    // GAME-03: do not apply a try to a closed (terminal) room.
+    HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
+    boolean roomInactive = room == null || !room.isActive();
+    if (roomInactive) {
+      return infoDto;
+    }
+
     HangmanGame game = gameService.getGame(userDto.getGameInfo().getId());
     gameService.enterCharacter(game.getId(), message.getMessage());
 
@@ -134,6 +141,13 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       String gameRoomId, RoomUserDto userDto, RoomUserDto competitorDto) {
 
     HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
+
+    // GAME-03: a closed room (won, drawn, abandoned or expired) is terminal -
+    // never re-save stats or re-decide the outcome for it.
+    boolean roomInactive = room == null || !room.isActive();
+    if (roomInactive) {
+      return null;
+    }
 
     HangmanGame userGame = gameService.getGame(userDto.getGameInfo().getId());
     HangmanGame competitorGame = gameService.getGame(competitorDto.getGameInfo().getId());

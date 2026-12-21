@@ -174,6 +174,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     // already-drawn edges.
     boolean roomIsPlayable =
         gameRoom != null
+            && gameRoom.isActive()
             && gameRoom.getFirstUser() != null
             && gameRoom.getSecondUser() != null
             && (isRoomPlayer(gameRoom.getFirstUser(), senderId)

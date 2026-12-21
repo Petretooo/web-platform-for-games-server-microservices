@@ -104,7 +104,7 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(new HangmanGameRoom());
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
     when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
         .thenReturn(new HangmanGameStats());
     when(userStatsService.update(any())).thenReturn(new UserStats());
@@ -135,7 +135,7 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(new HangmanGameRoom());
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
     when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
         .thenReturn(new HangmanGameStats());
     when(userStatsService.update(any())).thenReturn(new UserStats());
@@ -227,7 +227,7 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(new HangmanGameRoom());
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
     when(gameService.getGame(GAME_ID)).thenReturn(userGame);
     when(gameService.getGame(COMPETITOR_GAME_ID)).thenReturn(competitorGame);
 
@@ -253,6 +253,7 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getGameRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(activeRoom());
     when(userServiceClient.findById(USER_ID)).thenReturn(user);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
@@ -305,6 +306,34 @@ class HangmanMultiplayerServiceImplTest {
             () -> hangmanMultiplayerService.makeTry(GAME_ROOM_ID, message));
 
     assertEquals(USER_SERVICE_FAILURE, exception.getMessage());
+  }
+
+  @Test
+  void shouldReturnNullAndNotSaveStatsWhenRoomInactive() {
+
+    RoomUserDto userDto = roomUserDto(USER_ID, drawUserGame());
+    RoomUserDto competitorDto = roomUserDto(COMPETITOR_ID, drawCompetitorGame());
+
+    GameRoomInfoDto infoDto = infoDtoWith(userDto, competitorDto);
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+
+    HangmanGameRoom inactiveRoom = new HangmanGameRoom(); // active defaults to false
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID)).thenReturn(inactiveRoom);
+
+    GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+    assertNull(result);
+    verify(gameStatsService, org.mockito.Mockito.never())
+        .updateGameStatsBuStatus(anyString(), any());
+  }
+
+  private HangmanGameRoom activeRoom() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setActive(true);
+    return room;
   }
 
   private HangmanGame drawUserGame() {

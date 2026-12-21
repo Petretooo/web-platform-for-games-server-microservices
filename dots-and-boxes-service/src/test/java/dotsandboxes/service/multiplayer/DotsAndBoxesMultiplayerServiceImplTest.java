@@ -150,6 +150,113 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
   }
 
   @Test
+  public void testCheckGame_SharedEdgeCompletesTwoBoxesAndKeepsTurn() {
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+
+    User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
+    secondUser.setUserId(SECOND_USER_ID);
+
+    String gameRoomId = "room-double-box";
+    String senderId = FIRST_USER_ID;
+    // The shared edge between the two boxes: each box owns a copy of it.
+    String edgePosition = "A2-B2";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+
+    Dot dotA2 = new Dot();
+    dotA2.setXAxis("A");
+    dotA2.setYAxis("2");
+
+    Dot dotB2 = new Dot();
+    dotB2.setXAxis("B");
+    dotB2.setYAxis("2");
+
+    Box box1 = new Box();
+    box1.setBoxId("box-1");
+    box1.setBoxName("A1A2B1B2");
+    box1.setOrderBox(1);
+    box1.setBoxAvailable(true);
+
+    Box box2 = new Box();
+    box2.setBoxId("box-2");
+    box2.setBoxName("A2A3B2B3");
+    box2.setOrderBox(2);
+    box2.setBoxAvailable(true);
+
+    // Shared edge copies: still available (the move under test). orderEdge 3
+    // (left) for both boxes, as mapEdges expects one edge per order 1..4.
+    Edge shared1 = new Edge();
+    shared1.setBox(box1);
+    shared1.setEdgeAvailable(true);
+    shared1.setFromDot(dotA2);
+    shared1.setToDot(dotB2);
+    shared1.setOrderEdge(3);
+
+    Edge shared2 = new Edge();
+    shared2.setBox(box2);
+    shared2.setEdgeAvailable(true);
+    shared2.setFromDot(dotA2);
+    shared2.setToDot(dotB2);
+    shared2.setOrderEdge(3);
+
+    // Every other boundary edge of both boxes is already drawn. Distinct
+    // dot pairs so drawEdges does not mistake them for the shared edge.
+    List<Edge> edges = new ArrayList<>(List.of(shared1, shared2));
+    String[][] fillerDots = {{"A", "1", "B", "1"}, {"A", "1", "A", "2"}, {"B", "1", "B", "2"}};
+    int[] fillerOrders = {1, 2, 4};
+    for (Box box : List.of(box1, box2)) {
+      for (int i = 0; i < fillerDots.length; i++) {
+        Dot from = new Dot();
+        from.setXAxis(fillerDots[i][0]);
+        from.setYAxis(fillerDots[i][1]);
+        Dot to = new Dot();
+        to.setXAxis(fillerDots[i][2]);
+        to.setYAxis(fillerDots[i][3]);
+        Edge drawn = new Edge();
+        drawn.setBox(box);
+        drawn.setEdgeAvailable(false);
+        drawn.setFromDot(from);
+        drawn.setToDot(to);
+        drawn.setOrderEdge(fillerOrders[i]);
+        edges.add(drawn);
+      }
+    }
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
+    when(boxRepository.findByGameId(game.getId())).thenReturn(List.of(box1, box2));
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+    when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(senderId);
+    message.setMessage(edgePosition);
+
+    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+    // Both boxes claimed by the mover, both shared-edge copies drawn.
+    assertFalse(box1.isBoxAvailable());
+    assertFalse(box2.isBoxAvailable());
+    assertEquals(FIRST_USER_ID, box1.getUserId());
+    assertEquals(FIRST_USER_ID, box2.getUserId());
+    assertFalse(shared1.isEdgeAvailable());
+    assertFalse(shared2.isEdgeAvailable());
+    // Completing boxes keeps the turn with the mover (extra-turn rule).
+    assertEquals(FIRST_USER_ID, gameRoom.getCurrentTurnUserId());
+    verify(boxRepository).saveAll(List.of(box1, box2));
+  }
+
+  @Test
   public void testCheckGame_OutOfTurnMoveRejected() {
 
     String gameRoomId = "room1";

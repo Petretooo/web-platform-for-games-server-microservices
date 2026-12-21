@@ -306,6 +306,23 @@ class MultiplayerHangmanApiTest {
         UserServiceException.class, () -> multiplayerHangmanApi.getGameByRoom(ROOM_ID, USERNAME));
   }
 
+  @Test
+  void shouldRejectForeignPlayerWithNotFound() {
+
+    GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
+    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    // Resolved user is not a participant of this room.
+    stubUserByName("intruder", "intruder-id");
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> multiplayerHangmanApi.getGameByRoom(ROOM_ID, "intruder"));
+
+    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    verify(gameService, never()).getusedLettersArray(anyString());
+  }
+
   private GameRoomInfoDto buildRoomInfoWithPlayers() {
 
     HangmanGame game = new HangmanGame();

@@ -66,7 +66,8 @@ public class TicTacToeResultDto {
       @JsonProperty("loserId") String loserId,
       @JsonProperty("squares") List<String> squares,
       @JsonProperty("tryAgain") boolean tryAgain,
-      @JsonProperty("isDraw") boolean isDraw) {
+      // Wire key is "draw": the game service's isDraw field serializes under that name.
+      @JsonProperty("draw") boolean isDraw) {
     this.senderId = senderId;
     this.winnerId = winnerId;
     this.loserId = loserId;

@@ -8,8 +8,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Wire-contract tests for {@link TicTacToeResultDto}: the game check result the tictactoe game
- * service posts back must deserialize from its JSON shape — including the {@code isDraw} flag — and
- * serialize back with the same field names.
+ * service posts back must deserialize from its JSON shape — including the draw flag, which the
+ * game service serializes under the {@code draw} key (not {@code isDraw}) — and serialize back
+ * with the same field names.
  */
 class TicTacToeResultDtoTest {
 
@@ -31,7 +32,7 @@ class TicTacToeResultDtoTest {
         "loserId": "loser-user",
         "squares": ["square-0", "square-1"],
         "tryAgain": true,
-        "isDraw": false
+        "draw": false
       }
       """;
 
@@ -64,7 +65,7 @@ class TicTacToeResultDtoTest {
         {
           "senderId": "alice",
           "tryAgain": false,
-          "isDraw": true
+          "draw": true
         }
         """;
 

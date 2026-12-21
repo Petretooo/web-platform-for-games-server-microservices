@@ -39,3 +39,4 @@ platform:
     jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}
     # Token lifetime in MILLISECONDS (86400000 = 24h); JwtProvider no longer multiplies by 1000.
     jwtExpiration: ${JWT_EXPIRATION:86400000}
+    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:dev-internal-secret-change-me}

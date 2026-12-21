@@ -16,7 +16,12 @@ import org.springframework.test.context.TestPropertySource;
  * dependencies), so the context boots hermetically with only Eureka disabled.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties = "eureka.client.enabled=false")
+@TestPropertySource(
+    properties = {
+      "eureka.client.enabled=false",
+      // SEC-05: no committed secret default remains; tests inject their own.
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 class SecurityApplicationTest {
 
   @Autowired private ApplicationContext applicationContext;

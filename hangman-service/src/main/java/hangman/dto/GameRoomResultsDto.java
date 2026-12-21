@@ -27,6 +27,12 @@ public class GameRoomResultsDto {
   private boolean isDraw;
 
   /**
+   * True when the try was rejected (e.g. the room is already terminal, GAME-03):
+   * no outcome was decided and no stats were saved. False for every decided outcome.
+   */
+  private boolean tryAgain;
+
+  /**
    * Constructs a draw result.
    *
    * @param isDraw whether the match is a draw

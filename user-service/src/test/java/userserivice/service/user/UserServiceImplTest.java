@@ -1,6 +1,7 @@
 package userserivice.service.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,7 +32,8 @@ class UserServiceImplTest {
 
   private static final String EMAIL = "smoketest@example.com";
 
-  private static final String PASSWORD = "Passw0rd!";
+  private static final String PASSWORD =
+      "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
   private static final String USER_ID = "userId";
 
@@ -81,6 +83,18 @@ class UserServiceImplTest {
     ArgumentCaptor<User> savedUserCaptor = ArgumentCaptor.forClass(User.class);
     verify(userRepository).save(savedUserCaptor.capture());
     assertThat(savedUserCaptor.getValue().getUserId()).isNull();
+  }
+
+  @Test
+  void testCreateUserRejectsNonBcryptPassword() {
+
+    User incomingUser = newUser(USERNAME);
+    incomingUser.setPassword("Passw0rd!");
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        IllegalArgumentException.class, () -> userService.createUser(incomingUser));
+
+    verify(userRepository, org.mockito.Mockito.never()).save(any());
   }
 
   @Test

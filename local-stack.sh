@@ -17,6 +17,15 @@ LOGS_DIR="${LOGS_DIR:-/tmp/gaming-logs}"
 PID_DIR="/tmp/gaming-pids"
 HEAP="${HEAP:--Xmx384m}"
 
+# SEC-05: application.yml files carry no secret defaults anymore. Local runs
+# get reproducible development credentials from here (only when the caller
+# did not set them); real deployments must inject real values via the
+# environment, and production refuses to start on these defaults.
+export JWT_SECRET="${JWT_SECRET:-n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}"
+export INTERNAL_SERVICE_SECRET="${INTERNAL_SERVICE_SECRET:-dev-internal-secret-change-me}"
+export DB_PASSWORD="${DB_PASSWORD:-root}"
+export NEO4J_PASSWORD="${NEO4J_PASSWORD:-rootpass}"
+
 # module:port pairs, in start order (eureka first, gateway last)
 SERVICES=(
 	"eureka-server:8761"

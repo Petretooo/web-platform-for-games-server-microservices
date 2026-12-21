@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import userserivice.dto.UserCredentialsDto;
 import userserivice.model.Role;
 import userserivice.model.User;
@@ -212,15 +215,31 @@ class UserApiTest {
     assertThat(responseBody).isSameAs(incomingUser);
   }
 
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void testDeleteUserRespondsNoContent() {
 
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken(USERNAME, null, List.of()));
     ResponseEntity<Void> response = userApi.deleteUser(USER_ID);
 
     verify(userService).remove(USER_ID);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(response.getBody()).isNull();
+  }
+
+  @Test
+  void testDeleteUserRequiresAuthentication() {
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> userApi.deleteUser(USER_ID));
+    verify(userService, org.mockito.Mockito.never()).remove(USER_ID);
   }
 
   private static User newUser() {

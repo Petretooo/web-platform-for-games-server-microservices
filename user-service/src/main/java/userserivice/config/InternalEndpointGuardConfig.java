@@ -24,7 +24,7 @@ public class InternalEndpointGuardConfig {
     FilterRegistrationBean<InternalEndpointGuardFilter> registration =
         new FilterRegistrationBean<>();
     registration.setFilter(new InternalEndpointGuardFilter(internalServiceSecret));
-    registration.addUrlPatterns("/api/v1/users/internal/*");
+    registration.addUrlPatterns("/api/v1/users/internal/*", "/api/v1/users/*", "/api/v1/users");
     registration.setOrder(1);
     return registration;
   }

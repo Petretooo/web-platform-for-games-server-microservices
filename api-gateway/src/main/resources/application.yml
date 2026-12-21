@@ -33,4 +33,4 @@ platform:
     env: ${APP_ENV:local}
     # Signing secret shared with security-service (it issues the tokens this gateway validates).
     # Override with the JWT_SECRET environment variable in any real deployment.
-    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}
+    jwtSecret: ${JWT_SECRET}

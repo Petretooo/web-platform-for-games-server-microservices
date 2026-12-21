@@ -19,7 +19,11 @@ import org.springframework.boot.test.web.server.LocalServerPort;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = GatewayTestSettings.EUREKA_DISABLED_PROPERTY)
+    properties = {
+      GatewayTestSettings.EUREKA_DISABLED_PROPERTY,
+      // SEC-05: no committed secret default remains; tests inject their own.
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 public class ApiGatewayApplicationTest {
 
   /**
@@ -63,7 +67,10 @@ public class ApiGatewayApplicationTest {
   void testMainStartsTheApiGateway() {
 
     String[] startupArgs = {
-      GatewayTestSettings.RANDOM_PORT_SETTING, GatewayTestSettings.EUREKA_DISABLED_SETTING
+      GatewayTestSettings.RANDOM_PORT_SETTING,
+      GatewayTestSettings.EUREKA_DISABLED_SETTING,
+      // SEC-05: no committed secret default remains; inject a test-only secret.
+      "--platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
     };
     ApiGatewayApplication.main(startupArgs);
   }

@@ -20,7 +20,7 @@ spring:
     uri: ${NEO4J_URI:bolt://localhost:7687}
     authentication:
       username: ${NEO4J_USERNAME:neo4j}
-      password: ${NEO4J_PASSWORD:rootpass}
+      password: ${NEO4J_PASSWORD}
   application:
     name: dots-and-boxes-service
 
@@ -44,6 +44,6 @@ platform:
   app:
     # SEC-05: production enables the fail-closed secret guard; local is the default.
     env: ${APP_ENV:local}
-    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}
-    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:dev-internal-secret-change-me}
+    jwtSecret: ${JWT_SECRET}
+    internalServiceSecret: ${INTERNAL_SERVICE_SECRET:}
     internalGuardPaths: /api/v1/multiplayer/dotsandboxes/checkgame

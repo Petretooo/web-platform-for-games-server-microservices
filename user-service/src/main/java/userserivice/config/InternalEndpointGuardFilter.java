@@ -12,10 +12,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Guards the internal credential endpoints ({@code /api/v1/users/internal/**}) at the
- * user-service itself, so direct backend access bypassing the api-gateway cannot retrieve
- * password hashes. Callers must present the shared internal-service secret in the
- * {@value #HEADER} header; missing or wrong credentials are rejected with 403.
+ * Guards the internal credential endpoints ({@code /api/v1/users/internal/**}) and account
+ * creation ({@code POST /api/v1/users}) at the user-service itself, so direct backend access
+ * bypassing the api-gateway cannot retrieve password hashes or create accounts with
+ * client-chosen credentials (SEC-06). Callers must present the shared internal-service secret in
+ * the {@value #HEADER} header; missing or wrong credentials are rejected with 403. Other methods
+ * on the collection (public lookups) pass through.
  */
 public class InternalEndpointGuardFilter extends OncePerRequestFilter {
 
@@ -37,6 +39,10 @@ public class InternalEndpointGuardFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
 
+    if (!isGuarded(request)) {
+      filterChain.doFilter(request, response);
+      return;
+    }
     String presented = request.getHeader(HEADER);
     if (presented == null || !Objects.equals(presented, expectedSecret)) {
       logger.warn("Rejected internal credential request without a valid service credential");
@@ -44,5 +50,17 @@ public class InternalEndpointGuardFilter extends OncePerRequestFilter {
       return;
     }
     filterChain.doFilter(request, response);
+  }
+
+  private static boolean isGuarded(HttpServletRequest request) {
+    String uri = request.getRequestURI();
+    if (uri == null) {
+      // No URI available (unit-test doubles): preserve the previous fail-closed behaviour.
+      return true;
+    }
+    if (uri.startsWith("/api/v1/users/internal/")) {
+      return true;
+    }
+    return "/api/v1/users".equals(uri) && "POST".equalsIgnoreCase(request.getMethod());
   }
 }

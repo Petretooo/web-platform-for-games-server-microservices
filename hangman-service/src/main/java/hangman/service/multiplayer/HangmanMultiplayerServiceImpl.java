@@ -154,10 +154,13 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
 
     // GAME-03: a closed room (won, drawn, abandoned or expired) is terminal -
-    // never re-save stats or re-decide the outcome for it.
+    // never re-save stats or re-decide the outcome for it. The rejection is
+    // deterministic: a tryAgain result with no winner/loser/draw, not a silent null.
     boolean roomInactive = room == null || !room.isActive();
     if (roomInactive) {
-      return null;
+      GameRoomResultsDto rejected = new GameRoomResultsDto();
+      rejected.setTryAgain(true);
+      return rejected;
     }
 
     // GAME-07: resolve both games from the room entity, not from the
@@ -194,28 +197,77 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
         room.setActive(false);
         yield new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
       }
+      case COMPETITOR_WORD_SOLVED -> {
+        saveMatchResults(userGame, GameStatus.LOST);
+        saveMatchResults(competitorGame, GameStatus.WON);
+        room.setActive(false);
+        yield new GameRoomResultsDto(competitorDto.getUserId(), userDto.getUserId());
+      }
+      case COMPETITOR_OUT_OF_TRIES -> {
+        saveMatchResults(userGame, GameStatus.WON);
+        saveMatchResults(competitorGame, GameStatus.LOST);
+        room.setActive(false);
+        GameRoomResultsDto outOfTries = new GameRoomResultsDto(competitorDto.getUserId());
+        outOfTries.setWinnerId(userDto.getUserId());
+        outOfTries.setLoserId(competitorDto.getUserId());
+        yield outOfTries;
+      }
       case ONGOING -> null;
     };
   }
 
+  /**
+   * GAME-08 parallel-guessing rules, decided from authoritative state before any stats are
+   * saved. Precedence (first match wins):
+   *
+   * <ol>
+   *   <li>Both players solved their word: DRAW.
+   *   <li>Exactly one player solved their word: that player wins, even if the other player is
+   *       also out of tries (a solved word beats exhaustion).
+   *   <li>Both players are out of tries: DRAW.
+   *   <li>Exactly one player is out of tries: the other player wins.
+   *   <li>Otherwise the match is ONGOING.
+   * </ol>
+   */
   private static MatchOutcome decideOutcome(HangmanGame userGame, HangmanGame competitorGame) {
-    if (userGame.getNumberTries() <= 0 && competitorGame.getNumberTries() <= 0) {
+    boolean userSolved = isSolved(userGame);
+    boolean competitorSolved = isSolved(competitorGame);
+    if (userSolved && competitorSolved) {
       return MatchOutcome.DRAW;
     }
-    if (userGame.getNumberTries() <= 0) {
-      return MatchOutcome.SENDER_OUT_OF_TRIES;
-    }
-    if (userGame.getCurrentWord().contentEquals(new String(userGame.getHiddenWord()))) {
+    if (userSolved) {
       return MatchOutcome.WORD_SOLVED;
     }
+    if (competitorSolved) {
+      return MatchOutcome.COMPETITOR_WORD_SOLVED;
+    }
+    boolean userOutOfTries = userGame.getNumberTries() <= 0;
+    boolean competitorOutOfTries = competitorGame.getNumberTries() <= 0;
+    if (userOutOfTries && competitorOutOfTries) {
+      return MatchOutcome.DRAW;
+    }
+    if (userOutOfTries) {
+      return MatchOutcome.SENDER_OUT_OF_TRIES;
+    }
+    if (competitorOutOfTries) {
+      return MatchOutcome.COMPETITOR_OUT_OF_TRIES;
+    }
     return MatchOutcome.ONGOING;
+  }
+
+  private static boolean isSolved(HangmanGame game) {
+    return game.getCurrentWord() != null
+        && game.getHiddenWord() != null
+        && game.getCurrentWord().contentEquals(new String(game.getHiddenWord()));
   }
 
   /** Terminal outcome of a multiplayer match, decided before any stats are saved. */
   private enum MatchOutcome {
     DRAW,
     SENDER_OUT_OF_TRIES,
+    COMPETITOR_OUT_OF_TRIES,
     WORD_SOLVED,
+    COMPETITOR_WORD_SOLVED,
     ONGOING
   }
 

@@ -21,7 +21,11 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = GatewayTestSettings.EUREKA_DISABLED_PROPERTY)
+    properties = {
+      GatewayTestSettings.EUREKA_DISABLED_PROPERTY,
+      // SEC-05: no committed secret default remains; tests inject their own.
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 public class GatewayConfigTest {
 
   /**

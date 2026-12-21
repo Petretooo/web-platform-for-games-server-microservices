@@ -294,7 +294,7 @@ class HangmanMultiplayerServiceImplTest {
   }
 
   @Test
-  void shouldReturnNullAndNotSaveStatsWhenRoomInactive() {
+  void shouldRejectDeterministicallyAndNotSaveStatsWhenRoomInactive() {
 
     RoomUserDto userDto = roomUserDto(USER_ID, drawUserGame());
     RoomUserDto competitorDto = roomUserDto(COMPETITOR_ID, drawCompetitorGame());
@@ -309,9 +309,121 @@ class HangmanMultiplayerServiceImplTest {
 
     GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
 
-    assertNull(result);
+    // GAME-03: deterministic rejection (tryAgain, no outcome), not a silent null.
+    assertNotNull(result);
+    assertTrue(result.isTryAgain());
+    assertFalse(result.isDraw());
+    assertNull(result.getWinnerId());
+    assertNull(result.getLoserId());
     verify(gameStatsService, org.mockito.Mockito.never())
         .updateGameStatsBuStatus(anyString(), any());
+  }
+
+  @Test
+  void shouldDeclareCompetitorWinnerWhenOnlyCompetitorSolvedWord() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, solvedHiddenWord(), LOWERCASE_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
+    when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
+        .thenReturn(new HangmanGameStats());
+    when(userStatsService.update(any())).thenReturn(new UserStats());
+
+    GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+    assertNotNull(result);
+    assertEquals(COMPETITOR_ID, result.getWinnerId());
+    assertEquals(USER_ID, result.getLoserId());
+    assertFalse(result.isTryAgain());
+  }
+
+  @Test
+  void shouldDrawWhenBothPlayersSolvedWord() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, solvedHiddenWord(), LOWERCASE_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, solvedHiddenWord(), LOWERCASE_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
+    when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
+        .thenReturn(new HangmanGameStats());
+    when(userStatsService.update(any())).thenReturn(new UserStats());
+
+    GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+    assertNotNull(result);
+    assertTrue(result.isDraw());
+    assertNull(result.getWinnerId());
+  }
+
+  @Test
+  void shouldPreferSolvedWordOverOutOfTries() {
+
+    HangmanGame userGame = game(GAME_ID, NO_TRIES, solvedHiddenWord(), LOWERCASE_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
+    when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
+        .thenReturn(new HangmanGameStats());
+    when(userStatsService.update(any())).thenReturn(new UserStats());
+
+    GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+    assertNotNull(result);
+    assertEquals(USER_ID, result.getWinnerId());
+    assertEquals(COMPETITOR_ID, result.getLoserId());
+    assertNull(result.getUserOutOfTriesId());
+  }
+
+  @Test
+  void shouldDeclareSenderWinnerWhenOnlyCompetitorOutOfTries() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, NO_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+
+    when(gameRoomService.getGameRoom(GAME_ROOM_ID))
+        .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
+    when(gameStatsService.updateGameStatsBuStatus(anyString(), any()))
+        .thenReturn(new HangmanGameStats());
+    when(userStatsService.update(any())).thenReturn(new UserStats());
+
+    GameRoomResultsDto result = hangmanMultiplayerService.checkGameRoom(infoDto, roomTryDto);
+
+    assertNotNull(result);
+    assertEquals(USER_ID, result.getWinnerId());
+    assertEquals(COMPETITOR_ID, result.getLoserId());
+    assertEquals(COMPETITOR_ID, result.getUserOutOfTriesId());
   }
 
   private HangmanGameRoom activeRoom() {

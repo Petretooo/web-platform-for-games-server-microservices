@@ -64,4 +64,25 @@ class InternalEndpointGuardFilterTest {
     verify(response).setStatus(HttpStatus.FORBIDDEN.value());
     verify(filterChain, never()).doFilter(any(), any());
   }
+
+  @Test
+  void postToUserCollectionWithoutCredentialIsForbidden() throws Exception {
+    when(request.getRequestURI()).thenReturn("/api/v1/users");
+    when(request.getMethod()).thenReturn("POST");
+    when(request.getHeader(InternalEndpointGuardFilter.HEADER)).thenReturn(null);
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(response).setStatus(HttpStatus.FORBIDDEN.value());
+    verify(filterChain, never()).doFilter(any(), any());
+  }
+
+  @Test
+  void getUserLookupPassesThroughWithoutCredential() throws Exception {
+    when(request.getRequestURI()).thenReturn("/api/v1/users/someone");
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(filterChain).doFilter(request, response);
+  }
 }

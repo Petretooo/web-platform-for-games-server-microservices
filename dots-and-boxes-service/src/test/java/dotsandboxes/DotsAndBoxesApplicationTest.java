@@ -24,7 +24,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(
-    properties = {"eureka.client.enabled=false", "spring.kafka.listener.auto-startup=false"})
+    properties = {
+      "eureka.client.enabled=false",
+      "spring.kafka.listener.auto-startup=false",
+      // SEC-05: no committed secret default remains; tests inject their own.
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 class DotsAndBoxesApplicationTest {
 
   @MockitoBean private DotsAndBoxesGameRoomRepository dotsAndBoxesGameRoomRepository;

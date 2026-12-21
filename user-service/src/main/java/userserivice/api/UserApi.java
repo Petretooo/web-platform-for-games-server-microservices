@@ -141,6 +141,9 @@ public class UserApi {
   @DeleteMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteUser(@PathVariable("userId") String userId) {
 
+    // SEC-01 (defense in depth behind the gateway, which already forbids external DELETEs):
+    // deletion is an admin mutation and requires a verified principal bound by JwtAuthFilter.
+    platform.common.security.AuthenticatedUser.requireUsername();
     userService.remove(userId);
     ResponseEntity<Void> response = ResponseEntity.noContent().build();
     return response;

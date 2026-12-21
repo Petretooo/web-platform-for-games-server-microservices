@@ -15,7 +15,10 @@ import org.springframework.boot.test.context.SpringBootTest;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "eureka.client.enabled=false")
+    properties = {
+      "eureka.client.enabled=false",
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 class DotsAndBoxesMultiplayerApplicationTest {
 
   @Autowired private MultiplayerDotsAndBoxesService multiplayerDotsAndBoxesService;

@@ -32,4 +32,10 @@ public class GameRoomResultsDto {
    * True when the try ended the game in a draw.
    */
   private boolean isDraw;
+
+  /**
+   * True when the try was rejected (e.g. the room is already terminal, GAME-03): no outcome was
+   * decided and no stats were saved. False for every decided outcome.
+   */
+  private boolean tryAgain;
 }

@@ -12,7 +12,11 @@ import org.springframework.test.context.TestPropertySource;
  * Boots the hangman multiplayer application context and verifies the core beans are wired.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties = "eureka.client.enabled=false")
+@TestPropertySource(
+    properties = {
+      "eureka.client.enabled=false",
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
+    })
 class HangmanMultiplayerApplicationTest {
 
   @Autowired private ApplicationContext applicationContext;

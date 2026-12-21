@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(
     properties = {
+      "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef",
       "eureka.client.enabled=false",
       "spring.autoconfigure.exclude="
           + "org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration,"

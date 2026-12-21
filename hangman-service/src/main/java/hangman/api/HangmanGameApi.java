@@ -31,11 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
  * tried letter by letter and the running games are listed. The handlers stay thin — the game,
  * stats, rank and user-stats services perform all the game logic.
  *
- * <p>Known quirk (preserved on purpose): {@link #createGame(String)} publishes the game-stats
- * record only in the branch where the user could NOT be resolved (and returns {@code null} then),
- * the opposite of what the name suggests; every other endpoint had its record publishing commented
- * out in the source and stays without one. Fixing either would change the stats records, so both
- * are reported instead.
+ * <p>Creation publishes the game-stats record only on success (GAME-08); a missing user
+ * returns 404 and publishes nothing. Every other endpoint had its record publishing commented
+ * out in the source and stays without one.
  */
 @RestController
 @RequestMapping("/api/v1/games/hangman")
@@ -141,13 +139,11 @@ public class HangmanGameApi {
    * Creates a game for the user with the given username. The user is resolved through the user
    * service; when the lookup fails a {@link UserServiceException} is raised.
    *
-   * <p>Known quirk (preserved on purpose): the game-stats record is published only when the user
-   * could NOT be resolved (the method returns {@code null} in that branch), and the stats/user
-   * records are saved only when the user exists. The inverted-looking flow is the real behavior
-   * and is kept byte-identical (reported).
+   * <p>The game-stats record is published only when the user exists and the game was created
+   * (GAME-08); a missing user returns 404 and publishes nothing.
    *
    * @param username the username of the player the game is created for
-   * @return the id of the created game, or {@code null} when the user could not be resolved
+   * @return the id of the created game, or 404 when the user could not be resolved
    */
   @PostMapping(value = "/create/{username}")
   public ResponseEntity<String> createGame(@PathVariable String username) {
@@ -158,11 +154,15 @@ public class HangmanGameApi {
       HangmanGame game = gameService.createGame(user);
       userStatsService.save(user, game.getCurrentWord());
       gameStatsService.saveGameStats(game);
+      // GAME-08: the creation event is published only for a successfully
+      // created game, inside the success flow.
+      gameRecordProducerService.sendGameRecord(CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
       return new ResponseEntity<>(game.getId(), HttpStatus.CREATED);
     }
 
-    gameRecordProducerService.sendGameRecord(CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
-    return null;
+    // GAME-08: a missing user is a controlled 404, not a null response,
+    // and no success event is published for a game that was not created.
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
   }
 
   /**

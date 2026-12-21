@@ -3,6 +3,7 @@ package hangman.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -142,18 +143,14 @@ class MultiplayerHangmanApiTest {
   }
 
   @Test
-  void shouldCreateGameRoomWithNullBodyAndStillPublishRecord() {
-
-    GameRoomInfoDto infoDto = new GameRoomInfoDto();
-    when(gameRoomService.mapGameRoomToDto(null)).thenReturn(infoDto);
+  void shouldRejectNullBodyWithoutPublishingRecord() {
 
     ResponseEntity<GameRoomInfoDto> response = multiplayerHangmanApi.createGameRoomHangman(null);
 
-    assertEquals(HttpStatus.CREATED, response.getStatusCode());
-    assertEquals(infoDto, response.getBody());
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
     verify(gameRoomService, never()).createHangmanGameRoom(anyString());
-    verify(gameRecordProducerService)
-        .sendGameRecord(MultiplayerHangmanApi.CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
+    verify(gameRoomService, never()).mapGameRoomToDto(any());
+    verifyNoInteractions(gameRecordProducerService);
   }
 
   @Test

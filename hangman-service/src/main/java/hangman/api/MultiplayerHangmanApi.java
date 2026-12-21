@@ -119,7 +119,7 @@ public class MultiplayerHangmanApi {
 
   /**
    * Creates a new hangman room, records the creation and returns the created room state. A null
-   * body creates no room but the record is still published.
+   * body creates no room, publishes no record, and returns 400 (GAME-08).
    *
    * @param dto the room creation payload
    * @return the created room state
@@ -128,12 +128,12 @@ public class MultiplayerHangmanApi {
   public ResponseEntity<GameRoomInfoDto> createGameRoomHangman(
       @RequestBody GameRoomHangmanDto dto) {
 
-    HangmanGameRoom room = null;
-
-    boolean dtoPresent = dto != null;
-    if (dtoPresent) {
-      room = this.gameRoomService.createHangmanGameRoom(dto.getGameRoomName());
+    // GAME-08: no payload means no room and no success event.
+    if (dto == null) {
+      return ResponseEntity.badRequest().build();
     }
+
+    HangmanGameRoom room = this.gameRoomService.createHangmanGameRoom(dto.getGameRoomName());
 
     GameRoomInfoDto info = this.gameRoomService.mapGameRoomToDto(room);
 

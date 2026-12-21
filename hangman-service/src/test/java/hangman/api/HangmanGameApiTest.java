@@ -2,7 +2,6 @@ package hangman.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
@@ -158,20 +157,21 @@ class HangmanGameApiTest {
     assertEquals(GAME_ID, response.getBody());
     verify(userStatsService).save(user, WORD);
     verify(gameStatsService).saveGameStats(game);
-    verifyNoInteractions(gameRecordProducerService);
+    // GAME-08: the creation event is published on success.
+    verify(gameRecordProducerService)
+        .sendGameRecord(HangmanGameApi.CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
   }
 
   @Test
-  void shouldPublishRecordAndReturnNullWhenTheUserIsNotResolved() {
+  void shouldReturnNotFoundAndPublishNothingWhenTheUserIsNotResolved() {
 
     when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
 
     ResponseEntity<String> response = hangmanGameApi.createGame(USERNAME);
 
-    assertNull(response);
-    verify(gameRecordProducerService)
-        .sendGameRecord(HangmanGameApi.CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
-    verifyNoInteractions(gameService, userStatsService, gameStatsService);
+    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+    verifyNoInteractions(
+        gameRecordProducerService, gameService, userStatsService, gameStatsService);
   }
 
   @Test

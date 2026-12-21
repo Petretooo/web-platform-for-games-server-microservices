@@ -1,1 +1,2 @@
 platform.common.security.JwtHandshakeAutoConfiguration
+platform.common.security.JwtAuthAutoConfiguration

@@ -27,6 +27,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import platform.common.security.AuthenticatedUser;
 
 /**
  * The operations on the dots-and-boxes rooms. Joining a room fills its slots and starts the turn
@@ -227,6 +228,9 @@ public class GameRoomServiceImpl implements GameRoomService {
       return;
     }
 
+    // SEC-01: the body userId must belong to the verified principal.
+    AuthenticatedUser.requireUsernameEquals(user.getUsername());
+
     boolean alreadyMember =
         isPlayer(gameRoom.getFirstUser(), user.getUserId())
             || isPlayer(gameRoom.getSecondUser(), user.getUserId());
@@ -280,6 +284,9 @@ public class GameRoomServiceImpl implements GameRoomService {
                     GAME_ROOM_NOT_FOUND_MESSAGE + roomPlayerDto.getGameRoomId()));
 
     User user = fetchUser(roomPlayerDto.getUserId());
+
+    // SEC-01: the body userId must belong to the verified principal.
+    AuthenticatedUser.requireUsernameEquals(user.getUsername());
 
     boolean membershipChanged = false;
 

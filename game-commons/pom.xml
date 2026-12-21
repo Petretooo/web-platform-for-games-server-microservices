@@ -33,6 +33,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-autoconfigure</artifactId>
 		</dependency>
+		<!-- SecurityContext / authentication types used by JwtAuthFilter. -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-core</artifactId>
+		</dependency>
+		<!-- Servlet API for JwtAuthFilter (spring-web does not expose it). -->
+		<dependency>
+			<groupId>jakarta.servlet</groupId>
+			<artifactId>jakarta.servlet-api</artifactId>
+		</dependency>
 		<!-- Logging API only; the runtime binding comes from each consuming
 		     service's starter-logging. -->
 		<dependency>

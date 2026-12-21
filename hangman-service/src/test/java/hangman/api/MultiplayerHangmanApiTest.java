@@ -29,12 +29,15 @@ import hangman.service.multiplayer.HangmanMultiplayerService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -83,6 +86,7 @@ class MultiplayerHangmanApiTest {
   @BeforeEach
   void setUp() {
     MockitoAnnotations.openMocks(this);
+    authenticateAs(USERNAME);
     multiplayerHangmanApi =
         new MultiplayerHangmanApi(
             gameRoomService,
@@ -319,8 +323,41 @@ class MultiplayerHangmanApiTest {
             org.springframework.web.server.ResponseStatusException.class,
             () -> multiplayerHangmanApi.getGameByRoom(ROOM_ID, "intruder"));
 
-    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    // SEC-01: principal mismatch is 403 before any room lookup.
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
     verify(gameService, never()).getusedLettersArray(anyString());
+  }
+
+  @Test
+  void shouldRejectPlayerEndpointWhenPrincipalIsAnotherUser() {
+
+    GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
+    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    stubUserByName(USERNAME, USER_ID);
+    authenticateAs(OTHER_USERNAME);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> multiplayerHangmanApi.getGameByRoom(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+  }
+
+  @Test
+  void shouldRejectPlayerEndpointWhenUnauthenticated() {
+
+    GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
+    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    stubUserByName(USERNAME, USER_ID);
+    SecurityContextHolder.clearContext();
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> multiplayerHangmanApi.getGameByRoom(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
 
   private GameRoomInfoDto buildRoomInfoWithPlayers() {
@@ -340,6 +377,16 @@ class MultiplayerHangmanApiTest {
     infoDto.setFirstUser(firstPlayer);
     infoDto.setSecondUser(secondPlayer);
     return infoDto;
+  }
+
+  @AfterEach
+  void tearDown() {
+    SecurityContextHolder.clearContext();
+  }
+
+  private void authenticateAs(String username) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken(username, null, List.of()));
   }
 
   private void stubUserByName(String username, String userId) {

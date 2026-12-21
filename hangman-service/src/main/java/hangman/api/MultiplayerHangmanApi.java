@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.security.AuthenticatedUser;
 
 /**
  * The REST surface of the multiplayer hangman game: rooms are listed, created, joined, left and
@@ -165,6 +166,9 @@ public class MultiplayerHangmanApi {
   public ResponseEntity<HangmanGame> getGameByRoom(
       @PathVariable String roomId, @PathVariable String username) {
 
+    // SEC-01: the actor is the verified principal, never the path username.
+    AuthenticatedUser.requireUsernameEquals(username);
+
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
     if (user == null || user.getUserId() == null) {
@@ -189,6 +193,9 @@ public class MultiplayerHangmanApi {
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<String>> getGameUsedLetters(
       @PathVariable String roomId, @PathVariable String username) {
+
+    // SEC-01: the actor is the verified principal, never the path username.
+    AuthenticatedUser.requireUsernameEquals(username);
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
@@ -219,6 +226,9 @@ public class MultiplayerHangmanApi {
       @PathVariable String username,
       @RequestParam("letter") String letter) {
 
+    // SEC-01: the actor is the verified principal, never the path username.
+    AuthenticatedUser.requireUsernameEquals(username);
+
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);
     if (user == null || user.getUserId() == null) {
@@ -243,6 +253,9 @@ public class MultiplayerHangmanApi {
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<Character>> getGameRoomAlphabet(
       @PathVariable String roomId, @PathVariable String username) {
+
+    // SEC-01: the actor is the verified principal, never the path username.
+    AuthenticatedUser.requireUsernameEquals(username);
 
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
     User user = fetchUserByName(username);

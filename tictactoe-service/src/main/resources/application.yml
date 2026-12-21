@@ -55,3 +55,8 @@ eureka:
 # P0: removed the dead platform.app block - this module has no security code and
 # the committed jwtSecret (tictactoeServiceSecretKey) was an unused secret leak.
 # The real shared secret is configured in security-service + api-gateway.
+
+# SEC-01: shared platform JWT secret for JwtAuthFilter (env override in real deployments).
+platform:
+  app:
+    jwtSecret: ${JWT_SECRET:n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}

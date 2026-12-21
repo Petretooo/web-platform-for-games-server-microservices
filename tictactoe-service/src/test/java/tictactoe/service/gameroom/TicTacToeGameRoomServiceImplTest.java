@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,11 +14,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.User;
@@ -61,6 +66,16 @@ class TicTacToeGameRoomServiceImplTest {
   @BeforeEach
   void setUp() {
     MockitoAnnotations.openMocks(this);
+  }
+
+  @AfterEach
+  void tearDown() {
+    SecurityContextHolder.clearContext();
+  }
+
+  private void authenticateAs(String username) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken(username, null, List.of()));
   }
 
   @Test
@@ -187,7 +202,9 @@ class TicTacToeGameRoomServiceImplTest {
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
+    authenticateAs(FIRST_USER);
     gameRoomService.joinGameRoom(firstUserDto);
+    authenticateAs(SECOND_USER);
     gameRoomService.joinGameRoom(secondUserDto);
 
     verify(userServiceClient).findById(FIRST_USER_ID);
@@ -220,6 +237,7 @@ class TicTacToeGameRoomServiceImplTest {
     when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
     when(userServiceClient.findById("third-user-id")).thenReturn(thirdUser);
 
+    authenticateAs("Third");
     gameRoomService.joinGameRoom(thirdUserDto);
 
     assertEquals(0, gameRoomOne.getGame().getUsers().size());
@@ -272,12 +290,61 @@ class TicTacToeGameRoomServiceImplTest {
     // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
     when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
 
+    authenticateAs(FIRST_USER);
     gameRoomService.leaveGameRoom(firstUserDto);
 
     verify(userServiceClient).findById(FIRST_USER_ID);
     verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
 
     assertNull(gameRoomOne.getFirstUser());
+  }
+
+  @Test
+  void shouldRejectJoinWhenPrincipalIsAnotherUser() {
+
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    authenticateAs(SECOND_USER);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> gameRoomService.joinGameRoom(firstUserDto));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+  }
+
+  @Test
+  void shouldRejectJoinWhenUnauthenticated() {
+
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> gameRoomService.joinGameRoom(firstUserDto));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
 
   @Test

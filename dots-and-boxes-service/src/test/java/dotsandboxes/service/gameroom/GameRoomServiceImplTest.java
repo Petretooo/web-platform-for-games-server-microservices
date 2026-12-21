@@ -2,6 +2,7 @@ package dotsandboxes.service.gameroom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -27,11 +28,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 public class GameRoomServiceImplTest {
 
@@ -64,6 +69,16 @@ public class GameRoomServiceImplTest {
   @BeforeEach
   public void setup() {
     MockitoAnnotations.openMocks(this);
+  }
+
+  @AfterEach
+  public void tearDown() {
+    SecurityContextHolder.clearContext();
+  }
+
+  private void authenticateAs(String username) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken(username, null, List.of()));
   }
 
   @Test
@@ -172,6 +187,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setGameRoomId(gameRoomId);
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
+    authenticateAs(FIRST_USER);
     service.joinGameRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findByGameRoomId(gameRoomId);
@@ -212,6 +228,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setGameRoomId(gameRoomId);
     roomPlayerDto.setUserId(SECOND_USER_ID);
 
+    authenticateAs(SECOND_USER);
     service.joinGameRoom(roomPlayerDto);
 
     assertEquals(SECOND_USER_ID, gameRoom.getSecondUser());
@@ -250,6 +267,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setGameRoomId(gameRoomId);
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
+    authenticateAs(FIRST_USER);
     service.joinGameRoom(roomPlayerDto);
 
     assertNull(gameRoom.getSecondUser());
@@ -286,11 +304,68 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setGameRoomId(gameRoomId);
     roomPlayerDto.setUserId("third-user-id");
 
+    authenticateAs("thirdUser");
     service.joinGameRoom(roomPlayerDto);
 
     assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
     verify(gameRepository, never()).save(any(Game.class));
     verify(gameRoomRepository, never()).save(any(GameRoom.class));
+  }
+
+  @Test
+  public void shouldRejectJoinWhenPrincipalIsAnotherUser() {
+
+    String gameRoomId = "room1";
+    Game game = new Game();
+    game.setId(GAME_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    authenticateAs(SECOND_USER);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> service.joinGameRoom(roomPlayerDto));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+  }
+
+  @Test
+  public void shouldRejectJoinWhenUnauthenticated() {
+
+    String gameRoomId = "room1";
+    Game game = new Game();
+    game.setId(GAME_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> service.joinGameRoom(roomPlayerDto));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
 
   @Test
@@ -322,6 +397,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setGameRoomId(gameRoomId);
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
+    authenticateAs(FIRST_USER);
     service.leaveGameRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findById(gameRoomId);

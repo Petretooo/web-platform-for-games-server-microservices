@@ -6,6 +6,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import platform.common.security.AuthenticatedUser;
 import tictactoe.client.UserServiceClient;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.User;
@@ -123,6 +124,9 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
 
     User user = userServiceClient.findById(roomPlayerDto.getUserId());
 
+    // SEC-01: the body userId must belong to the verified principal.
+    AuthenticatedUser.requireUsernameEquals(user.getUsername());
+
     boolean alreadyJoined =
         isPlayerInSlot(gameRoom.getFirstUser(), playerId)
             || isPlayerInSlot(gameRoom.getSecondUser(), playerId);
@@ -178,6 +182,9 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
+
+    // SEC-01: the body userId must belong to the verified principal.
+    AuthenticatedUser.requireUsernameEquals(user.getUsername());
 
     String playerId = user.getUserId();
 

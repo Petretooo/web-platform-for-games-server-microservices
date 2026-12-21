@@ -3,11 +3,14 @@ package chat.controller;
 import chat.dto.Message;
 import chat.dto.MessageDiscussion;
 import chat.service.ChatService;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
+import platform.common.security.HandshakePrincipal;
 
 /**
  * STOMP entry point of the room chat: clients send chat room status events to the room's message
@@ -53,7 +56,13 @@ public class ChatController {
   @MessageMapping(MESSAGE_DESTINATION)
   @SendTo(CHATROOM_DESTINATION)
   public MessageDiscussion receiveMessage(
-      @DestinationVariable String roomId, @Payload Message message) {
+      @DestinationVariable String roomId, @Payload Message message, MessageHeaders headers) {
+
+    // SEC-02: sender is derived from the verified handshake principal, never the payload.
+    message.setSenderName(
+        HandshakePrincipal.username(headers)
+            .orElseThrow(
+                () -> new MessagingException("STOMP message without a verified principal")));
 
     MessageDiscussion discussion = chatService.handleChatMessage(roomId, message);
     return discussion;

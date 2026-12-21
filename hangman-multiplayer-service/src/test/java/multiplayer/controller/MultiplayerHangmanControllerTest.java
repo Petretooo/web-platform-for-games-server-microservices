@@ -4,15 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
+import multiplayer.client.UserServiceClient;
 import multiplayer.dto.GameRoomResultsDto;
 import multiplayer.dto.GameRoomTryDto;
 import multiplayer.dto.LobbyDto;
+import multiplayer.dto.User;
 import multiplayer.service.MultiplayerHangmanService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import platform.common.security.JwtHandshakeInterceptor;
 
 /**
  * Unit tests for {@link MultiplayerHangmanController}: both STOMP handlers delegate to the
@@ -25,31 +32,59 @@ class MultiplayerHangmanControllerTest {
 
   @Mock private MultiplayerHangmanService multiplayerHangmanService;
 
+  @Mock private UserServiceClient userServiceClient;
+
   @InjectMocks private MultiplayerHangmanController controller;
 
   @Test
   void testReceiveHangmanTryDelegatesToTheServiceAndReturnsTheResult() {
 
     GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId("spoofed-id");
+    message.setSenderName("spoofed");
     GameRoomResultsDto serviceResult = new GameRoomResultsDto();
+    when(userServiceClient.findByUsername("alice")).thenReturn(new User("user-1", "alice"));
     when(multiplayerHangmanService.processTry(ROOM_ID, message)).thenReturn(serviceResult);
 
-    GameRoomResultsDto resultsDto = controller.receiveHangmanTry(ROOM_ID, message);
+    GameRoomResultsDto resultsDto =
+        controller.receiveHangmanTry(ROOM_ID, message, headersFor("alice"));
 
     verify(multiplayerHangmanService).processTry(ROOM_ID, message);
     assertThat(resultsDto).isSameAs(serviceResult);
+    assertThat(message.getUserId()).isEqualTo("user-1");
+    assertThat(message.getSenderName()).isEqualTo("alice");
+  }
+
+  @Test
+  void testReceiveHangmanTryRejectsMessageWithoutPrincipal() {
+
+    GameRoomTryDto message = new GameRoomTryDto();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            controller.receiveHangmanTry(
+                ROOM_ID, message, SimpMessageHeaderAccessor.create().getMessageHeaders()))
+        .isInstanceOf(MessagingException.class);
   }
 
   @Test
   void testLobbyDelegatesToTheServiceAndReturnsTheAssignedMessage() {
 
     LobbyDto message = new LobbyDto();
+    message.setSenderUsername("spoofed");
     LobbyDto assignedMessage = new LobbyDto();
     when(multiplayerHangmanService.assignLobbySlot(message)).thenReturn(assignedMessage);
 
-    LobbyDto returnedMessage = controller.lobby(ROOM_ID, message);
+    LobbyDto returnedMessage = controller.lobby(ROOM_ID, message, headersFor("alice"));
 
     verify(multiplayerHangmanService).assignLobbySlot(message);
     assertThat(returnedMessage).isSameAs(assignedMessage);
+    assertThat(message.getSenderUsername()).isEqualTo("alice");
+  }
+
+  private MessageHeaders headersFor(String username) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
+    accessor.setSessionAttributes(
+        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    return accessor.getMessageHeaders();
   }
 }

@@ -1,14 +1,19 @@
 package multiplayer.controller;
 
+import multiplayer.client.UserServiceClient;
 import multiplayer.dto.GameRoomResultsDto;
 import multiplayer.dto.GameRoomTryDto;
 import multiplayer.dto.LobbyDto;
+import multiplayer.dto.User;
 import multiplayer.service.MultiplayerHangmanService;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
+import platform.common.security.HandshakePrincipal;
 
 /**
  * The STOMP surface of the hangman multiplayer service: game tries and lobby messages arrive on
@@ -23,13 +28,17 @@ public class MultiplayerHangmanController {
    */
   private final MultiplayerHangmanService multiplayerHangmanService;
 
+  private final UserServiceClient userServiceClient;
+
   /**
    * Constructs the controller over the multiplayer service.
    *
    * @param multiplayerHangmanService the service processing tries and lobby messages
    */
-  public MultiplayerHangmanController(MultiplayerHangmanService multiplayerHangmanService) {
+  public MultiplayerHangmanController(
+      MultiplayerHangmanService multiplayerHangmanService, UserServiceClient userServiceClient) {
     this.multiplayerHangmanService = multiplayerHangmanService;
+    this.userServiceClient = userServiceClient;
   }
 
   /**
@@ -42,7 +51,14 @@ public class MultiplayerHangmanController {
   @MessageMapping("/message/hangman/{gameRoomId}")
   @SendTo("/hangman/{gameRoomId}")
   public GameRoomResultsDto receiveHangmanTry(
-      @DestinationVariable String gameRoomId, @Payload GameRoomTryDto message) {
+      @DestinationVariable String gameRoomId,
+      @Payload GameRoomTryDto message,
+      MessageHeaders headers) {
+
+    // SEC-02: sender identity is derived from the verified handshake principal.
+    String principalUsername = requirePrincipalUsername(headers);
+    message.setUserId(resolveUserId(principalUsername));
+    message.setSenderName(principalUsername);
 
     GameRoomResultsDto resultsDto = multiplayerHangmanService.processTry(gameRoomId, message);
     return resultsDto;
@@ -58,9 +74,26 @@ public class MultiplayerHangmanController {
    */
   @MessageMapping("/message/hangman/lobby/{gameRoomId}")
   @SendTo("/hangman/public/lobby/{gameRoomId}")
-  public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+  public LobbyDto lobby(
+      @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
+
+    // SEC-02: sender username is derived from the verified handshake principal.
+    message.setSenderUsername(requirePrincipalUsername(headers));
 
     LobbyDto assignedMessage = multiplayerHangmanService.assignLobbySlot(message);
     return assignedMessage;
+  }
+
+  private String requirePrincipalUsername(MessageHeaders headers) {
+    return HandshakePrincipal.username(headers)
+        .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));
+  }
+
+  private String resolveUserId(String username) {
+    User user = userServiceClient.findByUsername(username);
+    if (user == null || user.getUserId() == null) {
+      throw new MessagingException("Unknown principal: " + username);
+    }
+    return user.getUserId();
   }
 }

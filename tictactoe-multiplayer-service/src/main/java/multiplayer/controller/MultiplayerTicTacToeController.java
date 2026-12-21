@@ -1,14 +1,19 @@
 package multiplayer.controller;
 
+import multiplayer.client.UserServiceClient;
 import multiplayer.dto.LobbyDto;
 import multiplayer.dto.TicTacToeDto;
 import multiplayer.dto.TicTacToeResultDto;
+import multiplayer.dto.User;
 import multiplayer.service.MultiplayerTicTacToeService;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
+import platform.common.security.HandshakePrincipal;
 
 /**
  * The STOMP surface of the tictactoe multiplayer service: game tries and lobby messages arrive on
@@ -23,13 +28,18 @@ public class MultiplayerTicTacToeController {
    */
   private final MultiplayerTicTacToeService multiplayerTicTacToeService;
 
+  private final UserServiceClient userServiceClient;
+
   /**
    * Constructs the controller over the multiplayer service.
    *
    * @param multiplayerTicTacToeService the service processing tries and lobby messages
    */
-  public MultiplayerTicTacToeController(MultiplayerTicTacToeService multiplayerTicTacToeService) {
+  public MultiplayerTicTacToeController(
+      MultiplayerTicTacToeService multiplayerTicTacToeService,
+      UserServiceClient userServiceClient) {
     this.multiplayerTicTacToeService = multiplayerTicTacToeService;
+    this.userServiceClient = userServiceClient;
   }
 
   /**
@@ -42,7 +52,12 @@ public class MultiplayerTicTacToeController {
   @MessageMapping("/message/tictactoe/{gameRoomId}")
   @SendTo("/tictactoe/{gameRoomId}")
   public TicTacToeResultDto receiveTry(
-      @DestinationVariable String gameRoomId, @Payload TicTacToeDto message) {
+      @DestinationVariable String gameRoomId,
+      @Payload TicTacToeDto message,
+      MessageHeaders headers) {
+
+    // SEC-02: sender id is derived from the verified handshake principal, never the payload.
+    message.setSenderId(resolveUserId(requirePrincipalUsername(headers)));
 
     TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(gameRoomId, message);
     return resultsDto;
@@ -58,9 +73,26 @@ public class MultiplayerTicTacToeController {
    */
   @MessageMapping("/message/tictactoe/lobby/{gameRoomId}")
   @SendTo("/tictactoe/public/lobby/{gameRoomId}")
-  public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+  public LobbyDto lobby(
+      @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
+
+    // SEC-02: sender username is derived from the verified handshake principal.
+    message.setSenderUsername(requirePrincipalUsername(headers));
 
     LobbyDto assignedMessage = multiplayerTicTacToeService.assignLobbySlot(message);
     return assignedMessage;
+  }
+
+  private String requirePrincipalUsername(MessageHeaders headers) {
+    return HandshakePrincipal.username(headers)
+        .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));
+  }
+
+  private String resolveUserId(String username) {
+    User user = userServiceClient.findByUsername(username);
+    if (user == null || user.getUserId() == null) {
+      throw new MessagingException("Unknown principal: " + username);
+    }
+    return user.getUserId();
   }
 }

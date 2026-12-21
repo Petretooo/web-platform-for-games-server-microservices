@@ -4,15 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
+import multiplayer.client.UserServiceClient;
 import multiplayer.dto.LobbyDto;
 import multiplayer.dto.TicTacToeDto;
 import multiplayer.dto.TicTacToeResultDto;
+import multiplayer.dto.User;
 import multiplayer.service.MultiplayerTicTacToeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import platform.common.security.JwtHandshakeInterceptor;
 
 /**
  * Unit tests for {@link MultiplayerTicTacToeController}: both STOMP handlers delegate to the
@@ -25,31 +32,56 @@ class MultiplayerTicTacToeControllerTest {
 
   @Mock private MultiplayerTicTacToeService multiplayerTicTacToeService;
 
+  @Mock private UserServiceClient userServiceClient;
+
   @InjectMocks private MultiplayerTicTacToeController controller;
 
   @Test
   void testReceiveTryDelegatesToTheServiceAndReturnsTheResult() {
 
     TicTacToeDto message = new TicTacToeDto();
+    message.setSenderId("spoofed-id");
     TicTacToeResultDto serviceResult = new TicTacToeResultDto();
+    when(userServiceClient.findByUsername("alice")).thenReturn(new User("user-1", "alice"));
     when(multiplayerTicTacToeService.processGameTry(ROOM_ID, message)).thenReturn(serviceResult);
 
-    TicTacToeResultDto resultsDto = controller.receiveTry(ROOM_ID, message);
+    TicTacToeResultDto resultsDto = controller.receiveTry(ROOM_ID, message, headersFor("alice"));
 
     verify(multiplayerTicTacToeService).processGameTry(ROOM_ID, message);
     assertThat(resultsDto).isSameAs(serviceResult);
+    assertThat(message.getSenderId()).isEqualTo("user-1");
+  }
+
+  @Test
+  void testReceiveTryRejectsMessageWithoutPrincipal() {
+
+    TicTacToeDto message = new TicTacToeDto();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            controller.receiveTry(
+                ROOM_ID, message, SimpMessageHeaderAccessor.create().getMessageHeaders()))
+        .isInstanceOf(MessagingException.class);
   }
 
   @Test
   void testLobbyDelegatesToTheServiceAndReturnsTheAssignedMessage() {
 
     LobbyDto message = new LobbyDto();
+    message.setSenderUsername("spoofed");
     LobbyDto assignedMessage = new LobbyDto();
     when(multiplayerTicTacToeService.assignLobbySlot(message)).thenReturn(assignedMessage);
 
-    LobbyDto returnedMessage = controller.lobby(ROOM_ID, message);
+    LobbyDto returnedMessage = controller.lobby(ROOM_ID, message, headersFor("alice"));
 
     verify(multiplayerTicTacToeService).assignLobbySlot(message);
     assertThat(returnedMessage).isSameAs(assignedMessage);
+    assertThat(message.getSenderUsername()).isEqualTo("alice");
+  }
+
+  private MessageHeaders headersFor(String username) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
+    accessor.setSessionAttributes(
+        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    return accessor.getMessageHeaders();
   }
 }

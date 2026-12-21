@@ -1,6 +1,7 @@
 package multiplayer.config;
 
 import multiplayer.client.TicTacToeGameServiceClient;
+import multiplayer.client.UserServiceClient;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
@@ -48,5 +49,21 @@ public class TicTacToeGameServiceClientConfig {
         .exchangeAdapter(RestClientAdapter.create(restClient))
         .build()
         .createClient(TicTacToeGameServiceClient.class);
+  }
+
+  /**
+   * Creates the declarative user service client used to bind STOMP senders to the verified
+   * handshake principal (SEC-02).
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy resolving usernames to user ids
+   */
+  @Bean
+  public UserServiceClient userServiceClient(@LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl("http://user-service").build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(UserServiceClient.class);
   }
 }

@@ -43,6 +43,11 @@
 			<groupId>jakarta.servlet</groupId>
 			<artifactId>jakarta.servlet-api</artifactId>
 		</dependency>
+		<!-- STOMP MessageHeaders / SimpMessageHeaderAccessor for HandshakePrincipal. -->
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-messaging</artifactId>
+		</dependency>
 		<!-- Logging API only; the runtime binding comes from each consuming
 		     service's starter-logging. -->
 		<dependency>

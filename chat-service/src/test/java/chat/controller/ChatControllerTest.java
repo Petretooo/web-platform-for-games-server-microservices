@@ -9,11 +9,16 @@ import chat.dto.MessageDiscussion;
 import chat.service.ChatService;
 import chat.util.GameRoomStatus;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import platform.common.security.JwtHandshakeInterceptor;
 
 /**
  * Unit tests for {@link ChatController}: the STOMP handler delegates the room's status event to
@@ -32,15 +37,36 @@ class ChatControllerTest {
   void testReceiveMessageDelegatesTheEventAndBroadcastsTheDiscussion() {
 
     Message incomingMessage = new Message();
+    incomingMessage.setSenderName("spoofed");
     List<Message> noMessages = List.of();
     MessageDiscussion expectedDiscussion =
         new MessageDiscussion(GameRoomStatus.MESSAGE, noMessages);
     when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(expectedDiscussion);
 
-    MessageDiscussion discussion = chatController.receiveMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion =
+        chatController.receiveMessage(ROOM_ID, incomingMessage, headersFor("alice"));
 
     verify(chatService).handleChatMessage(ROOM_ID, incomingMessage);
     assertThat(discussion).isSameAs(expectedDiscussion);
+    assertThat(incomingMessage.getSenderName()).isEqualTo("alice");
+  }
+
+  @Test
+  void testReceiveMessageRejectsMessageWithoutPrincipal() {
+
+    Message incomingMessage = new Message();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            chatController.receiveMessage(
+                ROOM_ID, incomingMessage, SimpMessageHeaderAccessor.create().getMessageHeaders()))
+        .isInstanceOf(MessagingException.class);
+  }
+
+  private MessageHeaders headersFor(String username) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
+    accessor.setSessionAttributes(
+        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    return accessor.getMessageHeaders();
   }
 
   @Test
@@ -49,7 +75,8 @@ class ChatControllerTest {
     Message incomingMessage = new Message();
     when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(null);
 
-    MessageDiscussion discussion = chatController.receiveMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion =
+        chatController.receiveMessage(ROOM_ID, incomingMessage, headersFor("alice"));
 
     assertThat(discussion).isNull();
   }

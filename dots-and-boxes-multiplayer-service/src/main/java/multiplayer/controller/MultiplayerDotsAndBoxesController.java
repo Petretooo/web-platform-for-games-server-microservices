@@ -1,14 +1,19 @@
 package multiplayer.controller;
 
+import multiplayer.client.UserServiceClient;
 import multiplayer.dto.DotsAndBoxesDto;
 import multiplayer.dto.DotsAndBoxesResultDto;
 import multiplayer.dto.LobbyDto;
+import multiplayer.dto.User;
 import multiplayer.service.MultiplayerDotsAndBoxesService;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
+import platform.common.security.HandshakePrincipal;
 
 /**
  * The STOMP surface of the dots-and-boxes multiplayer service: game tries and lobby messages
@@ -24,14 +29,18 @@ public class MultiplayerDotsAndBoxesController {
    */
   private final MultiplayerDotsAndBoxesService multiplayerDotsAndBoxesService;
 
+  private final UserServiceClient userServiceClient;
+
   /**
    * Constructs the controller over the multiplayer service.
    *
    * @param multiplayerDotsAndBoxesService the service processing tries and lobby messages
    */
   public MultiplayerDotsAndBoxesController(
-      MultiplayerDotsAndBoxesService multiplayerDotsAndBoxesService) {
+      MultiplayerDotsAndBoxesService multiplayerDotsAndBoxesService,
+      UserServiceClient userServiceClient) {
     this.multiplayerDotsAndBoxesService = multiplayerDotsAndBoxesService;
+    this.userServiceClient = userServiceClient;
   }
 
   /**
@@ -44,7 +53,12 @@ public class MultiplayerDotsAndBoxesController {
   @MessageMapping("/message/dotsandboxes/{gameRoomId}")
   @SendTo("/dotsandboxes/{gameRoomId}")
   public DotsAndBoxesResultDto receiveTry(
-      @DestinationVariable String gameRoomId, @Payload DotsAndBoxesDto message) {
+      @DestinationVariable String gameRoomId,
+      @Payload DotsAndBoxesDto message,
+      MessageHeaders headers) {
+
+    // SEC-02: sender id is derived from the verified handshake principal, never the payload.
+    message.setSenderId(resolveUserId(requirePrincipalUsername(headers)));
 
     DotsAndBoxesResultDto resultsDto =
         multiplayerDotsAndBoxesService.processGameTry(gameRoomId, message);
@@ -61,9 +75,26 @@ public class MultiplayerDotsAndBoxesController {
    */
   @MessageMapping("/message/dotsandboxes/lobby/{gameRoomId}")
   @SendTo("/dotsandboxes/public/lobby/{gameRoomId}")
-  public LobbyDto lobby(@DestinationVariable String gameRoomId, @Payload LobbyDto message) {
+  public LobbyDto lobby(
+      @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
+
+    // SEC-02: sender username is derived from the verified handshake principal.
+    message.setSenderUsername(requirePrincipalUsername(headers));
 
     LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
     return assignedMessage;
+  }
+
+  private String requirePrincipalUsername(MessageHeaders headers) {
+    return HandshakePrincipal.username(headers)
+        .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));
+  }
+
+  private String resolveUserId(String username) {
+    User user = userServiceClient.findByUsername(username);
+    if (user == null || user.getUserId() == null) {
+      throw new MessagingException("Unknown principal: " + username);
+    }
+    return user.getUserId();
   }
 }

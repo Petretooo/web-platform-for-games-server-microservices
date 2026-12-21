@@ -1,0 +1,96 @@
+package chat.config;
+
+import chat.client.DotsAndBoxesGameServiceClient;
+import chat.client.HangmanGameServiceClient;
+import chat.client.TicTacToeGameServiceClient;
+import chat.client.UserServiceClient;
+import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.support.RestClientAdapter;
+import org.springframework.web.service.invoker.HttpServiceProxyFactory;
+
+/**
+ * HTTP client wiring for chat room membership checks (CHAT-02): load-balanced {@link RestClient}s
+ * (hosts resolved through Eureka) backing the declarative user and game-service clients.
+ */
+@Configuration
+public class GameServiceClientsConfig {
+
+  /**
+   * Creates the load-balanced REST client builder, applying Boot's REST client customizations.
+   *
+   * @param configurer Boot's REST client builder customizations
+   * @return the load-balanced builder used for the membership clients
+   */
+  @Bean
+  @LoadBalanced
+  public RestClient.Builder loadBalancedRestClientBuilder(RestClientBuilderConfigurer configurer) {
+    return configurer.configure(RestClient.builder());
+  }
+
+  /**
+   * Creates the declarative user service client used to resolve principals to user ids.
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy resolving usernames to user ids
+   */
+  @Bean
+  public UserServiceClient userServiceClient(@LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl("http://user-service").build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(UserServiceClient.class);
+  }
+
+  /**
+   * Creates the declarative tic-tac-toe game service client used for room lookups.
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy loading tic-tac-toe rooms
+   */
+  @Bean
+  public TicTacToeGameServiceClient ticTacToeGameServiceClient(
+      @LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl("http://tictactoe-service").build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(TicTacToeGameServiceClient.class);
+  }
+
+  /**
+   * Creates the declarative hangman game service client used for room lookups.
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy loading hangman rooms
+   */
+  @Bean
+  public HangmanGameServiceClient hangmanGameServiceClient(
+      @LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl("http://hangman-service").build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(HangmanGameServiceClient.class);
+  }
+
+  /**
+   * Creates the declarative dots-and-boxes game service client used for room lookups.
+   *
+   * @param builder the load-balanced REST client builder
+   * @return the proxy loading dots-and-boxes rooms
+   */
+  @Bean
+  public DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient(
+      @LoadBalanced RestClient.Builder builder) {
+    RestClient restClient = builder.baseUrl("http://dots-and-boxes-service").build();
+    return HttpServiceProxyFactory.builder()
+        .exchangeAdapter(RestClientAdapter.create(restClient))
+        .build()
+        .createClient(DotsAndBoxesGameServiceClient.class);
+  }
+}

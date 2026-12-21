@@ -99,6 +99,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
 		</dependency>
+		<!-- Declarative HTTP clients for chat membership checks (CHAT-02). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
 		<!-- P2: shared WebSocket handshake JWT auth (JwtHandshakeInterceptor + auto-config). -->
 		<dependency>
 			<groupId>web-platform-for-games-server-microservices</groupId>

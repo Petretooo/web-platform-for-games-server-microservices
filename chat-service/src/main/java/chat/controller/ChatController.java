@@ -63,6 +63,8 @@ public class ChatController {
         HandshakePrincipal.username(headers)
             .orElseThrow(
                 () -> new MessagingException("STOMP message without a verified principal")));
+    // CHAT-02: chat is room-broadcast; a client-supplied recipient is never trusted.
+    message.setReceiverName(null);
 
     MessageDiscussion discussion = chatService.handleChatMessage(roomId, message);
     return discussion;

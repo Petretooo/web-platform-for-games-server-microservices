@@ -11,7 +11,8 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-JAVA_BIN="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home}/bin/java"
+# Project targets Java 25 (maven.compiler.release=25); JDK 17 cannot run the jars.
+JAVA_BIN="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/jdk-25.jdk/Contents/Home}/bin/java"
 LOGS_DIR="${LOGS_DIR:-/tmp/gaming-logs}"
 PID_DIR="/tmp/gaming-pids"
 HEAP="${HEAP:--Xmx384m}"

@@ -260,6 +260,40 @@ public class GameRoomServiceImplTest {
   }
 
   @Test
+  public void shouldRejectThirdUserWithoutAddingPlayer() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId(GAME_ID);
+    Set<Player> players = new HashSet<>();
+    players.add(new Player(FIRST_USER_ID));
+    players.add(new Player(SECOND_USER_ID));
+    game.setPlayers(players);
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    User thirdUser = new User("thirdUser", "third@example.com", "password");
+    thirdUser.setUserId("third-user-id");
+    when(userServiceClient.findById("third-user-id")).thenReturn(thirdUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId("third-user-id");
+
+    service.joinGameRoom(roomPlayerDto);
+
+    assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
+    verify(gameRepository, never()).save(any(Game.class));
+    verify(gameRoomRepository, never()).save(any(GameRoom.class));
+  }
+
+  @Test
   public void shouldLeaveGameRoomFirstUserLeaves() {
 
     String gameRoomId = "room1";

@@ -126,7 +126,14 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     boolean alreadyJoined =
         isPlayerInSlot(gameRoom.getFirstUser(), playerId)
             || isPlayerInSlot(gameRoom.getSecondUser(), playerId);
-    if (alreadyJoined) {
+    if (alreadyJoined || user == null) {
+      return;
+    }
+
+    // GAME-04: capacity first - a full room records no join row at all.
+    boolean firstSlotFree = gameRoom.getFirstUser() == null;
+    boolean secondSlotFree = gameRoom.getSecondUser() == null;
+    if (!firstSlotFree && !secondSlotFree) {
       return;
     }
 
@@ -143,18 +150,12 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
 
     gameRoom.getGame().getUsers().add(new TicTacToeGameUser(joinRowId));
 
-    boolean firstSlotFree = gameRoom.getFirstUser() == null;
     if (firstSlotFree) {
       gameRoom.setFirstUser(user.getUserId());
       return;
     }
 
-    boolean secondSlotFree = gameRoom.getSecondUser() == null;
-    if (secondSlotFree) {
-      gameRoom.setSecondUser(user.getUserId());
-      return;
-    }
-    // The room is already full: the join row is recorded but no slot is taken.
+    gameRoom.setSecondUser(user.getUserId());
   }
 
   /**

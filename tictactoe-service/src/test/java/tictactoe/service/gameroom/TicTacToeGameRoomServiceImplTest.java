@@ -171,13 +171,11 @@ class TicTacToeGameRoomServiceImplTest {
 
     TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
     gameRoomOne.setActive(true);
-    gameRoomOne.setFirstUser(FIRST_USER);
     gameRoomOne.setFirstUserSymbol(FIRST_USER_SYMBOL_X);
     gameRoomOne.setGame(firstGame);
     gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
     gameRoomOne.setGameRoomName(ROOM_NAME);
     gameRoomOne.setGameTitle(GameTitle.TICTACTOE.name());
-    gameRoomOne.setSecondUser(SECOND_USER);
     gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
     User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
@@ -195,8 +193,38 @@ class TicTacToeGameRoomServiceImplTest {
     verify(userServiceClient).findById(FIRST_USER_ID);
 
     assertEquals(2, gameRoomOne.getGame().getUsers().size());
-    assertEquals(FIRST_USER, gameRoomOne.getFirstUser());
-    assertEquals(SECOND_USER, gameRoomOne.getSecondUser());
+    assertEquals(FIRST_USER_ID, gameRoomOne.getFirstUser());
+    assertEquals(SECOND_USER_ID, gameRoomOne.getSecondUser());
+  }
+
+  @Test
+  void shouldRejectThirdUserWithoutAddingJoinRow() {
+
+    TicTacToePlayerDto thirdUserDto = new TicTacToePlayerDto();
+    thirdUserDto.setUserId("third-user-id");
+    thirdUserDto.setGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID);
+
+    TicTacToeGame firstGame = new TicTacToeGame();
+    firstGame.setId(TIC_TAC_TOE_GAME__FIRST_ID);
+    firstGame.setUsers(new HashSet<>());
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setActive(true);
+    gameRoomOne.setFirstUser(FIRST_USER_ID);
+    gameRoomOne.setSecondUser(SECOND_USER_ID);
+    gameRoomOne.setGame(firstGame);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    User thirdUser = new User("third-user-id", "Third", "third@example.com", "password");
+
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(userServiceClient.findById("third-user-id")).thenReturn(thirdUser);
+
+    gameRoomService.joinGameRoom(thirdUserDto);
+
+    assertEquals(0, gameRoomOne.getGame().getUsers().size());
+    assertEquals(FIRST_USER_ID, gameRoomOne.getFirstUser());
+    assertEquals(SECOND_USER_ID, gameRoomOne.getSecondUser());
   }
 
   @SuppressWarnings("deprecation")

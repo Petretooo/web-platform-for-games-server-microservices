@@ -223,10 +223,21 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     User user = fetchUser(roomPlayerDto.getUserId());
 
+    if (user == null) {
+      return;
+    }
+
     boolean alreadyMember =
         isPlayer(gameRoom.getFirstUser(), user.getUserId())
             || isPlayer(gameRoom.getSecondUser(), user.getUserId());
     if (alreadyMember) {
+      return;
+    }
+
+    // GAME-04: capacity first - a full room records no Player association.
+    boolean firstSlotFree = gameRoom.getFirstUser() == null;
+    boolean secondSlotFree = gameRoom.getSecondUser() == null;
+    if (!firstSlotFree && !secondSlotFree) {
       return;
     }
 
@@ -242,9 +253,9 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     this.gameRepository.save(game);
 
-    if (gameRoom.getFirstUser() == null) {
+    if (firstSlotFree) {
       gameRoom.setFirstUser(user.getUserId());
-    } else if (gameRoom.getSecondUser() == null) {
+    } else {
       gameRoom.setSecondUser(user.getUserId());
 
       // P1 fix: the first player starts once the room is full.

@@ -5,7 +5,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import security.client.UserServiceClient;
 import security.model.User;
 import security.util.UserServiceException;
@@ -30,7 +29,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
    * @throws UsernameNotFoundException when the user service returns no user for the username
    */
   @Override
-  @Transactional
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
 
     User user = fetchInternalUser(username);

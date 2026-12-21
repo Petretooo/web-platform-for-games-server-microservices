@@ -1,11 +1,15 @@
 package chat.config;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import platform.common.security.JwtHandshakeInterceptor;
+import platform.common.security.RoomMembershipChecker;
+import platform.common.security.StompChannelInterceptor;
 
 /**
  * STOMP-over-WebSocket configuration of the chat service: registers the authenticated chat
@@ -47,13 +51,18 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    */
   private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
 
+  private final ObjectProvider<RoomMembershipChecker> membershipCheckerProvider;
+
   /**
    * Constructs the WebSocket configuration over the shared handshake interceptor.
    *
    * @param jwtHandshakeInterceptor the interceptor validating the platform JWT on handshakes
    */
-  public WebSocketConfig(JwtHandshakeInterceptor jwtHandshakeInterceptor) {
+  public WebSocketConfig(
+      JwtHandshakeInterceptor jwtHandshakeInterceptor,
+      ObjectProvider<RoomMembershipChecker> membershipCheckerProvider) {
     this.jwtHandshakeInterceptor = jwtHandshakeInterceptor;
+    this.membershipCheckerProvider = membershipCheckerProvider;
   }
 
   /**
@@ -84,5 +93,15 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     registry.setApplicationDestinationPrefixes(APPLICATION_DESTINATION_PREFIX);
     registry.enableSimpleBroker(SIMPLE_BROKER_DESTINATIONS);
     registry.setUserDestinationPrefix(USER_DESTINATION_PREFIX);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public void configureClientInboundChannel(ChannelRegistration registration) {
+    registration.interceptors(
+        new StompChannelInterceptor(
+            SIMPLE_BROKER_DESTINATIONS, membershipCheckerProvider.getIfAvailable()));
   }
 }

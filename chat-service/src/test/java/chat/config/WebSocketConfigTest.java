@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.StompWebSocketEndpointRegistration;
@@ -43,7 +44,7 @@ class WebSocketConfigTest {
 
   @BeforeEach
   void setUp() {
-    webSocketConfig = new WebSocketConfig(jwtHandshakeInterceptor);
+    webSocketConfig = new WebSocketConfig(jwtHandshakeInterceptor, mock(ObjectProvider.class));
   }
 
   @Test

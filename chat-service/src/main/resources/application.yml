@@ -3,7 +3,7 @@ spring:
     name: chat-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/webplatformchat
+      uri: ${MONGODB_URI:mongodb://localhost:27017/webplatformchat}
       auto-index-creation: true
 
 server:
@@ -20,6 +20,6 @@ platform:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
     fetch-registry: true
     register-with-eureka: true

@@ -1,0 +1,11 @@
+# INF-06: local kind cluster. Recreate with:
+#   kind delete cluster --name web-platform && kind create cluster --config k8s/kind-config.yaml --name web-platform
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: web-platform
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8080
+        protocol: TCP

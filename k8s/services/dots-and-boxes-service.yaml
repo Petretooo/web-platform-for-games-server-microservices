@@ -1,0 +1,79 @@
+# INF-06: dots-and-boxes-service on port 8089. TCP probes (no actuator dependency yet;
+# HTTP /actuator probes land with OBS-01).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dots-and-boxes-service
+  namespace: web-platform
+  labels:
+    app: dots-and-boxes-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dots-and-boxes-service
+  template:
+    metadata:
+      labels:
+        app: dots-and-boxes-service
+    spec:
+      containers:
+        - name: dots-and-boxes-service
+          image: web-platform/dots-and-boxes-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8089
+          readinessProbe:
+            tcpSocket:
+              port: 8089
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8089
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          envFrom:
+            - configMapRef:
+                  name: web-platform-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: JWT_SECRET
+            - name: NEO4J_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: NEO4J_PASSWORD
+            - name: INTERNAL_SERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: INTERNAL_SERVICE_SECRET
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dots-and-boxes-service
+  namespace: web-platform
+  labels:
+    app: dots-and-boxes-service
+spec:
+  type: ClusterIP
+  selector:
+    app: dots-and-boxes-service
+  ports:
+    - port: 8089
+      targetPort: 8089
+      protocol: TCP

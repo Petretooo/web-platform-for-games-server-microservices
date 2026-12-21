@@ -1,0 +1,76 @@
+# INF-06: tictactoe-service on port 8083. TCP probes (no actuator dependency yet;
+# HTTP /actuator probes land with OBS-01).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tictactoe-service
+  namespace: web-platform
+  labels:
+    app: tictactoe-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tictactoe-service
+  template:
+    metadata:
+      labels:
+        app: tictactoe-service
+    spec:
+      containers:
+        - name: tictactoe-service
+          image: web-platform/tictactoe-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8083
+          readinessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          envFrom:
+            - configMapRef:
+                  name: web-platform-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: JWT_SECRET
+            - name: MYSQL_URL
+              value: "jdbc:mysql://host.docker.internal:3306/social_gaming_platform_tictactoe_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: DB_PASSWORD
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tictactoe-service
+  namespace: web-platform
+  labels:
+    app: tictactoe-service
+spec:
+  type: ClusterIP
+  selector:
+    app: tictactoe-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+      protocol: TCP

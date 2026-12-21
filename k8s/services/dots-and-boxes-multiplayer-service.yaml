@@ -1,0 +1,74 @@
+# INF-06: dots-and-boxes-multiplayer-service on port 8090. TCP probes (no actuator dependency yet;
+# HTTP /actuator probes land with OBS-01).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dots-and-boxes-multiplayer-service
+  namespace: web-platform
+  labels:
+    app: dots-and-boxes-multiplayer-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dots-and-boxes-multiplayer-service
+  template:
+    metadata:
+      labels:
+        app: dots-and-boxes-multiplayer-service
+    spec:
+      containers:
+        - name: dots-and-boxes-multiplayer-service
+          image: web-platform/dots-and-boxes-multiplayer-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8090
+          readinessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          envFrom:
+            - configMapRef:
+                  name: web-platform-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: JWT_SECRET
+            - name: INTERNAL_SERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: INTERNAL_SERVICE_SECRET
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dots-and-boxes-multiplayer-service
+  namespace: web-platform
+  labels:
+    app: dots-and-boxes-multiplayer-service
+spec:
+  type: ClusterIP
+  selector:
+    app: dots-and-boxes-multiplayer-service
+  ports:
+    - port: 8090
+      targetPort: 8090
+      protocol: TCP

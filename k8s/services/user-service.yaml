@@ -1,0 +1,76 @@
+# INF-06: user-service on port 8081. TCP probes (no actuator dependency yet;
+# HTTP /actuator probes land with OBS-01).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: web-platform
+  labels:
+    app: user-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: user-service
+          image: web-platform/user-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8081
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          envFrom:
+            - configMapRef:
+                  name: web-platform-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: JWT_SECRET
+            - name: MYSQL_URL
+              value: "jdbc:mysql://host.docker.internal:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: DB_PASSWORD
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: web-platform
+  labels:
+    app: user-service
+spec:
+  type: ClusterIP
+  selector:
+    app: user-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+      protocol: TCP

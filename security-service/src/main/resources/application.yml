@@ -3,7 +3,7 @@ spring:
     instance:
       hostname: ${APPLICATION_DOMAIN}
   kafka:
-   bootstrap-server: localhost:9092
+   bootstrap-server: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   jpa:
     generate-ddl: 'true'
     properties:
@@ -19,7 +19,7 @@ spring:
     password: ${DB_PASSWORD}
     #username: postgres
     username: ${DB_USERNAME:root}
-    url: jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
     #url: jdbc:postgresql://localhost:5432/social_gaming_platform_user_service?userSSL=false&createDatabaseIfNotExist=true
   
 server:

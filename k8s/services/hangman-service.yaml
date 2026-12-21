@@ -1,0 +1,81 @@
+# INF-06: hangman-service on port 8082. TCP probes (no actuator dependency yet;
+# HTTP /actuator probes land with OBS-01).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hangman-service
+  namespace: web-platform
+  labels:
+    app: hangman-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hangman-service
+  template:
+    metadata:
+      labels:
+        app: hangman-service
+    spec:
+      containers:
+        - name: hangman-service
+          image: web-platform/hangman-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8082
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          envFrom:
+            - configMapRef:
+                  name: web-platform-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: JWT_SECRET
+            - name: MYSQL_URL
+              value: "jdbc:mysql://host.docker.internal:3306/social_gaming_platform_hangman_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: DB_PASSWORD
+            - name: INTERNAL_SERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: web-platform-secrets
+                  key: INTERNAL_SERVICE_SECRET
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hangman-service
+  namespace: web-platform
+  labels:
+    app: hangman-service
+spec:
+  type: ClusterIP
+  selector:
+    app: hangman-service
+  ports:
+    - port: 8082
+      targetPort: 8082
+      protocol: TCP

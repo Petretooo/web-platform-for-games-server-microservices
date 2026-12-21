@@ -19,7 +19,8 @@ public interface MessageRepository extends MongoRepository<Message, String> {
   List<Message> findAllByRoomIdOrderByTimestampAsc(String roomId);
 
   /**
-   * Deletes the persisted history of the room; a LEAVE event must clean up the room's messages.
+   * Deletes the persisted history of the room. Explicit room-closure / retention cleanup only;
+   * a participant LEAVE event must not delete the room's messages (CHAT-03).
    *
    * @param roomId id of the game room whose history is deleted
    */

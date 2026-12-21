@@ -7,7 +7,8 @@ import lombok.Getter;
 /**
  * One chat broadcast for a game room: the status event that produced it plus the messages
  * subscribers should apply (full history on JOIN, the single new message on MESSAGE, nothing on
- * LEAVE). Built once by the chat service and serialized to the room's subscribers.
+ * LEAVE — a participant leaving preserves the existing history, CHAT-03). Built once by the chat
+ * service and serialized to the room's subscribers.
  */
 @Getter
 public class MessageDiscussion {

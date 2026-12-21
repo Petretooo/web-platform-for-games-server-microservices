@@ -103,7 +103,10 @@ public class ChatServiceImpl implements ChatService {
 
   private MessageDiscussion messageDiscussionAfterLeave(String roomId) {
 
-    deleteChat(roomId);
+    // CHAT-03: a participant leaving is not a room closure. Persisted history is
+    // preserved for the remaining players; only an explicit deleteChat() call
+    // (room closure / retention) may remove it. Broadcast an empty LEAVE so
+    // subscribers know a participant left without clearing their history.
     List<Message> noMessages = List.of();
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.LEAVE, noMessages);
     return discussion;

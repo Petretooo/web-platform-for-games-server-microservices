@@ -97,13 +97,14 @@ class ChatServiceImplTest {
   }
 
   @Test
-  void testHandleChatMessageLeaveDeletesTheRoomHistory() {
+  void testHandleChatMessageLeavePreservesTheRoomHistory() {
 
     Message incomingMessage = incomingMessage(GameRoomStatus.LEAVE);
 
     MessageDiscussion discussion = chatService.handleChatMessage(ROOM_ID, incomingMessage);
 
-    verify(messageRepository).deleteByRoomId(ROOM_ID);
+    // CHAT-03: a participant leaving must not delete the room's persisted history.
+    verifyNoInteractions(messageRepository);
 
     GameRoomStatus discussionStatus = discussion.getStatus();
     assertThat(discussionStatus).isEqualTo(GameRoomStatus.LEAVE);

@@ -13,7 +13,8 @@ public interface ChatService {
   /**
    * Handles one chat room status event for the room: a MESSAGE event persists the new message and
    * returns it for broadcast, a JOIN event returns the room's full history as catch-up, and a
-   * LEAVE event deletes the room's persisted history.
+   * LEAVE event broadcasts an empty discussion without deleting the room's persisted history
+   * (CHAT-03: a participant leaving is not a room closure).
    *
    * @param roomId id of the game room the event belongs to
    * @param message the chat message carrying the status event
@@ -41,7 +42,8 @@ public interface ChatService {
   Message addMessageToGameRoomChat(String roomId, Message message);
 
   /**
-   * Deletes the persisted history of the room.
+   * Deletes the persisted history of the room. Explicit room-closure / retention cleanup only:
+   * never invoked for a participant LEAVE event (CHAT-03).
    *
    * @param roomId id of the game room whose history is deleted
    */

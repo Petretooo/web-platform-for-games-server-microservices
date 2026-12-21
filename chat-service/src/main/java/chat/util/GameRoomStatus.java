@@ -16,7 +16,8 @@ public enum GameRoomStatus {
   MESSAGE,
 
   /**
-   * A client leaves the room; the room's persisted history is deleted.
+   * A client leaves the room; the room's persisted history is preserved for the remaining
+   * players (CHAT-03). History is removed only by explicit room closure / retention.
    */
   LEAVE
 }

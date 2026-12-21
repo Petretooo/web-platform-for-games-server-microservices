@@ -281,6 +281,133 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
   }
 
   @Test
+  public void testCheckGame_NullRoomOrMessageRejected() {
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A1-A2");
+
+    assertTrue(service.checkGame(null, message).isTryAgain());
+    assertTrue(service.checkGame(new GameRoom(), null).isTryAgain());
+    verify(gameRoomRepository, never()).findByGameRoomId(any());
+  }
+
+  @Test
+  public void testCheckGame_InvalidEdgePositionsRejected() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+
+    // Diagonal, out-of-bounds, malformed and trailing-character positions.
+    String[] invalidPositions = {"A1-B2", "H1-H2", "A8-A9", "A1A2", "A1-A2X", "1A-2A", null};
+    for (String invalidPosition : invalidPositions) {
+      DotsAndBoxesDto message = new DotsAndBoxesDto();
+      message.setSenderId(FIRST_USER_ID);
+      message.setMessage(invalidPosition);
+
+      DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+      assertTrue(resultDto.isTryAgain(), "expected rejection for: " + invalidPosition);
+      assertNull(resultDto.getGameDetails());
+    }
+    verify(edgeRepository, never()).findAllByGameId(any());
+  }
+
+  @Test
+  public void testCheckGame_ReverseEdgeIsCanonicalized() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+    Dot a1 = new Dot();
+    a1.setXAxis("A");
+    a1.setYAxis("1");
+
+    Dot b1 = new Dot();
+    b1.setXAxis("B");
+    b1.setYAxis("1");
+
+    Dot a2 = new Dot();
+    a2.setXAxis("A");
+    a2.setYAxis("2");
+
+    Dot b2 = new Dot();
+    b2.setXAxis("B");
+    b2.setYAxis("2");
+
+    Box box = new Box();
+    box.setBoxId("box-1");
+    box.setBoxName("A1B1A2B2"); // seed convention: TL, TR, BL, BR
+    box.setOrderBox(1);
+    box.setBoxAvailable(true);
+
+    Edge top = new Edge();
+    top.setBox(box);
+    top.setEdgeAvailable(true);
+    top.setFromDot(a1);
+    top.setToDot(b1);
+    top.setOrderEdge(1);
+
+    Edge left = new Edge();
+    left.setBox(box);
+    left.setEdgeAvailable(true);
+    left.setFromDot(a1);
+    left.setToDot(a2);
+    left.setOrderEdge(3);
+
+    Edge right = new Edge();
+    right.setBox(box);
+    right.setEdgeAvailable(true);
+    right.setFromDot(b1);
+    right.setToDot(b2);
+    right.setOrderEdge(4);
+
+    Edge bottom = new Edge();
+    bottom.setBox(box);
+    bottom.setEdgeAvailable(true);
+    bottom.setFromDot(a2);
+    bottom.setToDot(b2);
+    bottom.setOrderEdge(2);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(edgeRepository.findAllByGameId(game.getId()))
+        .thenReturn(List.of(top, left, right, bottom));
+    when(boxRepository.findByGameId(game.getId())).thenReturn(List.of(box));
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A2-A1"); // reverse of the stored A1-A2 edge
+
+    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+
+    assertFalse(resultDto.isTryAgain());
+    assertFalse(left.isEdgeAvailable()); // move applied via canonicalization
+    assertTrue(top.isEdgeAvailable());
+  }
+
+  @Test
   public void testCheckGame_InactiveRoomMoveRejected() {
 
     String gameRoomId = "room1";

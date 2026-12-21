@@ -159,13 +159,20 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   @Override
   public DotsAndBoxesResultDto checkGame(GameRoom room, DotsAndBoxesDto message) {
 
+    DotsAndBoxesResultDto resultDto = new DotsAndBoxesResultDto();
+    resultDto.setSenderId(message == null ? null : message.getSenderId());
+
+    // GAME-09: null room/message is a controlled rejection, not an NPE.
+    boolean roomOrMessageMissing = room == null || message == null;
+    if (roomOrMessageMissing) {
+      resultDto.setTryAgain(true);
+      return resultDto;
+    }
+
     String gameRoomId = room.getGameRoomId();
     GameRoom gameRoom = gameRoomRepository.findByGameRoomId(gameRoomId);
 
     String senderId = message.getSenderId();
-
-    DotsAndBoxesResultDto resultDto = new DotsAndBoxesResultDto();
-    resultDto.setSenderId(senderId);
 
     // P0 fix: reject moves before touching any state when the room no longer
     // exists, the sender is not a member, the room is not full yet, or the
@@ -212,9 +219,41 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   }
 
   private boolean isValidEdgePosition(String edgePosition) {
-    boolean hasMinimalLength =
-        edgePosition != null && edgePosition.length() >= MIN_EDGE_POSITION_LENGTH;
-    return hasMinimalLength && edgePosition.charAt(SEPARATOR_INDEX) == DOT_SEPARATOR;
+    // GAME-09: exact "L1-L2" format, in-bounds dots (A-G, 1-7) joined by one
+    // step - diagonals, out-of-bounds and trailing characters are rejected
+    // here instead of slipping through to the graph.
+    if (edgePosition == null || edgePosition.length() != MIN_EDGE_POSITION_LENGTH) {
+      return false;
+    }
+    if (edgePosition.charAt(SEPARATOR_INDEX) != DOT_SEPARATOR) {
+      return false;
+    }
+    char fromLetter = edgePosition.charAt(FROM_DOT_LETTER_INDEX);
+    char fromDigit = edgePosition.charAt(FROM_DOT_NUMBER_INDEX);
+    char toLetter = edgePosition.charAt(TO_DOT_LETTER_INDEX);
+    char toDigit = edgePosition.charAt(TO_DOT_NUMBER_INDEX);
+    boolean inBounds =
+        isDotLetter(fromLetter)
+            && isDotDigit(fromDigit)
+            && isDotLetter(toLetter)
+            && isDotDigit(toDigit);
+    if (!inBounds) {
+      return false;
+    }
+    boolean sameRow = fromLetter == toLetter;
+    boolean sameColumn = fromDigit == toDigit;
+    boolean adjacent =
+        (sameRow && Math.abs(fromDigit - toDigit) == 1)
+            || (sameColumn && Math.abs(fromLetter - toLetter) == 1);
+    return adjacent;
+  }
+
+  private boolean isDotLetter(char letter) {
+    return letter >= 'A' && letter < 'A' + GAME_SIZE;
+  }
+
+  private boolean isDotDigit(char digit) {
+    return digit >= '1' && digit < '1' + GAME_SIZE;
   }
 
   private GameDetailsDto getGameDetails(
@@ -233,7 +272,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     boolean edgeApplied = !drawnEdges.isEmpty();
 
     List<Box> boxes = this.boxRepository.findByGameId(game.getId());
-    List<Box> claimedBoxes = claimCompletedBoxes(boxes, edgesByGame, senderId, edgePosition);
+    // GAME-10: boxes are claimed only after an accepted edge - a rejected
+    // move must never claim (or score) anything.
+    List<Box> claimedBoxes =
+        edgeApplied ? claimCompletedBoxes(boxes, edgesByGame, senderId) : List.of();
     boolean playAgain = edgeApplied && moveCompletedABox(claimedBoxes, edgesByGame, edgePosition);
 
     boolean allBoxesUsed = boxes.stream().allMatch(box -> !box.isBoxAvailable());
@@ -321,7 +363,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
   private long countBoxesOwnedBy(List<Box> boxes, String playerId) {
 
-    return boxes.stream().filter(box -> box.getUserId().equalsIgnoreCase(playerId)).count();
+    // GAME-10: unclaimed boxes have a null owner - count null-safely.
+    return boxes.stream()
+        .filter(box -> box.getUserId() != null && box.getUserId().equalsIgnoreCase(playerId))
+        .count();
   }
 
   private void advanceTurn(GameRoom room, String senderId, boolean edgeApplied, boolean playAgain) {
@@ -339,8 +384,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     room.setCurrentTurnUserId(competitorId);
   }
 
-  private List<Box> claimCompletedBoxes(
-      List<Box> boxes, List<Edge> edgesByGame, String senderId, String edgePosition) {
+  private List<Box> claimCompletedBoxes(List<Box> boxes, List<Edge> edgesByGame, String senderId) {
 
     List<Box> claimedBoxes = new ArrayList<>();
 
@@ -352,9 +396,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
       List<Edge> boxEdges = edgesOfBox(edgesByGame, box);
 
+      // GAME-10: a box with no boundary edges in the graph is malformed -
+      // allMatch on an empty list would otherwise claim it for free.
+      boolean hasBoundaryEdges = !boxEdges.isEmpty();
       boolean allBoxEdgesUsed = boxEdges.stream().allMatch(edge -> !edge.isEdgeAvailable());
 
-      if (!allBoxEdgesUsed) {
+      if (!hasBoundaryEdges || !allBoxEdgesUsed) {
         continue;
       }
 
@@ -422,19 +469,28 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
   private boolean isCorrectEdge(String edgePosition, Dot fromDot, Dot toDot) {
 
+    if (fromDot == null || toDot == null) {
+      return false;
+    }
     String fromDotXAxis = String.valueOf(edgePosition.charAt(FROM_DOT_LETTER_INDEX));
     String fromDotYAxis = String.valueOf(edgePosition.charAt(FROM_DOT_NUMBER_INDEX));
 
     String toDotXAxis = String.valueOf(edgePosition.charAt(TO_DOT_LETTER_INDEX));
     String toDotYAxis = String.valueOf(edgePosition.charAt(TO_DOT_NUMBER_INDEX));
-    boolean fromDotMatches =
+    boolean forward =
         fromDot.getXAxis().equalsIgnoreCase(fromDotXAxis)
-            && fromDot.getYAxis().equalsIgnoreCase(fromDotYAxis);
-    boolean toDotMatches =
-        toDot.getXAxis().equalsIgnoreCase(toDotXAxis)
+            && fromDot.getYAxis().equalsIgnoreCase(fromDotYAxis)
+            && toDot.getXAxis().equalsIgnoreCase(toDotXAxis)
             && toDot.getYAxis().equalsIgnoreCase(toDotYAxis);
+    // GAME-09: canonicalize endpoint orientation - "A2-A1" is the same edge
+    // as the stored "A1-A2".
+    boolean reverse =
+        fromDot.getXAxis().equalsIgnoreCase(toDotXAxis)
+            && fromDot.getYAxis().equalsIgnoreCase(toDotYAxis)
+            && toDot.getXAxis().equalsIgnoreCase(fromDotXAxis)
+            && toDot.getYAxis().equalsIgnoreCase(fromDotYAxis);
 
-    return fromDotMatches && toDotMatches;
+    return forward || reverse;
   }
 
   private User fetchUser(String userId) {

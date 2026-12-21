@@ -101,7 +101,8 @@ public class MultiplayerApi {
   }
 
   /**
-   * Creates one room with a fresh board and publishes the stats record of the endpoint.
+   * Creates one room with a fresh board and publishes the stats record of the endpoint. A null
+   * body creates no room, publishes no record, and returns 400 (EVT-01).
    *
    * @param dto the payload with the room name and the creator
    * @return the created room
@@ -109,11 +110,11 @@ public class MultiplayerApi {
   @PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoom> createGameRoom(@RequestBody GameRoomDotsAndBoxesDto dto) {
 
-    GameRoom room = null;
-
-    if (dto != null) {
-      room = this.gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
+    if (dto == null) {
+      return ResponseEntity.badRequest().build();
     }
+
+    GameRoom room = this.gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 

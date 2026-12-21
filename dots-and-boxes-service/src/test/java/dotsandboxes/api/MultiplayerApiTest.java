@@ -89,13 +89,12 @@ class MultiplayerApiTest {
   }
 
   @Test
-  void testCreateGameRoomWithEmptyBodyStillPublishesTheRecord() {
+  void testCreateGameRoomWithEmptyBodyPublishesNothing() {
 
     ResponseEntity<GameRoom> response = controller.createGameRoom(null);
 
-    verifyNoInteractions(gameRoomService);
-    verify(gameRecordProducerService).sendGameRecord(MultiplayerApi.CREATE_GAME_ROOM_ENDPOINT);
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    verifyNoInteractions(gameRoomService, gameRecordProducerService);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(response.getBody()).isNull();
   }
 

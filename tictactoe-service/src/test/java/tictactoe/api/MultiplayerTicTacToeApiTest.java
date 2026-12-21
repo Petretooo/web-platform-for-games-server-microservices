@@ -90,14 +90,12 @@ class MultiplayerTicTacToeApiTest {
   }
 
   @Test
-  void testCreateGameRoomWithEmptyBodyStillPublishesTheRecord() {
+  void testCreateGameRoomWithEmptyBodyPublishesNothing() {
 
     ResponseEntity<TicTacToeGameRoom> response = controller.createGameRoomTicTacToe(null);
 
-    verifyNoInteractions(gameRoomService);
-    verify(gameRecordProducerService)
-        .sendGameRecord(MultiplayerTicTacToeApi.CREATE_GAME_ROOM_ENDPOINT);
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    verifyNoInteractions(gameRoomService, gameRecordProducerService);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(response.getBody()).isNull();
   }
 

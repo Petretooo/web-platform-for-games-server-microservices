@@ -103,8 +103,8 @@ public class MultiplayerTicTacToeApi {
   }
 
   /**
-   * Creates a new tic-tac-toe game room and records the creation. An empty body is accepted: no
-   * room is created but the record is still published and a CREATED response returned.
+   * Creates a new tic-tac-toe game room and records the creation. A null body creates no room,
+   * publishes no record, and returns 400 (EVT-01: one SUCCESS record per actual creation).
    *
    * @param dto the room creation payload
    * @return the created room
@@ -113,17 +113,15 @@ public class MultiplayerTicTacToeApi {
   public ResponseEntity<TicTacToeGameRoom> createGameRoomTicTacToe(
       @RequestBody GameRoomTicTacToeDto dto) {
 
-    boolean dtoPresent = dto != null;
-
-    TicTacToeGameRoom room = null;
-    if (dtoPresent) {
-      room = gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
+    if (dto == null) {
+      return ResponseEntity.badRequest().build();
     }
+
+    TicTacToeGameRoom room = gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
-    ResponseEntity<TicTacToeGameRoom> created = new ResponseEntity<>(room, HttpStatus.CREATED);
-    return created;
+    return new ResponseEntity<>(room, HttpStatus.CREATED);
   }
 
   /**

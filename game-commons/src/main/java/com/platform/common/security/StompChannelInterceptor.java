@@ -1,0 +1,123 @@
+package com.platform.common.security;
+
+import java.util.Arrays;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.support.ChannelInterceptor;
+
+/**
+ * Inbound STOMP authorization (SEC-03). CONNECT requires the verified handshake principal;
+ * SUBSCRIBE is restricted to the service's broker destinations and SEND to the {@code /app}
+ * prefix, so clients cannot publish directly to server-owned broadcast topics. When a
+ * {@link RoomMembershipChecker} is present, room-scoped destinations additionally require the
+ * principal to be a member of the room named by the destination's last segment.
+ */
+public class StompChannelInterceptor implements ChannelInterceptor {
+
+  private static final Logger logger = LoggerFactory.getLogger(StompChannelInterceptor.class);
+
+  private static final String APPLICATION_PREFIX = "/app";
+
+  private final String[] brokerDestinations;
+
+  private final RoomMembershipChecker membershipChecker;
+
+  public StompChannelInterceptor(
+      String[] brokerDestinations, RoomMembershipChecker membershipChecker) {
+    this.brokerDestinations = brokerDestinations;
+    this.membershipChecker = membershipChecker;
+  }
+
+  @Override
+  public Message<?> preSend(Message<?> message, MessageChannel channel) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.wrap(message);
+    SimpMessageType type = accessor.getMessageType();
+    if (type == null) {
+      return message;
+    }
+    switch (type) {
+      case CONNECT -> requirePrincipal(accessor);
+      case SUBSCRIBE -> authorizeSubscribe(accessor);
+      case MESSAGE -> authorizeSend(accessor);
+      default -> {
+        // DISCONNECT and other frames carry no destination to authorize.
+      }
+    }
+    return message;
+  }
+
+  private void requirePrincipal(SimpMessageHeaderAccessor accessor) {
+    if (principalUsername(accessor).isEmpty()) {
+      throw new MessagingException("STOMP CONNECT without a verified principal");
+    }
+  }
+
+  private void authorizeSubscribe(SimpMessageHeaderAccessor accessor) {
+    String destination = firstNativeHeader(accessor, "destination");
+    if (destination == null || destination.isBlank()) {
+      throw new MessagingException("SUBSCRIBE without a destination");
+    }
+    if (destination.startsWith("/user/")) {
+      // User destinations are scoped to the principal by the broker itself.
+      requirePrincipal(accessor);
+      return;
+    }
+    if (!Arrays.stream(brokerDestinations).anyMatch(destination::startsWith)) {
+      throw new MessagingException("SUBSCRIBE to a non-broker destination: " + destination);
+    }
+    requireMembership(accessor, destination);
+  }
+
+  private void authorizeSend(SimpMessageHeaderAccessor accessor) {
+    String destination = firstNativeHeader(accessor, "destination");
+    if (destination == null || !destination.startsWith(APPLICATION_PREFIX + "/")) {
+      throw new MessagingException("SEND must target the /app prefix, not a broker topic");
+    }
+    requireMembership(accessor, destination);
+  }
+
+  private void requireMembership(SimpMessageHeaderAccessor accessor, String destination) {
+    if (membershipChecker == null) {
+      return;
+    }
+    String username =
+        principalUsername(accessor)
+            .orElseThrow(() -> new MessagingException("STOMP frame without a verified principal"));
+    String roomId = lastSegment(destination);
+    if (roomId == null || !membershipChecker.isMember(username, roomId)) {
+      logger.warn("Rejected STOMP frame for non-member {} on {}", username, destination);
+      throw new MessagingException("Principal is not a member of the room");
+    }
+  }
+
+  private static String firstNativeHeader(SimpMessageHeaderAccessor accessor, String name) {
+    java.util.List<String> values = accessor.getNativeHeader(name);
+    return values == null || values.isEmpty() ? null : values.getFirst();
+  }
+
+  private static String lastSegment(String destination) {
+    String trimmed =
+        destination.endsWith("/")
+            ? destination.substring(0, destination.length() - 1)
+            : destination;
+    int slash = trimmed.lastIndexOf('/');
+    return slash >= 0 && slash < trimmed.length() - 1 ? trimmed.substring(slash + 1) : null;
+  }
+
+  private static java.util.Optional<String> principalUsername(SimpMessageHeaderAccessor accessor) {
+    Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+    if (sessionAttributes == null) {
+      return java.util.Optional.empty();
+    }
+    Object username = sessionAttributes.get(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME);
+    return username instanceof String value && !value.isBlank()
+        ? java.util.Optional.of(value)
+        : java.util.Optional.empty();
+  }
+}

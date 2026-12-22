@@ -1,5 +1,5 @@
-platform.common.security.JwtHandshakeAutoConfiguration
-platform.common.security.JwtAuthAutoConfiguration
-platform.common.security.SecretStartupAutoConfiguration
-platform.common.security.InternalServiceGuardAutoConfiguration
-platform.common.api.ApiErrorAutoConfiguration
+com.platform.common.security.JwtHandshakeAutoConfiguration
+com.platform.common.security.JwtAuthAutoConfiguration
+com.platform.common.security.SecretStartupAutoConfiguration
+com.platform.common.security.InternalServiceGuardAutoConfiguration
+com.platform.common.api.ApiErrorAutoConfiguration

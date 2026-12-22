@@ -2,6 +2,8 @@ package gateway.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -98,7 +102,7 @@ public class AuthenticationFilterTest {
 
   @BeforeEach
   void setUp() {
-    authenticationFilter = new AuthenticationFilter(TEST_JWT_SECRET);
+    authenticationFilter = new AuthenticationFilter(TEST_JWT_SECRET, problemDetailMapper());
   }
 
   @Test
@@ -118,7 +122,7 @@ public class AuthenticationFilterTest {
   }
 
   @Test
-  void testInternalCredentialPathIsForbidden() {
+  void testInternalCredentialPathIsForbidden() throws Exception {
 
     MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, INTERNAL_USERS_PATH, null);
     RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
@@ -130,6 +134,7 @@ public class AuthenticationFilterTest {
     assertThat(responseStatus).isEqualTo(HttpStatus.FORBIDDEN);
     boolean chainInvoked = recordingChain.isChainInvoked();
     assertThat(chainInvoked).isFalse();
+    assertThat(problemTypeOf(exchange)).isEqualTo("/errors/forbidden");
   }
 
   @Test
@@ -163,7 +168,7 @@ public class AuthenticationFilterTest {
   }
 
   @Test
-  void testMissingAuthorizationHeaderIsUnauthorized() {
+  void testMissingAuthorizationHeaderIsUnauthorized() throws Exception {
 
     MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, PROTECTED_GAME_PATH, null);
     RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
@@ -175,6 +180,7 @@ public class AuthenticationFilterTest {
     assertThat(responseStatus).isEqualTo(HttpStatus.UNAUTHORIZED);
     boolean chainInvoked = recordingChain.isChainInvoked();
     assertThat(chainInvoked).isFalse();
+    assertThat(problemTypeOf(exchange)).isEqualTo("/errors/unauthorized");
   }
 
   @Test
@@ -300,6 +306,20 @@ public class AuthenticationFilterTest {
     return MockServerWebExchange.from(request);
   }
 
+  private static String problemTypeOf(MockServerWebExchange exchange) throws Exception {
+
+    ServerHttpResponse response = exchange.getResponse();
+    assertThat(response.getHeaders().getContentType().toString())
+        .startsWith("application/problem+json");
+    String body =
+        ((org.springframework.mock.http.server.reactive.MockServerHttpResponse) response)
+            .getBodyAsString()
+            .block();
+    JsonNode problem = problemDetailMapper().readTree(body);
+    assertThat(problem.get("requestId").asText()).isNotBlank();
+    return problem.get("type").asText();
+  }
+
   private static HttpStatusCode statusCodeOf(MockServerWebExchange exchange) {
 
     ServerHttpResponse response = exchange.getResponse();
@@ -323,5 +343,12 @@ public class AuthenticationFilterTest {
     private boolean isChainInvoked() {
       return chainInvoked;
     }
+  }
+
+  private static ObjectMapper problemDetailMapper() {
+
+    ObjectMapper mapper = new ObjectMapper();
+    mapper.addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class);
+    return mapper;
   }
 }

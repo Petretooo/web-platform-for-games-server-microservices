@@ -1,20 +1,20 @@
 package security.util;
 
 /**
- * The failure of a call to the user service: the message of the underlying failure is carried
- * through unchanged.
+ * The failure of a call to the user service: the message of the underlying failure is carried through unchanged. Extends the shared {@link UpstreamServiceException} so the
+ * API error model (API-02) maps it to HTTP 503 Service Unavailable.
  */
-public class UserServiceException extends RuntimeException {
+public class UserServiceException extends UpstreamServiceException {
 
   /**
-   * The version id of the serializable exception.
+   * Serial version UID of the exception.
    */
   private static final long serialVersionUID = 1L;
 
   /**
-   * Constructs the exception carrying the message of the underlying failure.
+   * Constructs the exception carrying the failure message of the user service call.
    *
-   * @param message the message of the underlying failure
+   * @param message the message describing why the user service call failed
    */
   public UserServiceException(String message) {
     super(message);

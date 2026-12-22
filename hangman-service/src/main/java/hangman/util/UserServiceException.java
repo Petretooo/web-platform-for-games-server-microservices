@@ -1,17 +1,22 @@
 package hangman.util;
 
-/**
- * Thrown when the hangman service cannot reach the user service (for example to resolve a player
- * by username or id) while serving a request.
- */
-public class UserServiceException extends RuntimeException {
+import platform.common.api.UpstreamServiceException;
 
+/**
+ * Thrown when the hangman service cannot reach the user service (for example to resolve a player by username or id) while serving a request. Extends the shared {@link UpstreamServiceException} so the
+ * API error model (API-02) maps it to HTTP 503 Service Unavailable.
+ */
+public class UserServiceException extends UpstreamServiceException {
+
+  /**
+   * Serial version UID of the exception.
+   */
   private static final long serialVersionUID = 1L;
 
   /**
-   * Constructs the exception with the failure message of the user service call.
+   * Constructs the exception carrying the failure message of the user service call.
    *
-   * @param message the message describing why the user service could not be reached
+   * @param message the message describing why the user service call failed
    */
   public UserServiceException(String message) {
     super(message);

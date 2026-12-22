@@ -1,6 +1,7 @@
 package security.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
 import security.dto.request.LoginForm;
 import security.dto.request.SignUpForm;
 import security.dto.response.JwtResponse;
@@ -86,20 +88,18 @@ class AuthApiTest {
   }
 
   @Test
-  void testRegisterUserReturnsTheBadRequestOnSignUpOutcomeUsernameTaken() {
+  void testRegisterUserThrowsConflictOnSignUpOutcomeUsernameTaken() {
 
     SignUpForm signUpForm = new SignUpForm(USERNAME, "petar@example.com", Set.of(), PASSWORD);
 
     when(authService.registerUser(signUpForm)).thenReturn(SignUpOutcome.USERNAME_TAKEN);
 
-    ResponseEntity<ResponseMessage> entity = authApi.registerUser(signUpForm);
+    ResponseStatusException exception =
+        assertThrows(ResponseStatusException.class, () -> authApi.registerUser(signUpForm));
 
     verify(authService).registerUser(signUpForm);
-    assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-
-    ResponseMessage responseBody = entity.getBody();
-    assertThat(responseBody).isNotNull();
-    assertThat(responseBody.message()).isEqualTo(USERNAME_TAKEN_MESSAGE);
+    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(exception.getReason()).isEqualTo(USERNAME_TAKEN_MESSAGE);
   }
 
   @Test

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import security.dto.request.LoginForm;
 import security.dto.request.SignUpForm;
 import security.dto.response.JwtResponse;
@@ -81,10 +82,12 @@ public class AuthApi {
 
   /**
    * Registers the sign-up form through the user service and reports the outcome: a free username
-   * registers with a 200, a taken username is refused with a 400.
+   * registers with a 200, a taken username is refused with a 409 conflict (API-02: the
+   * {@code ProblemDetail} error model, not a 400 message body).
    *
    * @param signUpRequest the username, email and password chosen at sign-up
-   * @return the 200 or 400 response carrying the registration message
+   * @return the 200 response carrying the registration message
+   * @throws ResponseStatusException with 409 when the username is already taken
    */
   @PostMapping("/signup")
   public ResponseEntity<ResponseMessage> registerUser(
@@ -94,8 +97,7 @@ public class AuthApi {
 
     boolean usernameTaken = signUpOutcome == SignUpOutcome.USERNAME_TAKEN;
     if (usernameTaken) {
-      return new ResponseEntity<>(
-          new ResponseMessage(USERNAME_TAKEN_MESSAGE), HttpStatus.BAD_REQUEST);
+      throw new ResponseStatusException(HttpStatus.CONFLICT, USERNAME_TAKEN_MESSAGE);
     }
 
     String registeredMessage =

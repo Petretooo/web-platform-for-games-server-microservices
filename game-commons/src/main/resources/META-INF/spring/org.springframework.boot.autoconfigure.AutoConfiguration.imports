@@ -2,4 +2,4 @@ platform.common.security.JwtHandshakeAutoConfiguration
 platform.common.security.JwtAuthAutoConfiguration
 platform.common.security.SecretStartupAutoConfiguration
 platform.common.security.InternalServiceGuardAutoConfiguration
-platform.common.api.ValidationExceptionAutoConfiguration
+platform.common.api.ApiErrorAutoConfiguration

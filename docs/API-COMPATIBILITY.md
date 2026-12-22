@@ -13,7 +13,7 @@ changes are in the backend; the frontend needs no changes.
   constraints apply too.
 - **Field-level errors.** Invalid payloads return HTTP 400 with
   `{"status":400,"error":"Validation failed","fieldErrors":[{"field":...,"message":...}]}`
-  (sorted by field). API-02 will standardize this onto `ProblemDetail`.
+  (sorted by field). API-02 standardized this onto `ProblemDetail`.
 - **No sensitive fields.** Password hashes, the Hangman secret word,
   room secret words, and the Dots and Boxes internal graph (boxes /
   players) never appear in responses. The only password-hash endpoint
@@ -57,6 +57,41 @@ except where noted below. In particular:
   URLs that did not match the controller mappings, and no client
   reads them.
 
+## Error model (API-02)
+
+Every REST service (and the gateway) answers failures with an RFC 7807
+`ProblemDetail` (`application/problem+json`), built by one shared
+`@RestControllerAdvice` in `game-commons` (local copies in
+`security-service` and the reactive gateway):
+
+```json
+{
+  "type": "/errors/validation",
+  "title": "Validation failed",
+  "status": 400,
+  "detail": "One or more request fields are invalid.",
+  "instance": "/api/auth/signup",
+  "requestId": "…",
+  "fieldErrors": [{ "field": "email", "message": "must be a well-formed email address" }]
+}
+```
+
+- `type` is a stable slug: `validation`, `bad-request`, `unauthorized`,
+  `forbidden`, `not-found`, `method-not-allowed`, `conflict`,
+  `unsupported-media-type`, `service-unavailable`, `internal-error`.
+- `detail` is safe to show users: domain messages for 400/404, generic
+  text for 401/403/409/503/500. Causes and stack traces stay in the
+  server log, correlated by `requestId`.
+- `requestId` is also returned as the `X-Request-Id` response header;
+  a client-supplied id is echoed when it is a safe token.
+- Mapping: validation → 400 (with `fieldErrors`), bad JSON / bad
+  parameter → 400, missing entity / unknown path → 404, duplicate
+  username/email → 409, upstream service failure → 503, bad
+  credentials → 401, wrong principal → 403, anything else → 500.
+- **Deliberate change:** a taken username on `POST /api/auth/signup`
+  is now 409 (was 400 with a `ResponseMessage` body). The frontend
+  reads `detail` from ProblemDetail bodies.
+
 ## Validation highlights
 
 - Auth: username ≤ 20, email ≤ 50 and well-formed, password 8–100.
@@ -72,5 +107,5 @@ except where noted below. In particular:
 
 STOMP/WebSocket relay controllers (`chat`, `*-multiplayer-service`)
 are not REST controllers and keep their existing DTOs; their secret
-words are already `@JsonIgnore`-d. API-02 (error model), API-03
-(HTTP semantics / pagination) and API-04 (OpenAPI) build on this.
+words are already `@JsonIgnore`-d. API-03 (HTTP semantics / pagination)
+and API-04 (OpenAPI) build on this.

@@ -1,5 +1,6 @@
 package gateway.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -11,9 +12,11 @@ import org.springframework.cloud.gateway.filter.factory.GatewayFilterFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
@@ -57,17 +60,22 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
    */
   private final SecretKey signingKey;
 
+  private final ObjectMapper objectMapper;
+
   /**
    * Constructs the filter for the shared platform JWT secret, deriving the HMAC signing key once
    * so every route's filter validates tokens with the same key.
    *
    * @param jwtSecret signing secret security-service issues tokens with; must be at least 512
    *     bits for the HS512 signatures it produces
+   * @param objectMapper the JSON serializer writing the ProblemDetail error bodies
    */
-  public AuthenticationFilter(@Value("${platform.app.jwtSecret}") String jwtSecret) {
+  public AuthenticationFilter(
+      @Value("${platform.app.jwtSecret}") String jwtSecret, ObjectMapper objectMapper) {
 
     byte[] secretBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
     this.signingKey = Keys.hmacShaKeyFor(secretBytes);
+    this.objectMapper = objectMapper;
   }
 
   /**
@@ -92,23 +100,29 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
 
       boolean internalCredentialPath = path.startsWith(INTERNAL_USERS_PATH_PREFIX);
       if (internalCredentialPath) {
-        return respondForbidden(response);
+        return respondForbidden(exchange);
       }
 
       boolean bulkUserListing = USERS_PATH.equals(path) && HttpMethod.GET.equals(method);
       if (bulkUserListing) {
-        return respondForbidden(response);
+        return respondForbidden(exchange);
       }
 
       boolean userAdminDeletion = path.startsWith(USERS_PATH) && HttpMethod.DELETE.equals(method);
       if (userAdminDeletion) {
-        return respondForbidden(response);
+        return respondForbidden(exchange);
       }
 
       boolean authenticated = isAuthenticated(request);
       if (!authenticated) {
-        response.setStatusCode(HttpStatus.UNAUTHORIZED);
-        return response.setComplete();
+        ProblemDetail problem =
+            GatewayProblemDetails.of(
+                HttpStatus.UNAUTHORIZED,
+                "unauthorized",
+                "Unauthorized",
+                "Authentication is required.",
+                exchange);
+        return GatewayProblemDetails.write(exchange, problem, objectMapper);
       }
       return chain.filter(exchange);
     };
@@ -139,10 +153,16 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
     }
   }
 
-  private static Mono<Void> respondForbidden(ServerHttpResponse response) {
+  private Mono<Void> respondForbidden(ServerWebExchange exchange) {
 
-    response.setStatusCode(HttpStatus.FORBIDDEN);
-    return response.setComplete();
+    ProblemDetail problem =
+        GatewayProblemDetails.of(
+            HttpStatus.FORBIDDEN,
+            "forbidden",
+            "Forbidden",
+            "This path is not available through the gateway.",
+            exchange);
+    return GatewayProblemDetails.write(exchange, problem, objectMapper);
   }
 
   /**

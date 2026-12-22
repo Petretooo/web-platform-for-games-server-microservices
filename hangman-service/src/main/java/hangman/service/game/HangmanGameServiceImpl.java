@@ -10,6 +10,7 @@ import hangman.repository.game.HangmanGameDao;
 import hangman.service.alphabet.AlphabetService;
 import hangman.service.word.WordService;
 import hangman.util.CharacterNotFoundException;
+import jakarta.persistence.EntityNotFoundException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -127,7 +128,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     }
     String normalized = String.valueOf(normalizedLetter);
 
-    HangmanGame game = gameDao.get(id);
+    HangmanGame game = requireGame(id);
 
     // GAME-06: guesses are idempotent. A letter already tried (case-insensitively,
     // after normalization) changes nothing - in particular a repeated wrong
@@ -177,7 +178,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public String resultWord(String id) {
 
-    HangmanGame game = gameDao.get(id);
+    HangmanGame game = requireGame(id);
 
     boolean outOfTries = game.getNumberTries() <= 0;
     if (outOfTries) {
@@ -195,7 +196,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public String getUsedLetters(String id) {
 
-    HangmanGame game = gameDao.get(id);
+    HangmanGame game = requireGame(id);
 
     String words = "";
     for (Symbol letter : game.getCharacters()) {
@@ -207,7 +208,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public List<String> getusedLettersArray(String id) {
 
-    HangmanGame game = gameDao.get(id);
+    HangmanGame game = requireGame(id);
 
     return game.getCharacters().stream()
         .filter(distinctByKey(Symbol::getLetter))
@@ -218,7 +219,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public List<Character> getUnusedCharacters(String gameId) {
 
-    HangmanGame game = this.gameDao.get(gameId);
+    HangmanGame game = requireGame(gameId);
 
     return this.alphabetService.getUnusedCharacters(gameId, game.getCharacters());
   }
@@ -226,7 +227,24 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public HangmanGame getGame(String id) {
 
-    return gameDao.get(id);
+    return requireGame(id);
+  }
+
+  /**
+   * Loads the game or fails with a 404: the Neo4j DAO returns {@code null} for unknown ids,
+   * which used to surface as a 500 (or an empty 200) instead of a not-found.
+   *
+   * @param id the id of the game to load
+   * @return the game with the given id
+   * @throws EntityNotFoundException when no game matches the id
+   */
+  private HangmanGame requireGame(String id) {
+
+    HangmanGame game = gameDao.get(id);
+    if (game == null) {
+      throw new EntityNotFoundException("Game not found: " + id);
+    }
+    return game;
   }
 
   @Override

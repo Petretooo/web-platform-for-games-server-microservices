@@ -50,6 +50,25 @@
 			<groupId>jakarta.validation</groupId>
 			<artifactId>jakarta.validation-api</artifactId>
 		</dependency>
+		<!-- JPA API only, for the EntityNotFoundException mapping in the
+		     shared error model (API-02); the provider comes from each
+		     consuming service's spring-boot-starter-data-jpa. -->
+		<dependency>
+			<groupId>jakarta.persistence</groupId>
+			<artifactId>jakarta.persistence-api</artifactId>
+		</dependency>
+		<!-- Web MVC API only, for the NoResourceFoundException mapping in
+		     the shared error model (API-02). -->
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-webmvc</artifactId>
+		</dependency>
+		<!-- Transaction API only, for the DataIntegrityViolationException
+		     mapping in the shared error model (API-02). -->
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-tx</artifactId>
+		</dependency>
 		<!-- STOMP MessageHeaders / SimpMessageHeaderAccessor for HandshakePrincipal. -->
 		<dependency>
 			<groupId>org.springframework</groupId>

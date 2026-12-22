@@ -40,17 +40,19 @@ public interface WordService {
   List<Word> findAllWords();
 
   /**
-   * Returns one page of the word pool.
+   * Returns one page of the word pool, ordered by word name.
    *
    * @param page the 1-based number of the page to load
+   * @param size the number of words per page
    * @return the words of the page
    */
-  List<Word> findByPage(int page);
+  List<Word> findByPage(int page, int size);
 
   /**
-   * Returns the total number of pages of the word pool.
+   * Returns the total number of pages of the word pool at the given page size.
    *
+   * @param size the number of words per page
    * @return the number of pages
    */
-  long numberPages();
+  long numberPages(int size);
 }

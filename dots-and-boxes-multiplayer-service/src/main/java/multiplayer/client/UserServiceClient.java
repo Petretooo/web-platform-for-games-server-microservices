@@ -10,15 +10,15 @@ import org.springframework.web.service.annotation.HttpExchange;
  * username to a user id, so STOMP handlers bind sender ids server-side (SEC-02) instead of
  * trusting client-supplied sender fields.
  */
-@HttpExchange("/api/v1/users")
+@HttpExchange
 public interface UserServiceClient {
 
   /**
    * Loads one user by username.
    *
    * @param username the username to load
-   * @return the user, or null when the service answers an empty 200
+   * @return the user,
    */
-  @GetExchange("/{username}")
+  @GetExchange("/api/v1/users/by-username/{username}")
   User findByUsername(@PathVariable String username);
 }

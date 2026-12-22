@@ -19,7 +19,7 @@ class StatusListenerTest {
 
   private static final String RECORD_KEY = "TICTACTOE";
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/tictactoe/create";
+  private static final String ENDPOINT = "/api/v1/tictactoe/rooms/create";
 
   private static final String STATUS_SUCCESS = "SUCCESS";
 

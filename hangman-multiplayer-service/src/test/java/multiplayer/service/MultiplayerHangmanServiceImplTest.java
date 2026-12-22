@@ -3,6 +3,7 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -85,14 +86,15 @@ class MultiplayerHangmanServiceImplTest {
     GameRoomTryDto message = tryMessage(TRY_MESSAGE);
     GameRoomResultsDto checkResult = decidedCheckResult();
     when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(hangmanGameServiceClient.checkGame(any(GameRoomDto.class))).thenReturn(checkResult);
+    when(hangmanGameServiceClient.checkGame(anyString(), any(GameRoomDto.class)))
+        .thenReturn(checkResult);
 
     GameRoomResultsDto resultsDto = multiplayerHangmanService.processTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<GameRoomDto> gameRoomCaptor = ArgumentCaptor.forClass(GameRoomDto.class);
-    verify(hangmanGameServiceClient).checkGame(gameRoomCaptor.capture());
+    verify(hangmanGameServiceClient).checkGame(anyString(), gameRoomCaptor.capture());
     GameRoomDto postedGameRoom = gameRoomCaptor.getValue();
     assertThat(postedGameRoom.getGameRoomInfoDto()).isSameAs(room);
     assertThat(postedGameRoom.getGameRoomTryDto()).isSameAs(message);
@@ -115,7 +117,8 @@ class MultiplayerHangmanServiceImplTest {
     GameRoomInfoDto room = roomInfo();
     when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(hangmanGameServiceClient.checkGame(any(GameRoomDto.class))).thenThrow(checkFailure);
+    when(hangmanGameServiceClient.checkGame(anyString(), any(GameRoomDto.class)))
+        .thenThrow(checkFailure);
 
     assertThatThrownBy(() -> multiplayerHangmanService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(HangmanServiceException.class)

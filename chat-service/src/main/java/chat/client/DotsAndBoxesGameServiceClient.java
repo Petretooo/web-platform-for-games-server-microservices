@@ -7,9 +7,9 @@ import org.springframework.web.service.annotation.HttpExchange;
 
 /**
  * Declarative HTTP client for the dots-and-boxes game service: room lookups for chat membership
- * checks (CHAT-02). Wire contract: the path must not change.
+ * checks (CHAT-02).
  */
-@HttpExchange("/api/v1/multiplayer/dotsandboxes")
+@HttpExchange("/api/v1/dots-and-boxes/rooms")
 public interface DotsAndBoxesGameServiceClient {
 
   /**

@@ -34,7 +34,7 @@ class ApiExceptionHandlerTest {
   private static MockHttpServletRequest request() {
 
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setRequestURI("/api/v1/games/hangman/42");
+    request.setRequestURI("/api/v1/hangman/games/42");
     request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, "req-123");
     return request;
   }
@@ -54,7 +54,7 @@ class ApiExceptionHandlerTest {
     ProblemDetail body = response.getBody();
     assertThat(body.getType()).hasToString("/errors/validation");
     assertThat(body.getTitle()).isEqualTo("Validation failed");
-    assertThat(body.getInstance()).hasToString("/api/v1/games/hangman/42");
+    assertThat(body.getInstance()).hasToString("/api/v1/hangman/games/42");
     assertThat(body.getProperties()).containsEntry("requestId", "req-123");
     assertThat(body.getProperties().get("fieldErrors"))
         .isEqualTo(

@@ -31,11 +31,11 @@ class InternalServiceGuardFilterTest {
   @Mock private FilterChain filterChain;
 
   private final InternalServiceGuardFilter filter =
-      new InternalServiceGuardFilter(SECRET, List.of("/api/v1/multiplayer/tictactoe/checkgame"));
+      new InternalServiceGuardFilter(SECRET, List.of("/api/v1/tictactoe/rooms/*/validations"));
 
   @Test
   void guardedPathWithValidCredentialPasses() throws Exception {
-    when(request.getRequestURI()).thenReturn("/api/v1/multiplayer/tictactoe/checkgame");
+    when(request.getRequestURI()).thenReturn("/api/v1/tictactoe/rooms/room-1/validations");
     when(request.getHeader(InternalServiceGuardFilter.HEADER)).thenReturn(SECRET);
 
     filter.doFilter(request, response, filterChain);
@@ -45,7 +45,7 @@ class InternalServiceGuardFilterTest {
 
   @Test
   void guardedPathWithoutCredentialIsForbidden() throws Exception {
-    when(request.getRequestURI()).thenReturn("/api/v1/multiplayer/tictactoe/checkgame");
+    when(request.getRequestURI()).thenReturn("/api/v1/tictactoe/rooms/room-1/validations");
     when(request.getHeader(InternalServiceGuardFilter.HEADER)).thenReturn(null);
 
     filter.doFilter(request, response, filterChain);
@@ -56,7 +56,7 @@ class InternalServiceGuardFilterTest {
 
   @Test
   void unguardedPathPassesWithoutCredential() throws Exception {
-    when(request.getRequestURI()).thenReturn("/api/v1/multiplayer/tictactoe/room-1");
+    when(request.getRequestURI()).thenReturn("/api/v1/tictactoe/rooms/room-1");
 
     filter.doFilter(request, response, filterChain);
 

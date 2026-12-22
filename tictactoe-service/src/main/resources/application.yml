@@ -61,4 +61,4 @@ platform:
     env: ${APP_ENV:local}
     jwtSecret: ${JWT_SECRET}
     internalServiceSecret: ${INTERNAL_SERVICE_SECRET:}
-    internalGuardPaths: /api/v1/multiplayer/tictactoe/checkgame
+    internalGuardPaths: /api/v1/tictactoe/rooms/*/validations

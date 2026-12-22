@@ -141,7 +141,7 @@ public class WordServiceImplTest {
 
     when(wordDao.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(words));
 
-    List<Word> result = wordServiceImpl.findByPage(NUMBER_PER_PAGE);
+    List<Word> result = wordServiceImpl.findByPage(NUMBER_PER_PAGE, 10);
 
     assertNotNull(result);
     assertEquals(NUMBER_PER_PAGE, result.size());
@@ -153,7 +153,7 @@ public class WordServiceImplTest {
 
     when(wordDao.count()).thenReturn(WORD_NUMBER);
 
-    long result = wordServiceImpl.numberPages();
+    long result = wordServiceImpl.numberPages(10);
 
     assertEquals(EXPECTED_PAGES, result);
   }
@@ -163,7 +163,7 @@ public class WordServiceImplTest {
 
     when(wordDao.count()).thenReturn(WORD_NUMBER_EXACT_FIT);
 
-    long result = wordServiceImpl.numberPages();
+    long result = wordServiceImpl.numberPages(10);
 
     assertEquals(EXPECTED_PAGES_EXACT_FIT, result);
   }

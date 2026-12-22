@@ -36,7 +36,7 @@ class SecurityApplicationTest {
   void testCoreBeansAreWired() {
 
     String[] expectedBeanNames = {
-      "authApi",
+      "authController",
       "authServiceImpl",
       "webSecurityConfig",
       "userServiceClientConfig",

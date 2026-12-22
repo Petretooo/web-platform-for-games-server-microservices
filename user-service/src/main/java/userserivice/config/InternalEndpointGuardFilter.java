@@ -12,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Guards the internal credential endpoints ({@code /api/v1/users/internal/**}) and account
+ * Guards the internal credential endpoints ({@code /api/v1/internal/users/**}) and account
  * creation ({@code POST /api/v1/users}) at the user-service itself, so direct backend access
  * bypassing the api-gateway cannot retrieve password hashes or create accounts with
  * client-chosen credentials (SEC-06). Callers must present the shared internal-service secret in
@@ -58,7 +58,7 @@ public class InternalEndpointGuardFilter extends OncePerRequestFilter {
       // No URI available (unit-test doubles): preserve the previous fail-closed behaviour.
       return true;
     }
-    if (uri.startsWith("/api/v1/users/internal/")) {
+    if (uri.startsWith("/api/v1/internal/users/") || "/api/v1/internal/users".equals(uri)) {
       return true;
     }
     return "/api/v1/users".equals(uri) && "POST".equalsIgnoreCase(request.getMethod());

@@ -19,12 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class WordServiceImpl implements WordService {
 
   /**
-   * The number of words every page of the pool carries. Wire contract of the pagination: must not
-   * change.
-   */
-  static final int PAGE_SIZE = 10;
-
-  /**
    * The property the words of a page are ordered by. Wire contract: must not change.
    */
   static final String WORD_NAME_PROPERTY = "wordName";
@@ -90,23 +84,23 @@ public class WordServiceImpl implements WordService {
   }
 
   @Override
-  public List<Word> findByPage(int page) {
+  public List<Word> findByPage(int page, int size) {
 
-    Pageable pageWords = PageRequest.of(page - 1, PAGE_SIZE, Sort.by(WORD_NAME_PROPERTY));
+    Pageable pageWords = PageRequest.of(page - 1, size, Sort.by(WORD_NAME_PROPERTY));
 
     return wordDao.findAll(pageWords).toList();
   }
 
   @Override
-  public long numberPages() {
+  public long numberPages(int size) {
 
     long wordCount = wordDao.count();
 
-    boolean exactFit = wordCount % PAGE_SIZE == 0;
+    boolean exactFit = wordCount % size == 0;
     if (exactFit) {
-      return wordCount / PAGE_SIZE;
+      return wordCount / size;
     }
 
-    return wordCount / PAGE_SIZE + 1;
+    return wordCount / size + 1;
   }
 }

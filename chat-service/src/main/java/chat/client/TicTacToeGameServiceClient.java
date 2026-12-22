@@ -7,9 +7,9 @@ import org.springframework.web.service.annotation.HttpExchange;
 
 /**
  * Declarative HTTP client for the tic-tac-toe game service: room lookups for chat membership
- * checks (CHAT-02). Wire contract: the path must not change.
+ * checks (CHAT-02).
  */
-@HttpExchange("/api/v1/multiplayer/tictactoe")
+@HttpExchange("/api/v1/tictactoe/rooms")
 public interface TicTacToeGameServiceClient {
 
   /**

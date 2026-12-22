@@ -16,7 +16,7 @@ public class InternalEndpointGuardConfig {
    * Creates the guard for the internal credential endpoints.
    *
    * @param internalServiceSecret the shared secret only trusted services present
-   * @return the filter registration scoped to {@code /api/v1/users/internal/**}
+   * @return the filter registration scoped to {@code /api/v1/internal/users/**}
    */
   @Bean
   public FilterRegistrationBean<InternalEndpointGuardFilter> internalEndpointGuardFilter(
@@ -24,7 +24,8 @@ public class InternalEndpointGuardConfig {
     FilterRegistrationBean<InternalEndpointGuardFilter> registration =
         new FilterRegistrationBean<>();
     registration.setFilter(new InternalEndpointGuardFilter(internalServiceSecret));
-    registration.addUrlPatterns("/api/v1/users/internal/*", "/api/v1/users/*", "/api/v1/users");
+    registration.addUrlPatterns(
+        "/api/v1/internal/users/*", "/api/v1/internal/users", "/api/v1/users/*", "/api/v1/users");
     registration.setOrder(1);
     return registration;
   }

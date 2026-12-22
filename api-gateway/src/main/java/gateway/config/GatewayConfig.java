@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Declares the platform route table: REST routes under /api/** are JWT-enforced by {@link
+ * Declares the platform route table: REST routes under /api/v1/** are JWT-enforced by {@link
  * AuthenticationFilter} and routed to the owning service, while WebSocket routes give each
  * multiplayer service its own SockJS/STOMP endpoint path and pass through unfiltered.
  */
@@ -47,43 +47,37 @@ public class GatewayConfig {
         .route(
             "tictactoe-service",
             r ->
-                r.path("/api/v1/games/tictactoe/**", "/api/v1/multiplayer/tictactoe/**")
+                r.path("/api/v1/tictactoe/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://tictactoe-service"))
         .route(
             "hangman-service",
             r ->
-                r.path(
-                        "/api/v1/games/hangman/**",
-                        "/api/v1/game/stats/**",
-                        "/api/v1/alphabet/**",
-                        "/api/v1/rank/**",
-                        "/api/v1/words/**",
-                        "/api/v1/multiplayer/hangman/**")
+                r.path("/api/v1/hangman/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://hangman-service"))
         .route(
             "user-service",
             r ->
-                r.path("/api/v1/users/**")
+                r.path("/api/v1/users/**", "/api/v1/internal/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://user-service"))
         .route(
             "security-service",
             r ->
-                r.path("/api/auth/**")
+                r.path("/api/v1/auth/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://security-service"))
         .route(
             "data-aggregation-service",
             r ->
-                r.path("/api/v1/stats/**")
+                r.path("/api/v1/statistics/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://data-aggregation-service"))
         .route(
             "dots-and-boxes-service",
             r ->
-                r.path("/api/v1/games/dotsandboxes/**", "/api/v1/multiplayer/dotsandboxes/**")
+                r.path("/api/v1/dots-and-boxes/**")
                     .filters(f -> f.filter(authenticationFilter.apply(authConfig)))
                     .uri("lb://dots-and-boxes-service"))
         // --- WebSocket routes: one SockJS/STOMP endpoint path per service, unfiltered ---

@@ -11,9 +11,9 @@ import org.springframework.web.service.annotation.PostExchange;
 
 /**
  * Declarative HTTP client for the dots-and-boxes game service: room lookups and game checks, the
- * two calls the multiplayer service makes. Wire contract: the paths and payloads must not change.
+ * two calls the multiplayer service makes.
  */
-@HttpExchange("/api/v1/multiplayer/dotsandboxes")
+@HttpExchange("/api/v1/dots-and-boxes/rooms")
 public interface DotsAndBoxesGameServiceClient {
 
   /**
@@ -28,9 +28,11 @@ public interface DotsAndBoxesGameServiceClient {
   /**
    * Checks one played try against the server-side truth.
    *
+   * @param roomId the id of the room the try was played in
    * @param tryDto the room the try was played in and the try itself
    * @return the authoritative result of the checked try
    */
-  @PostExchange("/checkgame")
-  DotsAndBoxesResultDto checkGame(@RequestBody DotsAndBoxesTryDto tryDto);
+  @PostExchange("/{roomId}/validations")
+  DotsAndBoxesResultDto checkGame(
+      @PathVariable String roomId, @RequestBody DotsAndBoxesTryDto tryDto);
 }

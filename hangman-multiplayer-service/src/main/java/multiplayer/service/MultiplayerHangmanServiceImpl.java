@@ -43,7 +43,7 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     if (message.getMessage() == null) {
       return new GameRoomResultsDto();
     }
-    return postCheckGame(fetchRoom(gameRoomId), message);
+    return postCheckGame(gameRoomId, fetchRoom(gameRoomId), message);
   }
 
   /**
@@ -70,14 +70,15 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
     }
   }
 
-  private GameRoomResultsDto postCheckGame(GameRoomInfoDto room, GameRoomTryDto message) {
+  private GameRoomResultsDto postCheckGame(
+      String gameRoomId, GameRoomInfoDto room, GameRoomTryDto message) {
 
     GameRoomDto gameRoomDto = new GameRoomDto();
     gameRoomDto.setGameRoomInfoDto(room);
     gameRoomDto.setGameRoomTryDto(message);
 
     try {
-      return hangmanGameServiceClient.checkGame(gameRoomDto);
+      return hangmanGameServiceClient.checkGame(gameRoomId, gameRoomDto);
     } catch (Exception exception) {
       throw new HangmanServiceException(exception.getMessage());
     }

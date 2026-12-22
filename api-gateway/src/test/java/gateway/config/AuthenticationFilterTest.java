@@ -67,12 +67,12 @@ public class AuthenticationFilterTest {
   /**
    * Public path that must pass through without a token.
    */
-  private static final String PUBLIC_AUTH_PATH = "/api/auth/signin";
+  private static final String PUBLIC_AUTH_PATH = "/api/v1/auth/tokens";
 
   /**
    * Internal credential path that must be forbidden even without a token.
    */
-  private static final String INTERNAL_USERS_PATH = "/api/v1/users/internal/credentials";
+  private static final String INTERNAL_USERS_PATH = "/api/v1/internal/users/credentials";
 
   /**
    * User collection path whose bulk listing must be forbidden.
@@ -87,7 +87,7 @@ public class AuthenticationFilterTest {
   /**
    * Protected game path that requires a valid token.
    */
-  private static final String PROTECTED_GAME_PATH = "/api/v1/games/tictactoe/rooms";
+  private static final String PROTECTED_GAME_PATH = "/api/v1/tictactoe/rooms";
 
   /**
    * Filter arguments; this filter carries no per-route properties.
@@ -108,7 +108,7 @@ public class AuthenticationFilterTest {
   @Test
   void testPublicAuthPathPassesThroughWithoutToken() {
 
-    MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, PUBLIC_AUTH_PATH, null);
+    MockServerWebExchange exchange = exchangeFor(HttpMethod.POST, PUBLIC_AUTH_PATH, null);
     RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
     GatewayFilter filter = authenticationFilter.apply(FILTER_CONFIG);
 
@@ -119,6 +119,19 @@ public class AuthenticationFilterTest {
     ServerHttpResponse response = exchange.getResponse();
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isNull();
+  }
+
+  @Test
+  void testGetOnPublicAuthPathIsUnauthorized() {
+
+    MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, PUBLIC_AUTH_PATH, null);
+    RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
+    GatewayFilter filter = authenticationFilter.apply(FILTER_CONFIG);
+
+    filter.filter(exchange, recordingChain).block();
+
+    assertThat(statusCodeOf(exchange)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(recordingChain.isChainInvoked()).isFalse();
   }
 
   @Test
@@ -289,10 +302,11 @@ public class AuthenticationFilterTest {
   private static MockServerWebExchange exchangeFor(
       HttpMethod method, String path, String authorizationHeader) {
 
-    boolean isDelete = HttpMethod.DELETE.equals(method);
     MockServerHttpRequest.BaseBuilder<?> requestBuilder;
-    if (isDelete) {
+    if (HttpMethod.DELETE.equals(method)) {
       requestBuilder = MockServerHttpRequest.delete(path);
+    } else if (HttpMethod.POST.equals(method)) {
+      requestBuilder = MockServerHttpRequest.post(path);
     } else {
       requestBuilder = MockServerHttpRequest.get(path);
     }

@@ -28,7 +28,7 @@ class GameRecordProducerServiceTest {
 
   private static final String RECORD_KEY = "DOTSANDBOXES";
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/dotsandboxes/create";
+  private static final String ENDPOINT = "/api/v1/dots-and-boxes/rooms/create";
 
   private static final String STATUS = "SUCCESS";
 

@@ -15,7 +15,7 @@ class GameRecordSerializerTest {
 
   private static final String USER_ID = "user-id";
 
-  private static final String ENDPOINT = "/api/v1/games/hangman/create";
+  private static final String ENDPOINT = "/api/v1/hangman/rooms/create";
 
   private static final String STATUS = "SUCCESS";
 

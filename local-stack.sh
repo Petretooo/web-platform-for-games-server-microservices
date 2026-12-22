@@ -154,7 +154,7 @@ wait_for_port() { # port name timeout_s
 gateway_routes() {
 	local code
 	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
-		"http://localhost:8080/api/auth/signup" -H 'Content-Type: application/json' \
+		"http://localhost:8080/api/v1/auth/registrations" -H 'Content-Type: application/json' \
 		-d '{}' 2>/dev/null)" || return 1
 	[ "$code" != "503" ] && [ "$code" != "000" ]
 }

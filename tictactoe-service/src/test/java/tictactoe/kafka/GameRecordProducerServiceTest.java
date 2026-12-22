@@ -24,7 +24,7 @@ import tictactoe.utils.GameTitle;
 @ExtendWith(MockitoExtension.class)
 class GameRecordProducerServiceTest {
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/tictactoe/create";
+  private static final String ENDPOINT = "/api/v1/tictactoe/rooms/create";
 
   private static final String SUCCESS_STATUS = "SUCCESS";
 

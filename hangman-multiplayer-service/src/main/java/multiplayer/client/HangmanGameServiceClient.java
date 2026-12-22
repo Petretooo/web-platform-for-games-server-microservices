@@ -11,9 +11,9 @@ import org.springframework.web.service.annotation.PostExchange;
 
 /**
  * Declarative HTTP client for the hangman game service: room lookups and game checks, the two
- * calls the multiplayer service makes. Wire contract: the paths and payloads must not change.
+ * calls the multiplayer service makes.
  */
-@HttpExchange("/api/v1/multiplayer/hangman")
+@HttpExchange("/api/v1/hangman/rooms")
 public interface HangmanGameServiceClient {
 
   /**
@@ -28,9 +28,10 @@ public interface HangmanGameServiceClient {
   /**
    * Checks one played try against the server-side truth.
    *
+   * @param roomId the id of the room the try was played in
    * @param gameRoomDto the room the try was played in and the try itself
    * @return the authoritative result of the checked try
    */
-  @PostExchange("/check/game")
-  GameRoomResultsDto checkGame(@RequestBody GameRoomDto gameRoomDto);
+  @PostExchange("/{roomId}/validations")
+  GameRoomResultsDto checkGame(@PathVariable String roomId, @RequestBody GameRoomDto gameRoomDto);
 }

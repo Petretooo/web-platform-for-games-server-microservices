@@ -15,7 +15,7 @@ class GameRecordSerializerTest {
 
   private static final String USER_ID = "user-1";
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/dotsandboxes/create";
+  private static final String ENDPOINT = "/api/v1/dots-and-boxes/rooms/create";
 
   private static final String STATUS = "SUCCESS";
 

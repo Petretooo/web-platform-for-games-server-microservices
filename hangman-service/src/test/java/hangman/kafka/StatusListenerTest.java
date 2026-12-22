@@ -24,7 +24,7 @@ class StatusListenerTest {
 
   private static final String RECORD_KEY = "HANGMAN";
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/hangman/create";
+  private static final String ENDPOINT = "/api/v1/hangman/rooms/create";
 
   private static final String STATUS_SUCCESS = "SUCCESS";
 

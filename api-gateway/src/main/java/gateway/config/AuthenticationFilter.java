@@ -22,9 +22,10 @@ import reactor.core.publisher.Mono;
 /**
  * Gateway filter enforcing JWT authentication on all API routes.
  *
- * <p>Public paths: /api/auth/** (signin / signup must stay reachable without a token)
+ * <p>Public paths: POST /api/v1/auth/tokens (sign-in) and POST /api/v1/auth/registrations
+ * (sign-up) only; every other auth path, including GET /api/v1/auth/me, requires a token
  *
- * <p>Blocked paths: /api/v1/users/internal/** (service-to-service credentials; those calls go
+ * <p>Blocked paths: /api/v1/internal/** (service-to-service credentials; those calls go
  * through Eureka directly and never arrive via the gateway), GET /api/v1/users (bulk user
  * listing) and DELETE /api/v1/users/** (admin ops)
  *
@@ -40,15 +41,20 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
   private static final String BEARER_PREFIX = "Bearer ";
 
   /**
-   * Paths of the public authentication endpoints (signin, signup).
+   * Path of the sign-in endpoint; public so a token can be obtained without one.
    */
-  private static final String AUTH_PATH_PREFIX = "/api/auth/";
+  private static final String SIGN_IN_PATH = "/api/v1/auth/tokens";
 
   /**
-   * Paths of the internal credential endpoints that return password hashes; those calls go
+   * Path of the sign-up endpoint; public so a new account can be created without a token.
+   */
+  private static final String SIGN_UP_PATH = "/api/v1/auth/registrations";
+
+  /**
+   * Prefix of the internal credential endpoints that return password hashes; those calls go
    * through Eureka service names and never arrive via the gateway.
    */
-  private static final String INTERNAL_USERS_PATH_PREFIX = "/api/v1/users/internal/";
+  private static final String INTERNAL_PATH_PREFIX = "/api/v1/internal/";
 
   /**
    * Path of the user collection; bulk listing and admin deletion are blocked externally.
@@ -93,12 +99,14 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
       String path = request.getURI().getRawPath();
       HttpMethod method = request.getMethod();
 
-      boolean publicAuthPath = path.startsWith(AUTH_PATH_PREFIX);
+      boolean publicAuthPath =
+          HttpMethod.POST.equals(method)
+              && (SIGN_IN_PATH.equals(path) || SIGN_UP_PATH.equals(path));
       if (publicAuthPath) {
         return chain.filter(exchange);
       }
 
-      boolean internalCredentialPath = path.startsWith(INTERNAL_USERS_PATH_PREFIX);
+      boolean internalCredentialPath = path.startsWith(INTERNAL_PATH_PREFIX);
       if (internalCredentialPath) {
         return respondForbidden(exchange);
       }

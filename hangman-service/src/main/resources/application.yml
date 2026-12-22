@@ -58,4 +58,4 @@ platform:
     env: ${APP_ENV:local}
     jwtSecret: ${JWT_SECRET}
     internalServiceSecret: ${INTERNAL_SERVICE_SECRET:}
-    internalGuardPaths: /api/v1/multiplayer/hangman/check/game
+    internalGuardPaths: /api/v1/hangman/rooms/*/validations

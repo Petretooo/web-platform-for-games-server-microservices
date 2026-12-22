@@ -1,6 +1,7 @@
 package hangman.config;
 
 import hangman.client.UserServiceClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
@@ -41,8 +42,14 @@ public class UserServiceClientConfig {
    * @return the proxy resolving and listing users
    */
   @Bean
-  public UserServiceClient userServiceClient(@LoadBalanced RestClient.Builder builder) {
-    RestClient restClient = builder.baseUrl(USER_SERVICE_BASE_URL).build();
+  public UserServiceClient userServiceClient(
+      @LoadBalanced RestClient.Builder builder,
+      @Value("${platform.app.internalServiceSecret:}") String internalServiceSecret) {
+    RestClient restClient =
+        builder
+            .baseUrl(USER_SERVICE_BASE_URL)
+            .defaultHeader("X-Internal-Service", internalServiceSecret)
+            .build();
     return HttpServiceProxyFactory.builder()
         .exchangeAdapter(RestClientAdapter.create(restClient))
         .build()

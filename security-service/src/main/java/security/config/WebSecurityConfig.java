@@ -37,7 +37,7 @@ public class WebSecurityConfig {
    * WebSocket handshake paths and the public game rooms. Wire contract: must not change.
    */
   private static final String[] PUBLIC_URL_PATTERNS = {
-    "/api/auth/**",
+    "/api/v1/auth/**",
     "/ws/**",
     "/chatroom/**",
     "/hangman/**",

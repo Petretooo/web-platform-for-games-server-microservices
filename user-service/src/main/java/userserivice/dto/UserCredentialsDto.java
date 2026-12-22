@@ -8,7 +8,7 @@ import userserivice.model.User;
  * INTERNAL transport object carrying the user INCLUDING the password
  * hash, so security-service can run BCrypt authentication against it.
  * Immutable (API-01). Only served on
- * {@code /api/v1/users/internal/**}, which the api-gateway blocks from
+ * {@code /api/v1/internal/users/**}, which the api-gateway blocks from
  * outside; all service-to-service calls reach it via Eureka.
  *
  * @param userId generated UUID identifying the account

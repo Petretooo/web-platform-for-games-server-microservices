@@ -40,7 +40,9 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   @Override
   public TicTacToeResultDto processGameTry(String gameRoomId, TicTacToeDto message) {
     TicTacToeGameRoom room = fetchRoom(gameRoomId);
-    return message.getMessage() == null ? resultWithoutTry(room) : postCheckGame(room, message);
+    return message.getMessage() == null
+        ? resultWithoutTry(room)
+        : postCheckGame(gameRoomId, room, message);
   }
 
   /**
@@ -74,14 +76,15 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     return resultsDto;
   }
 
-  private TicTacToeResultDto postCheckGame(TicTacToeGameRoom room, TicTacToeDto message) {
+  private TicTacToeResultDto postCheckGame(
+      String gameRoomId, TicTacToeGameRoom room, TicTacToeDto message) {
 
     TicTacToeTryDto tryDto = new TicTacToeTryDto();
     tryDto.setRoom(room);
     tryDto.setMessage(message);
 
     try {
-      return ticTacToeGameServiceClient.checkGame(tryDto);
+      return ticTacToeGameServiceClient.checkGame(gameRoomId, tryDto);
     } catch (Exception exception) {
       throw new TicTacToeServiceException(exception.getMessage());
     }

@@ -7,9 +7,9 @@ import org.springframework.web.service.annotation.HttpExchange;
 
 /**
  * Declarative HTTP client for the hangman game service: room lookups for chat membership checks
- * (CHAT-02). Wire contract: the path must not change.
+ * (CHAT-02).
  */
-@HttpExchange("/api/v1/multiplayer/hangman")
+@HttpExchange("/api/v1/hangman/rooms")
 public interface HangmanGameServiceClient {
 
   /**

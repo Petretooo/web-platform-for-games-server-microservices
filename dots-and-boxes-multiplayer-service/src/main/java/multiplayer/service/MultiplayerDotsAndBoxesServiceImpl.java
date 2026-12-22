@@ -40,7 +40,9 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   @Override
   public DotsAndBoxesResultDto processGameTry(String gameRoomId, DotsAndBoxesDto message) {
     GameRoom room = fetchRoom(gameRoomId);
-    return message.getMessage() == null ? resultWithoutTry(room) : postCheckGame(room, message);
+    return message.getMessage() == null
+        ? resultWithoutTry(room)
+        : postCheckGame(gameRoomId, room, message);
   }
 
   /**
@@ -74,14 +76,15 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return resultsDto;
   }
 
-  private DotsAndBoxesResultDto postCheckGame(GameRoom room, DotsAndBoxesDto message) {
+  private DotsAndBoxesResultDto postCheckGame(
+      String gameRoomId, GameRoom room, DotsAndBoxesDto message) {
 
     DotsAndBoxesTryDto tryDto = new DotsAndBoxesTryDto();
     tryDto.setRoom(room);
     tryDto.setMessage(message);
 
     try {
-      return dotsAndBoxesGameServiceClient.checkGame(tryDto);
+      return dotsAndBoxesGameServiceClient.checkGame(gameRoomId, tryDto);
     } catch (Exception exception) {
       throw new DotsAndBoxesServiceException(exception.getMessage());
     }

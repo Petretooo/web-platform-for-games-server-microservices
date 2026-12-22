@@ -42,7 +42,7 @@ class GatewayErrorHandlerTest {
   void responseStatusExceptionKeepsItsStatus() throws Exception {
 
     MockServerWebExchange exchange =
-        MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/games").build());
+        MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/hangman/games").build());
 
     handler
         .handle(exchange, new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "down"))
@@ -77,7 +77,7 @@ class GatewayErrorHandlerTest {
   void unexpectedFailureReturns500WithoutCauseDetail() throws Exception {
 
     MockServerWebExchange exchange =
-        MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/games").build());
+        MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/hangman/games").build());
 
     handler.handle(exchange, new RuntimeException("secret internals")).block();
 

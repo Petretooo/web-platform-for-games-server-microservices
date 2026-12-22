@@ -11,26 +11,25 @@ import org.springframework.web.service.annotation.HttpExchange;
  * listing every user, the calls the hangman services make. Wire contract: the paths and payloads
  * must not change.
  */
-@HttpExchange("/api/v1/users")
+@HttpExchange
 public interface UserServiceClient {
 
   /**
    * Loads one user by their username.
    *
    * @param username the username of the user to load
-   * @return the user with the given username, or {@code null} when the service answers an empty
-   *     200
+   * @return the user with the given username, the user with the given username
    */
-  @GetExchange("/{username}")
+  @GetExchange("/api/v1/users/by-username/{username}")
   User findByUsername(@PathVariable String username);
 
   /**
    * Loads one user by their id.
    *
    * @param id the id of the user to load
-   * @return the user with the given id, or {@code null} when the service answers an empty 200
+   * @return the user with the given id,
    */
-  @GetExchange("/id/{id}")
+  @GetExchange("/api/v1/users/{id}")
   User findById(@PathVariable String id);
 
   /**
@@ -38,6 +37,6 @@ public interface UserServiceClient {
    *
    * @return all users
    */
-  @GetExchange
+  @GetExchange("/api/v1/internal/users")
   List<User> findAll();
 }

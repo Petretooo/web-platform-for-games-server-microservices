@@ -44,12 +44,10 @@ class HangmanApplicationTest {
 
   private static final String[] EXPECTED_BEAN_NAMES = {
     "hangmanApplication",
-    "hangmanGameApi",
-    "multiplayerHangmanApi",
-    "wordApi",
-    "rankApi",
-    "gameStatsApi",
-    "alphabetApi",
+    "hangmanGameController",
+    "hangmanRoomController",
+    "wordController",
+    "rankingController",
     "hangmanGameServiceImpl",
     "hangmanGameRoomServiceImpl",
     "hangmanMultiplayerServiceImpl",

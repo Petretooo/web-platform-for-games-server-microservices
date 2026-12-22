@@ -17,17 +17,17 @@ changes are in the backend; the frontend needs no changes.
 - **No sensitive fields.** Password hashes, the Hangman secret word,
   room secret words, and the Dots and Boxes internal graph (boxes /
   players) never appear in responses. The only password-hash endpoint
-  remains the internal `/api/v1/users/internal/**` (gateway-blocked).
+  remains the internal `/api/v1/internal/users/**` (gateway-blocked).
 
 ## Wire shapes preserved
 
 Field names, paths, status codes and response bodies are unchanged
 except where noted below. In particular:
 
-- `POST /api/auth/signin` → `JwtResponse` still serializes
+- `POST /api/v1/auth/tokens` → `JwtResponse` still serializes
   `accessToken`, `tokenType`, `userId`, `username`, and
   `authorities` as `[{"authority": "..."}]` objects.
-- `GET /api/v1/users/{username}` / `/id/{id}` / `GET /api/v1/users`
+- `GET /api/v1/users/by-username/{username}` / `GET /api/v1/users/{userId}` / `GET /api/v1/users`
   return `UserResponse` (`userId`, `username`, `email`, `roles` as
   `{roleId, role}` objects) instead of the `User` entity. The password
   hash was already `WRITE_ONLY` and stays absent.
@@ -45,9 +45,9 @@ except where noted below. In particular:
   `secondUserSymbol`. Dots and Boxes game responses keep `id`,
   `winnerUsername`; room responses keep all previously serialized
   fields except the embedded `game`.
-- `GET /api/v1/words` returns `WordPageResponse` (`words` as
+- `GET /api/v1/hangman/words` returns `WordPageResponse` (`words` as
   `{wordId, wordName, levelDifficulty}`, `pageCount`).
-- `GET /api/v1/stats` returns `StatsDto` (`gameTitle`, `gameMode`,
+- `GET /api/v1/statistics` returns `StatsDto` (`gameTitle`, `gameMode`,
   `popularityCounter`) — unchanged shape, now an immutable record.
 
 ## Deliberate removals
@@ -70,7 +70,7 @@ Every REST service (and the gateway) answers failures with an RFC 7807
   "title": "Validation failed",
   "status": 400,
   "detail": "One or more request fields are invalid.",
-  "instance": "/api/auth/signup",
+  "instance": "/api/v1/auth/registrations",
   "requestId": "…",
   "fieldErrors": [{ "field": "email", "message": "must be a well-formed email address" }]
 }
@@ -88,7 +88,7 @@ Every REST service (and the gateway) answers failures with an RFC 7807
   parameter → 400, missing entity / unknown path → 404, duplicate
   username/email → 409, upstream service failure → 503, bad
   credentials → 401, wrong principal → 403, anything else → 500.
-- **Deliberate change:** a taken username on `POST /api/auth/signup`
+- **Deliberate change:** a taken username on `POST /api/v1/auth/registrations`
   is now 409 (was 400 with a `ResponseMessage` body). The frontend
   reads `detail` from ProblemDetail bodies.
 
@@ -110,22 +110,65 @@ Every REST service (and the gateway) answers failures with an RFC 7807
   credential lookups behave the same, and security-service treats a
   404 from user-service as "no such user" (free username / unknown
   login), not as an upstream outage.
-- **Read-only GETs.** Closing a room (`/gameroom/{roomId}/username/{username}`)
-  in the tic-tac-toe and dots-and-boxes multiplayer APIs is now `PUT`
-  (was `GET`); no GET endpoint mutates state.
+- **Read-only GETs.** Closing a room is now `POST /{roomId}/close`
+  with a `CloseRoomCommand` body (was `GET`/`PUT` with the winner in
+  the path); no GET endpoint mutates state.
 - **Creates return `Location`.** Every 201 now carries the resource
-  URI (`/api/v1/games/{game}/{id}`, `/api/v1/multiplayer/{game}/{roomId}`,
-  `/api/v1/words/{wordName}`, `/api/v1/users/{userId}`); bodies are
+  URI (`/api/v1/{game}/games/{id}`, `/api/v1/{game}/rooms/{roomId}`,
+  `/api/v1/hangman/words/{wordName}`, `/api/v1/users/{userId}`); bodies are
   unchanged.
 - **Bounded lists.** Every list endpoint accepts `page` (1-based,
   default 1) and `size` (default 20, max 100) and returns one page;
-  out-of-range pages return an empty list. The hangman word pool keeps
-  its existing `page`-only contract (10 words per page, sorted by
-  name), and the rank lists stay bounded to the top 10, sorted by
-  score.
+  out-of-range pages return an empty list. The hangman word pool
+  accepts `page` and `size` (default 20, max 100), sorted by name, and
+  the rank lists stay bounded to the top 10, sorted by score.
 
 ## Out of scope
 
 STOMP/WebSocket relay controllers (`chat`, `*-multiplayer-service`)
 are not REST controllers and keep their existing DTOs; their secret
 words are already `@JsonIgnore`-d. API-04 (OpenAPI) builds on this.
+
+## REST redesign (all services)
+
+Every REST controller was renamed (`*Api` → `*Controller`, package
+`api` → `web`) and every path moved under `/api/v1` with resource
+names instead of verbs:
+
+- **Auth:** `POST /api/v1/auth/tokens` (sign-in), `POST
+  /api/v1/auth/registrations` (sign-up), `GET /api/v1/auth/me`.
+  Only the two POSTs are public at the gateway; `GET /api/v1/auth/me`
+  requires a token and returns 401 when there is no principal.
+- **Users:** `GET /api/v1/users/{userId}`,
+  `GET /api/v1/users/by-username/{username}`, `POST /api/v1/users`
+  (body `CreateUserCommand`), `DELETE /api/v1/users/{userId}`.
+  Credentials and the full list live on the internal surface,
+  `GET /api/v1/internal/users` and
+  `GET /api/v1/internal/users/by-username/{username}`, which the
+  gateway blocks externally.
+- **Games:** `GET|POST /api/v1/{game}/games`, `GET
+  /api/v1/{game}/games/{gameId}` with slugs `hangman`, `tictactoe`,
+  `dots-and-boxes`. Hangman creation takes a `{username}` body; moves
+  are `POST /{gameId}/moves` with a `{letter}` body, with
+  `GET /{gameId}/moves` and `GET /{gameId}/alphabet` as sub-resources,
+  and `GET /{gameId}/stats` for game stats.
+- **Rooms:** `GET|POST /api/v1/{game}/rooms`,
+  `GET /api/v1/{game}/rooms/{roomId}`, `DELETE
+  /api/v1/{game}/rooms/{roomId}`, `POST /{roomId}/players` with a
+  `{userId}` body, `DELETE /{roomId}/players/{userId}`, `POST
+  /{roomId}/close` with a `{winnerUsername}` body, and `POST
+  /{roomId}/validations` for relay move checks. Hangman rooms add
+  per-player sub-resources under `/{roomId}/players/{username}/`
+  (`game`, `moves`, `alphabet`).
+- **Hangman extras:** `GET|POST /api/v1/hangman/words` (create takes
+  a `{wordName, level}` body; `DELETE /{wordName}`), and
+  `GET /api/v1/hangman/rankings?period=all-time|month`.
+- **Statistics:** `GET /api/v1/statistics?gameTitle=…` (filter
+  optional).
+
+Response shapes, status codes, `Location` headers, and the
+`ProblemDetail` error model are unchanged. The frontend was updated
+in the same change: `constants/api.js` now derives
+`gamesApi`/`roomsApi` from the game slug (with the `dots-and-boxes`
+hyphenation), and the game/room factories post moves and player
+joins as JSON bodies instead of query strings or `PUT` verbs.

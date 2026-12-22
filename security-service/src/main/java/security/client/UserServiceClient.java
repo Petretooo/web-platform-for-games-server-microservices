@@ -11,20 +11,19 @@ import security.model.User;
 
 /**
  * Declarative HTTP client for the user service: internal lookups (including the password hash),
- * public lookups by username and user creation, the calls the security service makes. Wire
- * contract: the paths and payloads must not change.
+ * public lookups by username and user creation, the calls the security service makes. Wire contract: the paths and payloads must not change.
  */
-@HttpExchange("/api/v1/users")
+@HttpExchange
 public interface UserServiceClient {
 
   /**
    * Loads one user by username, including the password hash. Only the security service may call
-   * this: the api-gateway blocks {@code /internal/**} from outside.
+   * this: the api-gateway blocks {@code /api/v1/internal/**} from outside.
    *
    * @param username the username of the user to load
    * @return the user with the given username
    */
-  @GetExchange("/internal/{username}")
+  @GetExchange("/api/v1/internal/users/by-username/{username}")
   User findInternalByUsername(@PathVariable String username);
 
   /**
@@ -34,7 +33,7 @@ public interface UserServiceClient {
    * @return the user with the given username
    * @throws HttpStatusCodeException with 404 when no user matches the username (API-03)
    */
-  @GetExchange("/{username}")
+  @GetExchange("/api/v1/users/by-username/{username}")
   User findByUsername(@PathVariable String username);
 
   /**
@@ -55,6 +54,6 @@ public interface UserServiceClient {
    * @param user the user to create
    * @return the created user
    */
-  @PostExchange
+  @PostExchange("/api/v1/users")
   User create(@RequestBody User user);
 }

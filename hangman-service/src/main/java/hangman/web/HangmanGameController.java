@@ -1,0 +1,238 @@
+package hangman.web;
+
+import hangman.client.UserServiceClient;
+import hangman.dto.CreateHangmanGameCommand;
+import hangman.dto.HangmanGameResponse;
+import hangman.dto.SubmitMoveCommand;
+import hangman.dto.User;
+import hangman.kafka.GameRecordProducerService;
+import hangman.model.HangmanGame;
+import hangman.model.HangmanGameStats;
+import hangman.model.UserStats;
+import hangman.service.game.HangmanGameService;
+import hangman.service.gamestats.GameStatsService;
+import hangman.service.rank.RankService;
+import hangman.service.userstats.UserStatsService;
+import hangman.util.GameMode;
+import hangman.util.UserServiceException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.server.ResponseStatusException;
+import platform.common.api.PageSlice;
+
+/**
+ * The REST surface over the standalone hangman games, {@code /api/v1/hangman/games}: a game is
+ * created for a user, read by its id, played letter by letter (moves, used letters, alphabet)
+ * and its stats are read. The handlers stay thin — the game, stats, rank and user-stats services
+ * perform all the game logic.
+ *
+ * <p>Creation publishes the game-stats record only on success (GAME-08); a missing user returns
+ * 404 and publishes nothing.
+ */
+@Validated
+@RestController
+@RequestMapping(HangmanGameController.GAMES_BASE_PATH)
+@RequiredArgsConstructor
+public class HangmanGameController {
+
+  /**
+   * The base path every standalone hangman endpoint lives under.
+   */
+  static final String GAMES_BASE_PATH = "/api/v1/hangman/games";
+
+  /**
+   * The endpoint recorded when a game is created. Wire contract: must not change — the stats
+   * record keeps this exact (double-slashed) endpoint string.
+   */
+  static final String CREATE_GAME_ENDPOINT = GAMES_BASE_PATH + "/create/{username}";
+
+  /**
+   * The service managing the standalone hangman games.
+   */
+  private final HangmanGameService gameService;
+
+  /**
+   * The service updating the per-user stats.
+   */
+  private final UserStatsService userStatsService;
+
+  /**
+   * The template used to resolve users by username.
+   */
+  private final UserServiceClient userServiceClient;
+
+  /**
+   * The service managing the game stats.
+   */
+  private final GameStatsService gameStatsService;
+
+  /**
+   * The service managing the leaderboard.
+   */
+  private final RankService rankService;
+
+  /**
+   * The producer publishing the game-stats records.
+   */
+  private final GameRecordProducerService gameRecordProducerService;
+
+  /**
+   * Returns one bounded page of running games.
+   *
+   * @param page the 1-based page number
+   * @param size the page size
+   * @return the games of the requested page
+   */
+  @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<HangmanGameResponse>> listGames(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
+
+    List<HangmanGameResponse> games =
+        PageSlice.slice(
+            gameService.getRunningGame().stream().map(HangmanGameResponse::from).toList(),
+            page,
+            size);
+    return ResponseEntity.ok(games);
+  }
+
+  /**
+   * Creates a game for the player named in the command. The user is resolved through the user
+   * service; a missing user returns 404 and publishes nothing (GAME-08).
+   *
+   * @param command the creation command naming the player
+   * @return the 201 response carrying the id of the created game
+   * @throws ResponseStatusException with 404 when no user matches the username
+   */
+  @PostMapping
+  public ResponseEntity<String> createGame(@Valid @RequestBody CreateHangmanGameCommand command) {
+
+    User user = fetchUserByName(command.username());
+
+    HangmanGame game = gameService.createGame(user);
+    userStatsService.save(user, game.getCurrentWord());
+    gameStatsService.saveGameStats(game);
+    // GAME-08: the creation event is published only for a successfully
+    // created game, inside the success flow.
+    gameRecordProducerService.sendGameRecord(CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
+    return ResponseEntity.created(URI.create(GAMES_BASE_PATH + "/" + game.getId()))
+        .body(game.getId());
+  }
+
+  /**
+   * Returns one game by its id.
+   *
+   * @param gameId the id of the game to load
+   * @return the game with the given id
+   */
+  @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<HangmanGameResponse> getGame(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
+
+    return ResponseEntity.ok(HangmanGameResponse.from(gameService.getGame(gameId)));
+  }
+
+  /**
+   * Enters one letter into the game; when the word is finished the game stats, the user stats and
+   * the leaderboard entry are updated.
+   *
+   * @param gameId the id of the game to try on
+   * @param command the letter entered into the game
+   * @return the 204 response
+   */
+  @PostMapping(value = "/{gameId}/moves", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<Void> submitMove(
+      @PathVariable @NotBlank @Size(max = 100) String gameId,
+      @Valid @RequestBody SubmitMoveCommand command) {
+
+    HangmanGame game = gameService.getGame(gameId);
+    gameService.enterCharacter(gameId, command.letter());
+
+    boolean wordFinished = gameService.resultWord(gameId) != null;
+    if (wordFinished) {
+      HangmanGameStats gameStat = gameStatsService.updateGameStats(gameId);
+      UserStats stat = userStatsService.update(game);
+      rankService.saveRank(stat, gameStat);
+    }
+    return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * Returns the letters already used in one game.
+   *
+   * @param gameId the id of the game to read the used letters of
+   * @return the letters used in the game
+   */
+  @GetMapping(value = "/{gameId}/moves", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<String>> listMoves(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
+
+    return ResponseEntity.ok(gameService.getusedLettersArray(gameId));
+  }
+
+  /**
+   * Returns the letters the player has not tried yet in the given game.
+   *
+   * @param gameId the id of the game to read the alphabet of
+   * @return the unused letters of the game
+   */
+  @GetMapping(value = "/{gameId}/alphabet", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<Character>> getAlphabet(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
+
+    return ResponseEntity.ok(gameService.getUnusedCharacters(gameId));
+  }
+
+  /**
+   * Returns the stats recorded for one game.
+   *
+   * @param gameId the id of the game to read the stats of
+   * @return the stats of the game
+   */
+  @GetMapping(value = "/{gameId}/stats", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<HangmanGameResponse.HangmanGameStatsResponse> getGameStats(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
+
+    HangmanGameStats gameStats = gameStatsService.getGameStats(gameId);
+    return ResponseEntity.ok(
+        new HangmanGameResponse.HangmanGameStatsResponse(
+            gameStats.getId(),
+            gameStats.isWordFound(),
+            gameStats.getWrongTries(),
+            gameStats.getGameStart(),
+            gameStats.getGameEnd(),
+            gameStats.getGameResult(),
+            gameStats.getGameId()));
+  }
+
+  private User fetchUserByName(String username) {
+    try {
+      return userServiceClient.findByUsername(username);
+    } catch (HttpStatusCodeException exception) {
+      if (exception.getStatusCode() == HttpStatus.NOT_FOUND) {
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + username);
+      }
+      throw new UserServiceException(exception.getMessage());
+    } catch (Exception exception) {
+      throw new UserServiceException(exception.getMessage());
+    }
+  }
+}

@@ -39,7 +39,7 @@ async function api(path, { method = "GET", token, body } = {}) {
   try {
     data = JSON.parse(text);
   } catch {
-    data = text; // text/plain responses (e.g. /api/auth/context/username)
+    data = text; // text/plain responses (e.g. /api/v1/auth/me)
   }
   return { status: res.status, data };
 }
@@ -73,14 +73,14 @@ const userB = { username: `smoke_b_${suffix}`, email: `smoke_b_${suffix}@example
 
 async function main() {
   // 1. Signup (two isolated users)
-  const signA = await api("/api/auth/signup", { method: "POST", body: userA });
+  const signA = await api("/api/v1/auth/registrations", { method: "POST", body: userA });
   record("signup user A", signA.status === 200, `HTTP ${signA.status}`);
-  const signB = await api("/api/auth/signup", { method: "POST", body: userB });
+  const signB = await api("/api/v1/auth/registrations", { method: "POST", body: userB });
   record("signup user B", signB.status === 200, `HTTP ${signB.status}`);
 
   // 2. Login
-  const loginA = await api("/api/auth/signin", { method: "POST", body: { username: userA.username, password: userA.password } });
-  const loginB = await api("/api/auth/signin", { method: "POST", body: { username: userB.username, password: userB.password } });
+  const loginA = await api("/api/v1/auth/tokens", { method: "POST", body: { username: userA.username, password: userA.password } });
+  const loginB = await api("/api/v1/auth/tokens", { method: "POST", body: { username: userB.username, password: userB.password } });
   const tokenA = loginA.data?.accessToken;
   const tokenB = loginB.data?.accessToken;
   record("login user A", loginA.status === 200 && !!tokenA, `HTTP ${loginA.status}, userId=${loginA.data?.userId}`);
@@ -88,19 +88,19 @@ async function main() {
   if (!tokenA || !tokenB) throw new Error("cannot continue without tokens");
 
   // 3. Authenticated context
-  const ctx = await api("/api/auth/context/username", { token: tokenA });
+  const ctx = await api("/api/v1/auth/me", { token: tokenA });
   record("authenticated context", ctx.status === 200 && ctx.data === userA.username, `HTTP ${ctx.status}, body=${JSON.stringify(ctx.data)}`);
 
   // 4. Tic-Tac-Toe room: create + join + fetch
-  const tttCreate = await api("/api/v1/multiplayer/tictactoe/create", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-ttt-${suffix}`, firstUserId: loginA.data.userId } });
+  const tttCreate = await api("/api/v1/tictactoe/rooms", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-ttt-${suffix}`, firstUserId: loginA.data.userId } });
   const tttRoomId = tttCreate.data?.id ?? tttCreate.data?.gameRoomId;
   record("tictactoe room creation", (tttCreate.status === 200 || tttCreate.status === 201) && !!tttRoomId, `HTTP ${tttCreate.status}, roomId=${tttRoomId}`);
   // Creation ignores firstUserId: the first join takes the first-player slot.
-  const tttJoinA = await api("/api/v1/multiplayer/tictactoe/join", { method: "PUT", token: tokenA, body: { gameRoomId: tttRoomId, userId: loginA.data.userId } });
+  const tttJoinA = await api(`/api/v1/tictactoe/rooms/${tttRoomId}/players`, { method: "POST", token: tokenA, body: { userId: loginA.data.userId } });
   record("tictactoe room join (user A, first player)", tttJoinA.status === 200, `HTTP ${tttJoinA.status}`);
-  const tttJoin = await api("/api/v1/multiplayer/tictactoe/join", { method: "PUT", token: tokenB, body: { gameRoomId: tttRoomId, userId: loginB.data.userId } });
+  const tttJoin = await api(`/api/v1/tictactoe/rooms/${tttRoomId}/players`, { method: "POST", token: tokenB, body: { userId: loginB.data.userId } });
   record("tictactoe room join (user B)", tttJoin.status === 200, `HTTP ${tttJoin.status}`);
-  const tttRoom = await api(`/api/v1/multiplayer/tictactoe/room/${tttRoomId}`, { token: tokenA });
+  const tttRoom = await api(`/api/v1/tictactoe/rooms/${tttRoomId}/game`, { token: tokenA });
   record("tictactoe room fetch", tttRoom.status === 200, `HTTP ${tttRoom.status}`);
 
   // 5. Tic-Tac-Toe move over STOMP
@@ -120,17 +120,17 @@ async function main() {
   }
 
   // 6. Hangman room: create + join
-  const hangCreate = await api("/api/v1/multiplayer/hangman/create", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-hang-${suffix}`, firstUserId: loginA.data.userId } });
+  const hangCreate = await api("/api/v1/hangman/rooms", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-hang-${suffix}`, firstUserId: loginA.data.userId } });
   const hangRoomId = hangCreate.data?.id ?? hangCreate.data?.gameRoomId;
   record("hangman room creation", (hangCreate.status === 200 || hangCreate.status === 201) && !!hangRoomId, `HTTP ${hangCreate.status}, roomId=${hangRoomId}`);
-  const hangJoin = await api("/api/v1/multiplayer/hangman/join", { method: "PUT", token: tokenB, body: { gameRoomId: hangRoomId, userId: loginB.data.userId } });
+  const hangJoin = await api(`/api/v1/hangman/rooms/${hangRoomId}/players`, { method: "POST", token: tokenB, body: { userId: loginB.data.userId } });
   record("hangman room join (user B)", hangJoin.status === 200, `HTTP ${hangJoin.status}`);
 
   // 7. Dots and Boxes room: create + join
-  const dotsCreate = await api("/api/v1/multiplayer/dotsandboxes/create", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-dots-${suffix}`, firstUserId: loginA.data.userId } });
+  const dotsCreate = await api("/api/v1/dots-and-boxes/rooms", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-dots-${suffix}`, firstUserId: loginA.data.userId } });
   const dotsRoomId = dotsCreate.data?.id ?? dotsCreate.data?.gameRoomId;
   record("dots-and-boxes room creation", (dotsCreate.status === 200 || dotsCreate.status === 201) && !!dotsRoomId, `HTTP ${dotsCreate.status}, roomId=${dotsRoomId}`);
-  const dotsJoin = await api("/api/v1/multiplayer/dotsandboxes/join", { method: "PUT", token: tokenB, body: { gameRoomId: dotsRoomId, userId: loginB.data.userId } });
+  const dotsJoin = await api(`/api/v1/dots-and-boxes/rooms/${dotsRoomId}/players`, { method: "POST", token: tokenB, body: { userId: loginB.data.userId } });
   record("dots-and-boxes room join (user B)", dotsJoin.status === 200, `HTTP ${dotsJoin.status}`);
 
   // 8. Chat: JOIN snapshot, then two MESSAGE deltas must both survive
@@ -152,7 +152,7 @@ async function main() {
   }
 
   // 9. Statistics
-  const stats = await api("/api/v1/stats", { token: tokenA });
+  const stats = await api("/api/v1/statistics", { token: tokenA });
   record("statistics endpoint", stats.status === 200, `HTTP ${stats.status}`);
 
   // 10. Frontend serves

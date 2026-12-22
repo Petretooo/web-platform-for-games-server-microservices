@@ -9,15 +9,15 @@ import org.springframework.web.service.annotation.HttpExchange;
  * Declarative HTTP client for the user service: resolving the verified handshake principal's
  * username to a user id for chat room membership checks (CHAT-02).
  */
-@HttpExchange("/api/v1/users")
+@HttpExchange
 public interface UserServiceClient {
 
   /**
    * Loads one user by username.
    *
    * @param username the username to load
-   * @return the user, or {@code null} when the service answers an empty 200
+   * @return the user,
    */
-  @GetExchange("/{username}")
+  @GetExchange("/api/v1/users/by-username/{username}")
   User findByUsername(@PathVariable String username);
 }

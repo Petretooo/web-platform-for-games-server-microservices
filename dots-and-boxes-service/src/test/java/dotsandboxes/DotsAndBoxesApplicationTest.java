@@ -56,8 +56,8 @@ class DotsAndBoxesApplicationTest {
   void testCoreBeansAreWired() {
 
     String[] expectedBeanNames = {
-      "multiplayerApi",
-      "dotsAndBoxesApi",
+      "dotsAndBoxesRoomController",
+      "dotsAndBoxesGameController",
       "gameServiceImpl",
       "gameRoomServiceImpl",
       "dotsAndBoxesMultiplayerServiceImpl",

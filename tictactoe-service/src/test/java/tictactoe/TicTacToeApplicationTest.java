@@ -53,8 +53,8 @@ class TicTacToeApplicationTest {
   void testCoreBeansAreWired() {
 
     String[] expectedBeanNames = {
-      "multiplayerTicTacToeApi",
-      "ticTacToeGameApi",
+      "ticTacToeRoomController",
+      "ticTacToeGameController",
       "ticTacToeGameServiceImpl",
       "ticTacToeGameRoomServiceImpl",
       "ticTacToeMultiplayerServiceImpl",

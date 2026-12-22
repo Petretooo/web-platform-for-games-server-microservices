@@ -49,7 +49,7 @@ public class ApiGatewayApplicationTest {
   /**
    * Protected game path the gateway rejects without a token.
    */
-  private static final String PROTECTED_GAME_PATH = "/api/v1/games/tictactoe/rooms/42";
+  private static final String PROTECTED_GAME_PATH = "/api/v1/tictactoe/rooms/42";
 
   /**
    * HTTP status the gateway returns for externally forbidden paths.

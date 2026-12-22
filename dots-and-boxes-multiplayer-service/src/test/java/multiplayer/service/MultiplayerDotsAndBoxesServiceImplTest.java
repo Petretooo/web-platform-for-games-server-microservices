@@ -3,6 +3,7 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -84,7 +85,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     DotsAndBoxesDto message = tryMessage(TRY_MESSAGE);
     DotsAndBoxesResultDto checkResult = decidedCheckResult();
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(dotsAndBoxesGameServiceClient.checkGame(any(DotsAndBoxesTryDto.class)))
+    when(dotsAndBoxesGameServiceClient.checkGame(anyString(), any(DotsAndBoxesTryDto.class)))
         .thenReturn(checkResult);
 
     DotsAndBoxesResultDto resultsDto =
@@ -94,7 +95,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
 
     ArgumentCaptor<DotsAndBoxesTryDto> tryCaptor =
         ArgumentCaptor.forClass(DotsAndBoxesTryDto.class);
-    verify(dotsAndBoxesGameServiceClient).checkGame(tryCaptor.capture());
+    verify(dotsAndBoxesGameServiceClient).checkGame(anyString(), tryCaptor.capture());
     DotsAndBoxesTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -118,7 +119,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     GameRoom room = roomWithFirstUser(FIRST_USER_ID);
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(dotsAndBoxesGameServiceClient.checkGame(any(DotsAndBoxesTryDto.class)))
+    when(dotsAndBoxesGameServiceClient.checkGame(anyString(), any(DotsAndBoxesTryDto.class)))
         .thenThrow(checkFailure);
 
     assertThatThrownBy(

@@ -24,7 +24,8 @@ import security.util.UserServiceException;
 
 class UserDetailsServiceImplTest {
 
-  private static final String INTERNAL_URL = "http://user-service/api/v1/users/internal/{username}";
+  private static final String INTERNAL_URL =
+      "http://user-service/api/v1/internal/users/by-username/{username}";
 
   @Mock private UserServiceClient userServiceClient;
 

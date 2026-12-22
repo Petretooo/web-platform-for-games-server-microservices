@@ -3,6 +3,7 @@ package multiplayer.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -85,14 +86,15 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeDto message = tryMessage(TRY_MESSAGE);
     TicTacToeResultDto checkResult = decidedCheckResult();
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(ticTacToeGameServiceClient.checkGame(any(TicTacToeTryDto.class))).thenReturn(checkResult);
+    when(ticTacToeGameServiceClient.checkGame(anyString(), any(TicTacToeTryDto.class)))
+        .thenReturn(checkResult);
 
     TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<TicTacToeTryDto> tryCaptor = ArgumentCaptor.forClass(TicTacToeTryDto.class);
-    verify(ticTacToeGameServiceClient).checkGame(tryCaptor.capture());
+    verify(ticTacToeGameServiceClient).checkGame(anyString(), tryCaptor.capture());
     TicTacToeTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -116,7 +118,8 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeGameRoom room = roomWithFirstUser(FIRST_USER_ID);
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(ticTacToeGameServiceClient.checkGame(any(TicTacToeTryDto.class))).thenThrow(checkFailure);
+    when(ticTacToeGameServiceClient.checkGame(anyString(), any(TicTacToeTryDto.class)))
+        .thenThrow(checkFailure);
 
     assertThatThrownBy(
             () -> multiplayerTicTacToeService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))

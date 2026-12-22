@@ -34,7 +34,7 @@ class WireContractTest {
 
   private static final String PASSWORD = "secret";
 
-  private static final String ENDPOINT = "/api/v1/multiplayer/tictactoe/create";
+  private static final String ENDPOINT = "/api/v1/tictactoe/rooms/create";
 
   private static final String STATUS = "SUCCESS";
 

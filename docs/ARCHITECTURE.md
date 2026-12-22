@@ -52,12 +52,12 @@ on SockJS handshakes).
 
 | Path | Target |
 |---|---|
-| `/api/v1/games/tictactoe/**`, `/api/v1/multiplayer/tictactoe/**` | tictactoe-service |
-| `/api/v1/games/hangman/**`, `/api/v1/game/stats/**`, `/api/v1/alphabet/**`, `/api/v1/rank/**`, `/api/v1/words/**`, `/api/v1/multiplayer/hangman/**` | hangman-service |
+| `/api/v1/tictactoe/**` | tictactoe-service |
+| `/api/v1/hangman/**` | hangman-service |
 | `/api/v1/users/**` | user-service |
-| `/api/auth/**` | security-service |
-| `/api/v1/stats/**` | data-aggregation-service |
-| `/api/v1/games/dotsandboxes/**`, `/api/v1/multiplayer/dotsandboxes/**` | dots-and-boxes-service |
+| `/api/v1/auth/**` | security-service |
+| `/api/v1/statistics/**` | data-aggregation-service |
+| `/api/v1/dots-and-boxes/**` | dots-and-boxes-service |
 | `/tictactoe-ws/**` | tictactoe-multiplayer-service |
 | `/hangman-ws/**` | hangman-multiplayer-service |
 | `/chat-ws/**` | chat-service |

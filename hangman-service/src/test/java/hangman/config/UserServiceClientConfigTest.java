@@ -27,7 +27,7 @@ class UserServiceClientConfigTest {
   @Test
   void testClientProxyIsCreatedFromTheBuilder() {
 
-    UserServiceClient client = config.userServiceClient(RestClient.builder());
+    UserServiceClient client = config.userServiceClient(RestClient.builder(), "");
 
     assertThat(client).isNotNull();
   }

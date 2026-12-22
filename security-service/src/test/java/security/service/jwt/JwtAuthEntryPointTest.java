@@ -29,7 +29,7 @@ class JwtAuthEntryPointTest {
   void testCommenceAnswersWithTheUnauthorizedProblemDetail() throws Exception {
 
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setRequestURI("/api/v1/games/hangman");
+    request.setRequestURI("/api/v1/hangman/games");
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     AuthenticationServiceException authException =
@@ -45,7 +45,7 @@ class JwtAuthEntryPointTest {
     assertThat(body.get("type").asText()).isEqualTo("/errors/unauthorized");
     assertThat(body.get("status").asInt()).isEqualTo(UNAUTHORIZED);
     assertThat(body.get("detail").asText()).isEqualTo(UNAUTHORIZED_MESSAGE);
-    assertThat(body.get("instance").asText()).isEqualTo("/api/v1/games/hangman");
+    assertThat(body.get("instance").asText()).isEqualTo("/api/v1/hangman/games");
     assertThat(body.get("requestId").asText()).isNotBlank();
     assertThat(response.getHeader("X-Request-Id")).isEqualTo(body.get("requestId").asText());
   }

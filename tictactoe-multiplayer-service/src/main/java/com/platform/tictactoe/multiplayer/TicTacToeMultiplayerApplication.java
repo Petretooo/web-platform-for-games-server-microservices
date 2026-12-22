@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * delegates room state and game checks to the tictactoe game service over REST.
  */
 @SpringBootApplication
-public class TictactoeMultiplayerApplication {
+public class TicTacToeMultiplayerApplication {
 
   /**
    * Boots the tictactoe multiplayer service.
@@ -16,6 +16,6 @@ public class TictactoeMultiplayerApplication {
    * @param args command-line arguments handed to Spring Boot
    */
   public static void main(String[] args) {
-    SpringApplication.run(TictactoeMultiplayerApplication.class, args);
+    SpringApplication.run(TicTacToeMultiplayerApplication.class, args);
   }
 }

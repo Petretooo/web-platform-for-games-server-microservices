@@ -2,7 +2,7 @@
 	<modelVersion>4.0.0</modelVersion>
 
 	<parent>
-		<groupId>web-platform-for-games-server-microservices</groupId>
+		<groupId>com.platform</groupId>
 		<artifactId>web-platform-for-games</artifactId>
 		<version>0.0.1-SNAPSHOT</version>
 		<relativePath>../pom.xml</relativePath>

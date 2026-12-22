@@ -20,7 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
       "eureka.client.enabled=false",
       "platform.app.jwtSecret=test-only-jwt-secret-0123456789abcdef0123456789abcdef"
     })
-class TictactoeMultiplayerApplicationTest {
+class TicTacToeMultiplayerApplicationTest {
 
   @Autowired private MultiplayerTicTacToeService multiplayerTicTacToeService;
 

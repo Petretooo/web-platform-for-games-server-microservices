@@ -146,6 +146,31 @@ wait_for_port() { # port name timeout_s
 	return 0
 }
 
+# True when the gateway can actually route to security-service. Eureka
+# registration alone is not enough: the gateway caches the registry and
+# refreshes it on a delay, so a freshly started gateway can 503 until
+# its first refresh. An empty signup body is rejected by the service
+# (non-503) only when routing works; 503/000 means the cache is stale.
+gateway_routes() {
+	local code
+	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
+		"http://localhost:8080/api/auth/signup" -H 'Content-Type: application/json' \
+		-d '{}' 2>/dev/null)" || return 1
+	[ "$code" != "503" ] && [ "$code" != "000" ]
+}
+
+wait_for_gateway_route() { # timeout_s
+	local timeout="${1:-120}" waited=0
+	while ! gateway_routes; do
+		sleep 2; waited=$((waited + 2))
+		if [ "$waited" -ge "$timeout" ]; then
+			echo "  !! api-gateway still cannot route to security-service within ${timeout}s"
+			return 1
+		fi
+	done
+	return 0
+}
+
 wait_for_eureka() { # module timeout_s
 	local module="$1" timeout="${2:-120}" waited=0
 	while ! eureka_registered "$module"; do
@@ -291,8 +316,11 @@ cmd_start() {
 			fail=1
 		fi
 	done
+	if [ "$fail" -eq 0 ] && ! wait_for_gateway_route 120; then
+		fail=1
+	fi
 	if [ "$fail" -eq 0 ]; then
-		echo "All services are up and registered in Eureka."
+		echo "All services are up, registered in Eureka, and routable via the gateway."
 	else
 		echo "Some services failed - rolling back services started by this run."
 		rollback_started

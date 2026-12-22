@@ -1,5 +1,6 @@
 package hangman.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -11,8 +12,8 @@ import lombok.Setter;
 public class GameRoomPlayerDto {
 
   /** The id of the room the player acts on. */
-  String gameRoomId;
+  @NotBlank String gameRoomId;
 
   /** The id of the player acting on the room. */
-  String userId;
+  @NotBlank String userId;
 }

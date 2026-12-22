@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -50,9 +51,7 @@ class AuthApiTest {
   @Test
   void testAuthenticateUserReturnsTheJwtResponseFromTheService() {
 
-    LoginForm loginRequest = new LoginForm();
-    loginRequest.setUsername(USERNAME);
-    loginRequest.setPassword(PASSWORD);
+    LoginForm loginRequest = new LoginForm(USERNAME, PASSWORD);
 
     JwtResponse jwtResponse =
         new JwtResponse(JWT, USER_ID, USERNAME, List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -72,8 +71,7 @@ class AuthApiTest {
   @Test
   void testRegisterUserReturnsTheSuccessMessageOnSignUpOutcomeSuccess() {
 
-    SignUpForm signUpForm = new SignUpForm();
-    signUpForm.setUsername(USERNAME);
+    SignUpForm signUpForm = new SignUpForm(USERNAME, "petar@example.com", Set.of(), PASSWORD);
 
     when(authService.registerUser(signUpForm)).thenReturn(SignUpOutcome.SUCCESS);
 
@@ -84,14 +82,13 @@ class AuthApiTest {
 
     ResponseMessage responseBody = entity.getBody();
     assertThat(responseBody).isNotNull();
-    assertThat(responseBody.getMessage()).isEqualTo(REGISTERED_MESSAGE);
+    assertThat(responseBody.message()).isEqualTo(REGISTERED_MESSAGE);
   }
 
   @Test
   void testRegisterUserReturnsTheBadRequestOnSignUpOutcomeUsernameTaken() {
 
-    SignUpForm signUpForm = new SignUpForm();
-    signUpForm.setUsername(USERNAME);
+    SignUpForm signUpForm = new SignUpForm(USERNAME, "petar@example.com", Set.of(), PASSWORD);
 
     when(authService.registerUser(signUpForm)).thenReturn(SignUpOutcome.USERNAME_TAKEN);
 
@@ -102,7 +99,7 @@ class AuthApiTest {
 
     ResponseMessage responseBody = entity.getBody();
     assertThat(responseBody).isNotNull();
-    assertThat(responseBody.getMessage()).isEqualTo(USERNAME_TAKEN_MESSAGE);
+    assertThat(responseBody.message()).isEqualTo(USERNAME_TAKEN_MESSAGE);
   }
 
   @Test

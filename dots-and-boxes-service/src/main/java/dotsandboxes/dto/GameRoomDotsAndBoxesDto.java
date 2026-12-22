@@ -1,5 +1,7 @@
 package dotsandboxes.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,10 +19,12 @@ public class GameRoomDotsAndBoxesDto {
   /**
    * The display name of the room to create.
    */
+  @NotBlank
+  @Size(max = 100)
   private String gameRoomName;
 
   /**
    * The id of the player creating the room.
    */
-  private String firstUserId;
+  @NotBlank private String firstUserId;
 }

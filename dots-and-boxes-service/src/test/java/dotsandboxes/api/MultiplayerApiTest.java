@@ -10,6 +10,7 @@ import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.DotsAndBoxesResultDto;
 import dotsandboxes.dto.DotsAndBoxesTryDto;
 import dotsandboxes.dto.GameDetailsDto;
+import dotsandboxes.dto.GameResponse;
 import dotsandboxes.dto.GameRoomDotsAndBoxesDto;
 import dotsandboxes.kafka.GameRecordProducerService;
 import dotsandboxes.model.GameRoom;
@@ -52,11 +53,11 @@ class MultiplayerApiTest {
     List<GameRoom> rooms = List.of(new GameRoom());
     when(gameRoomService.getAllRooms()).thenReturn(rooms);
 
-    ResponseEntity<List<GameRoom>> response = controller.getAllGameRoom();
+    ResponseEntity<List<GameResponse.GameRoomResponse>> response = controller.getAllGameRoom();
 
     verify(gameRoomService).getAllRooms();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(rooms);
+    assertThat(response.getBody()).hasSize(1);
   }
 
   @Test
@@ -65,11 +66,11 @@ class MultiplayerApiTest {
     GameRoom room = new GameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(room);
 
-    ResponseEntity<GameRoom> response = controller.getGameRoom(ROOM_ID);
+    ResponseEntity<GameResponse.GameRoomResponse> response = controller.getGameRoom(ROOM_ID);
 
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(room);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
@@ -80,18 +81,18 @@ class MultiplayerApiTest {
     GameRoom createdRoom = new GameRoom();
     when(gameRoomService.createTicTacToeGameRoom(ROOM_NAME)).thenReturn(createdRoom);
 
-    ResponseEntity<GameRoom> response = controller.createGameRoom(dto);
+    ResponseEntity<GameResponse.GameRoomResponse> response = controller.createGameRoom(dto);
 
     verify(gameRoomService).createTicTacToeGameRoom(ROOM_NAME);
     verify(gameRecordProducerService).sendGameRecord(MultiplayerApi.CREATE_GAME_ROOM_ENDPOINT);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(response.getBody()).isSameAs(createdRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
   void testCreateGameRoomWithEmptyBodyPublishesNothing() {
 
-    ResponseEntity<GameRoom> response = controller.createGameRoom(null);
+    ResponseEntity<GameResponse.GameRoomResponse> response = controller.createGameRoom(null);
 
     verifyNoInteractions(gameRoomService, gameRecordProducerService);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -130,12 +131,12 @@ class MultiplayerApiTest {
     GameRoom updatedRoom = new GameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
 
-    ResponseEntity<GameRoom> response = controller.joinGameRoom(roomPlayerDto);
+    ResponseEntity<GameResponse.GameRoomResponse> response = controller.joinGameRoom(roomPlayerDto);
 
     verify(gameRoomService).joinGameRoom(roomPlayerDto);
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(updatedRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
@@ -146,12 +147,13 @@ class MultiplayerApiTest {
     GameRoom updatedRoom = new GameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
 
-    ResponseEntity<GameRoom> response = controller.leaveGameRoom(roomPlayerDto);
+    ResponseEntity<GameResponse.GameRoomResponse> response =
+        controller.leaveGameRoom(roomPlayerDto);
 
     verify(gameRoomService).leaveGameRoom(roomPlayerDto);
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(updatedRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test

@@ -1,6 +1,7 @@
 package hangman.api;
 
 import hangman.client.UserServiceClient;
+import hangman.dto.HangmanGameResponse;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
 import hangman.model.HangmanGame;
@@ -12,12 +13,14 @@ import hangman.service.rank.RankService;
 import hangman.service.userstats.UserStatsService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  * returns 404 and publishes nothing. Every other endpoint had its record publishing commented
  * out in the source and stays without one.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/games/hangman")
 @RequiredArgsConstructor
@@ -50,12 +54,6 @@ public class HangmanGameApi {
    * record keeps this exact (double-slashed) endpoint string.
    */
   static final String CREATE_GAME_ENDPOINT = ENDPOINT + "/create/{username}";
-
-  /**
-   * The self-link template added to every game returned by this controller. Hardcoded localhost
-   * URL with a path that does not match the controller mapping; kept byte-identical (reported).
-   */
-  static final String URL_GAME_SELF_REF = "http://localhost:8080/hangman/api/v1/games/%s";
 
   /**
    * The service managing the standalone hangman games.
@@ -105,13 +103,10 @@ public class HangmanGameApi {
    * @return the game with the given id
    */
   @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<HangmanGame> getGame(@PathVariable String gameId) {
+  public ResponseEntity<HangmanGameResponse> getGame(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
 
-    HangmanGame game = gameService.getGame(gameId);
-    Link link = Link.of(String.format(URL_GAME_SELF_REF, gameId)).withSelfRel();
-    game.add(link);
-
-    return ResponseEntity.ok(game);
+    return ResponseEntity.ok(HangmanGameResponse.from(gameService.getGame(gameId)));
   }
 
   /**
@@ -122,7 +117,9 @@ public class HangmanGameApi {
    * @param letter the letter entered into the game
    */
   @PutMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public void makeTry(@PathVariable String gameId, @RequestParam("letter") String letter) {
+  public void makeTry(
+      @PathVariable @NotBlank @Size(max = 100) String gameId,
+      @RequestParam("letter") @NotBlank @Size(max = 1) String letter) {
 
     HangmanGame game = gameService.getGame(gameId);
     gameService.enterCharacter(gameId, letter);
@@ -146,7 +143,8 @@ public class HangmanGameApi {
    * @return the id of the created game, or 404 when the user could not be resolved
    */
   @PostMapping(value = "/create/{username}")
-  public ResponseEntity<String> createGame(@PathVariable String username) {
+  public ResponseEntity<String> createGame(
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     User user = fetchUserByName(username);
 
@@ -171,12 +169,10 @@ public class HangmanGameApi {
    * @return the list of running games
    */
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<HangmanGame>> getRunningGames() {
+  public ResponseEntity<List<HangmanGameResponse>> getRunningGames() {
 
-    List<HangmanGame> games = gameService.getRunningGame();
-    games.forEach(
-        game -> game.add(Link.of(String.format(URL_GAME_SELF_REF, game.getId())).withSelfRel()));
-
+    List<HangmanGameResponse> games =
+        gameService.getRunningGame().stream().map(HangmanGameResponse::from).toList();
     return ResponseEntity.ok(games);
   }
 
@@ -187,7 +183,8 @@ public class HangmanGameApi {
    * @return the letters used in the game
    */
   @GetMapping(value = "/letters/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<String>> getGameUsedLetters(@PathVariable String gameId) {
+  public ResponseEntity<List<String>> getGameUsedLetters(
+      @PathVariable @NotBlank @Size(max = 100) String gameId) {
 
     List<String> letters = gameService.getusedLettersArray(gameId);
 

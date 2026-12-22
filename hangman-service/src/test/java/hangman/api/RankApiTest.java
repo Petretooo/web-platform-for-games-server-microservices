@@ -36,7 +36,9 @@ class RankApiTest {
   void shouldGetTopTen() {
 
     RankingDtoList dtoList = new RankingDtoList();
-    RankingDto dto = new RankingDto();
+    RankingDto dto =
+        new RankingDto(
+            "rank-id", "user-id", "player", "word", 500, java.time.LocalDate.parse("2026-12-18"));
     dtoList.setDtoList(List.of(dto));
     when(rankService.getRankList()).thenReturn(dtoList);
 
@@ -51,7 +53,9 @@ class RankApiTest {
   void shouldGetTopForMonth() {
 
     RankingDtoList dtoList = new RankingDtoList();
-    RankingDto dto = new RankingDto();
+    RankingDto dto =
+        new RankingDto(
+            "rank-id", "user-id", "player", "word", 500, java.time.LocalDate.parse("2026-12-18"));
     dtoList.setDtoList(List.of(dto));
     when(rankService.getRankByMonth()).thenReturn(dtoList);
 

@@ -1,5 +1,6 @@
 package tictactoe.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,10 +14,10 @@ public class TicTacToePlayerDto {
   /**
    * The id of the room the player acts in.
    */
-  String gameRoomId;
+  @NotBlank String gameRoomId;
 
   /**
    * The id of the player joining or leaving the room.
    */
-  String userId;
+  @NotBlank String userId;
 }

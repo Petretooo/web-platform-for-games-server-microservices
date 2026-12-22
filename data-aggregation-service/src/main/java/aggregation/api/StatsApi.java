@@ -2,9 +2,12 @@ package aggregation.api;
 
 import aggregation.dto.StatsDto;
 import aggregation.service.consumer.StatsService;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * either for every game or for one title. The endpoints stay thin — they delegate to the stats
  * service and hand its result back.
  */
+@Validated
 @RestController
 @RequestMapping(StatsApi.STATS_BASE_PATH)
 public class StatsApi {
@@ -58,7 +62,8 @@ public class StatsApi {
    * @return the 200 response carrying the aggregated stats of the title
    */
   @GetMapping(value = "/{title}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<StatsDto>> getStatsByTitle(@PathVariable("title") String gameTitle) {
+  public ResponseEntity<List<StatsDto>> getStatsByTitle(
+      @PathVariable("title") @NotBlank @Size(max = 100) String gameTitle) {
 
     List<StatsDto> statsDtos = statsService.findAllByGameTitle(gameTitle);
     ResponseEntity<List<StatsDto>> response = ResponseEntity.ok(statsDtos);

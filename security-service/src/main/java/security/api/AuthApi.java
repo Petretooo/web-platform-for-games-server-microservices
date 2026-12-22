@@ -2,6 +2,7 @@ package security.api;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -70,7 +71,7 @@ public class AuthApi {
    */
   @PostMapping("/signin")
   public ResponseEntity<JwtResponse> authenticateUser(
-      @RequestBody LoginForm loginRequest,
+      @Valid @RequestBody LoginForm loginRequest,
       HttpServletRequest request,
       HttpServletResponse response) {
 
@@ -86,7 +87,8 @@ public class AuthApi {
    * @return the 200 or 400 response carrying the registration message
    */
   @PostMapping("/signup")
-  public ResponseEntity<ResponseMessage> registerUser(@RequestBody SignUpForm signUpRequest) {
+  public ResponseEntity<ResponseMessage> registerUser(
+      @Valid @RequestBody SignUpForm signUpRequest) {
 
     SignUpOutcome signUpOutcome = authService.registerUser(signUpRequest);
 
@@ -97,7 +99,7 @@ public class AuthApi {
     }
 
     String registeredMessage =
-        String.format(USER_REGISTERED_MESSAGE_TEMPLATE, signUpRequest.getUsername());
+        String.format(USER_REGISTERED_MESSAGE_TEMPLATE, signUpRequest.username());
     return new ResponseEntity<>(new ResponseMessage(registeredMessage), HttpStatus.OK);
   }
 

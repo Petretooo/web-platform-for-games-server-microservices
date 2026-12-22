@@ -82,15 +82,15 @@ class StatsServiceImplTest {
     assertThat(groupCount).isEqualTo(THREE_GROUPS);
 
     StatsDto tictactoeMultiplayer = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_MULTIPLAYER);
-    int firstPopularity = tictactoeMultiplayer.getPopularityCounter();
+    int firstPopularity = tictactoeMultiplayer.popularityCounter();
     assertThat(firstPopularity).isEqualTo(SUM_OF_TWO_AND_THREE);
 
     StatsDto tictactoeSingleplayer = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_SINGLEPLAYER);
-    int secondPopularity = tictactoeSingleplayer.getPopularityCounter();
+    int secondPopularity = tictactoeSingleplayer.popularityCounter();
     assertThat(secondPopularity).isEqualTo(COUNTER_FOUR);
 
     StatsDto hangmanMultiplayer = findGroup(aggregatedStats, TITLE_HANGMAN, MODE_MULTIPLAYER);
-    int thirdPopularity = hangmanMultiplayer.getPopularityCounter();
+    int thirdPopularity = hangmanMultiplayer.popularityCounter();
     assertThat(thirdPopularity).isEqualTo(COUNTER_FIVE);
   }
 
@@ -110,11 +110,11 @@ class StatsServiceImplTest {
     assertThat(groupCount).isEqualTo(TWO_GROUPS);
 
     StatsDto multiplayerGroup = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_MULTIPLAYER);
-    int multiplayerPopularity = multiplayerGroup.getPopularityCounter();
+    int multiplayerPopularity = multiplayerGroup.popularityCounter();
     assertThat(multiplayerPopularity).isEqualTo(SUM_OF_TWO_AND_THREE);
 
     StatsDto singleplayerGroup = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_SINGLEPLAYER);
-    int singleplayerPopularity = singleplayerGroup.getPopularityCounter();
+    int singleplayerPopularity = singleplayerGroup.popularityCounter();
     assertThat(singleplayerPopularity).isEqualTo(COUNTER_SEVEN);
   }
 
@@ -157,7 +157,7 @@ class StatsServiceImplTest {
     assertThat(groupCount).isEqualTo(SINGLE_GROUP);
 
     StatsDto singleGroup = aggregatedStats.get(FIRST_INDEX);
-    int popularity = singleGroup.getPopularityCounter();
+    int popularity = singleGroup.popularityCounter();
     assertThat(popularity).isEqualTo(COUNTER_FIVE);
   }
 
@@ -175,8 +175,8 @@ class StatsServiceImplTest {
 
     StatsDto matchingGroup = null;
     for (StatsDto statsDto : aggregatedStats) {
-      boolean titleMatches = statsDto.getGameTitle().equals(gameTitle);
-      boolean modeMatches = statsDto.getGameMode().equals(gameMode);
+      boolean titleMatches = statsDto.gameTitle().equals(gameTitle);
+      boolean modeMatches = statsDto.gameMode().equals(gameMode);
       boolean groupMatches = titleMatches && modeMatches;
       if (groupMatches) {
         matchingGroup = statsDto;

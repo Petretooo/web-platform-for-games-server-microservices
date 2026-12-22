@@ -241,12 +241,12 @@ class WireContractTest {
 
     RankingDto dto = RankingDto.fromRanking(ranking);
 
-    assertEquals(RANK_ID, dto.getId());
-    assertEquals(USER_ID, dto.getIdUserRank());
-    assertEquals(USERNAME, dto.getUsername());
-    assertEquals(RANK_SCORE, dto.getScore());
-    assertEquals(ANSWER_WORD, dto.getWord());
-    assertEquals(RANK_DATE, dto.getDate());
+    assertEquals(RANK_ID, dto.id());
+    assertEquals(USER_ID, dto.idUserRank());
+    assertEquals(USERNAME, dto.username());
+    assertEquals(RANK_SCORE, dto.score());
+    assertEquals(ANSWER_WORD, dto.word());
+    assertEquals(RANK_DATE, dto.date());
 
     String json = objectMapper.writeValueAsString(dto);
     JsonNode node = objectMapper.readTree(json);

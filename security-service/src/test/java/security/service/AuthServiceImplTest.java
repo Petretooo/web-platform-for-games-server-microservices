@@ -99,18 +99,11 @@ class AuthServiceImplTest {
   }
 
   private static LoginForm loginForm() {
-    LoginForm loginRequest = new LoginForm();
-    loginRequest.setUsername(USERNAME);
-    loginRequest.setPassword(PASSWORD);
-    return loginRequest;
+    return new LoginForm(USERNAME, PASSWORD);
   }
 
   private static SignUpForm signUpForm() {
-    SignUpForm signUpRequest = new SignUpForm();
-    signUpRequest.setUsername(USERNAME);
-    signUpRequest.setEmail(EMAIL);
-    signUpRequest.setPassword(PASSWORD);
-    return signUpRequest;
+    return new SignUpForm(USERNAME, EMAIL, Set.of(), PASSWORD);
   }
 
   @Test
@@ -130,10 +123,10 @@ class AuthServiceImplTest {
 
     JwtResponse jwtResponse = authService.authenticateUser(loginForm(), request, response);
 
-    assertThat(jwtResponse.getAccessToken()).isEqualTo(JWT);
-    assertThat(jwtResponse.getUserId()).isEqualTo(USER_ID);
-    assertThat(jwtResponse.getUsername()).isEqualTo(USERNAME);
-    assertThat(jwtResponse.getAuthorities().stream().map(GrantedAuthority::getAuthority))
+    assertThat(jwtResponse.accessToken()).isEqualTo(JWT);
+    assertThat(jwtResponse.userId()).isEqualTo(USER_ID);
+    assertThat(jwtResponse.username()).isEqualTo(USERNAME);
+    assertThat(jwtResponse.authorities().stream().map(GrantedAuthority::getAuthority))
         .containsExactly(ROLE_NAME);
 
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(authentication);

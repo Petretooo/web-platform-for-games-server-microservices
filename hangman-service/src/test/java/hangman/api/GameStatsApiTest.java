@@ -3,6 +3,7 @@ package hangman.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
+import hangman.dto.HangmanGameResponse;
 import hangman.model.HangmanGameStats;
 import hangman.service.gamestats.GameStatsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,9 +38,10 @@ class GameStatsApiTest {
     gameStats.setGameId(GAME_ID);
     when(gameStatsService.getGameStats(GAME_ID)).thenReturn(gameStats);
 
-    ResponseEntity<HangmanGameStats> response = gameStatsApi.getGameStats(GAME_ID);
+    ResponseEntity<HangmanGameResponse.HangmanGameStatsResponse> response =
+        gameStatsApi.getGameStats(GAME_ID);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
-    assertEquals(gameStats, response.getBody());
+    assertEquals(GAME_ID, response.getBody().gameId());
   }
 }

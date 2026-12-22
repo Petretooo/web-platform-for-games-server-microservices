@@ -1,5 +1,8 @@
 package hangman.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
@@ -9,8 +12,8 @@ import lombok.Data;
 public class GameRoomTryInfoDto {
 
   /** The id of the room the try belongs to. */
-  private String gameRoomId;
+  @NotBlank private String gameRoomId;
 
   /** The try that was made in the room. */
-  private GameRoomTryDto gameRoomTryDto;
+  @NotNull @Valid private GameRoomTryDto gameRoomTryDto;
 }

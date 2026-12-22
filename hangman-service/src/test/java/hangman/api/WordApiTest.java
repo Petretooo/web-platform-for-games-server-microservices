@@ -2,20 +2,17 @@ package hangman.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import hangman.dto.WordDto;
+import hangman.dto.WordResponse;
 import hangman.model.Word;
 import hangman.service.word.WordService;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -52,7 +49,7 @@ class WordApiTest {
   }
 
   @Test
-  void shouldGetPageWithSelfLinksAndPageCount() {
+  void shouldGetPageAsResponseDtosWithPageCount() {
 
     Word firstWord = new Word();
     firstWord.setWordId(FIRST_WORD_ID);
@@ -63,29 +60,20 @@ class WordApiTest {
     when(wordService.findByPage(PAGE)).thenReturn(List.of(firstWord, secondWord));
     when(wordService.numberPages()).thenReturn(PAGE_COUNT);
 
-    ResponseEntity<WordDto> response = wordApi.getPage(PAGE);
+    ResponseEntity<WordResponse.WordPageResponse> response = wordApi.getPage(PAGE);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
-    WordDto body = response.getBody();
+    WordResponse.WordPageResponse body = response.getBody();
     assertNotNull(body);
-    assertEquals(PAGE_COUNT, body.getPageCount());
-    assertEquals(EXPECTED_WORDS, body.getWords().size());
-
-    String expectedFirstHref = String.format(WordApi.URL_WORD_SELF_REF, FIRST_WORD_ID);
-    Optional<Link> firstSelfLink = firstWord.getLink(SELF_LINK_REL);
-    assertTrue(firstSelfLink.isPresent());
-    assertEquals(expectedFirstHref, firstSelfLink.get().getHref());
-
-    String expectedSecondHref = String.format(WordApi.URL_WORD_SELF_REF, SECOND_WORD_ID);
-    Optional<Link> secondSelfLink = secondWord.getLink(SELF_LINK_REL);
-    assertTrue(secondSelfLink.isPresent());
-    assertEquals(expectedSecondHref, secondSelfLink.get().getHref());
+    assertEquals(PAGE_COUNT, body.pageCount());
+    assertEquals(EXPECTED_WORDS, body.words().size());
+    assertEquals(FIRST_WORD_ID, body.words().get(0).wordId());
   }
 
   @Test
   void shouldDeleteWord() {
 
-    ResponseEntity<Word> response = wordApi.deleteWord(WORD_NAME);
+    ResponseEntity<WordResponse> response = wordApi.deleteWord(WORD_NAME);
 
     verify(wordService).deleteWord(WORD_NAME);
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
@@ -99,9 +87,10 @@ class WordApiTest {
     word.setLevelDifficulty(LEVEL);
     when(wordService.saveWord(WORD_NAME, LEVEL)).thenReturn(word);
 
-    ResponseEntity<Word> response = wordApi.createWord(PAGE, WORD_NAME, LEVEL);
+    ResponseEntity<WordResponse> response = wordApi.createWord(PAGE, WORD_NAME, LEVEL);
 
     assertEquals(HttpStatus.CREATED, response.getStatusCode());
-    assertEquals(word, response.getBody());
+    assertEquals(WORD_NAME, response.getBody().wordName());
+    assertEquals(LEVEL, response.getBody().levelDifficulty());
   }
 }

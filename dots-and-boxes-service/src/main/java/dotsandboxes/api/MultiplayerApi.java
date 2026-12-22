@@ -4,15 +4,20 @@ import dotsandboxes.dto.DotsAndBoxesPlayerDto;
 import dotsandboxes.dto.DotsAndBoxesResultDto;
 import dotsandboxes.dto.DotsAndBoxesTryDto;
 import dotsandboxes.dto.GameDetailsDto;
+import dotsandboxes.dto.GameResponse;
 import dotsandboxes.dto.GameRoomDotsAndBoxesDto;
 import dotsandboxes.kafka.GameRecordProducerService;
 import dotsandboxes.model.GameRoom;
 import dotsandboxes.service.gameroom.GameRoomService;
 import dotsandboxes.service.multiplayer.DotsAndBoxesMultiplayerService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  * closed and their boards are read. The handlers stay thin — the room and the multiplayer
  * services perform all the game logic.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/multiplayer/dotsandboxes")
 public class MultiplayerApi {
@@ -79,11 +85,11 @@ public class MultiplayerApi {
    * @return the active rooms
    */
   @GetMapping
-  public ResponseEntity<List<GameRoom>> getAllGameRoom() {
+  public ResponseEntity<List<GameResponse.GameRoomResponse>> getAllGameRoom() {
 
-    List<GameRoom> games = this.gameRoomService.getAllRooms();
-
-    return ResponseEntity.ok(games);
+    List<GameResponse.GameRoomResponse> rooms =
+        this.gameRoomService.getAllRooms().stream().map(GameResponse::fromRoom).toList();
+    return ResponseEntity.ok(rooms);
   }
 
   /**
@@ -93,11 +99,10 @@ public class MultiplayerApi {
    * @return the room with the given id
    */
   @GetMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoom> getGameRoom(@PathVariable String gameRoomId) {
+  public ResponseEntity<GameResponse.GameRoomResponse> getGameRoom(
+      @PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
-    GameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
-
-    return ResponseEntity.ok(room);
+    return ResponseEntity.ok(GameResponse.fromRoom(this.gameRoomService.getGameRoom(gameRoomId)));
   }
 
   /**
@@ -108,7 +113,8 @@ public class MultiplayerApi {
    * @return the created room
    */
   @PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoom> createGameRoom(@RequestBody GameRoomDotsAndBoxesDto dto) {
+  public ResponseEntity<GameResponse.GameRoomResponse> createGameRoom(
+      @Valid @RequestBody GameRoomDotsAndBoxesDto dto) {
 
     if (dto == null) {
       return ResponseEntity.badRequest().build();
@@ -118,7 +124,7 @@ public class MultiplayerApi {
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
-    return new ResponseEntity<>(room, HttpStatus.CREATED);
+    return new ResponseEntity<>(GameResponse.fromRoom(room), HttpStatus.CREATED);
   }
 
   /**
@@ -127,7 +133,7 @@ public class MultiplayerApi {
    * @param gameRoomId the id of the room to delete
    */
   @DeleteMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public void deleteGameRoom(@PathVariable String gameRoomId) {
+  public void deleteGameRoom(@PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
     this.gameRoomService.deleteGameRoom(gameRoomId);
   }
@@ -139,7 +145,8 @@ public class MultiplayerApi {
    * @return the board state of the room
    */
   @GetMapping(value = "/room/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameDetailsDto> getGameByRoom(@PathVariable String roomId) {
+  public ResponseEntity<GameDetailsDto> getGameByRoom(
+      @PathVariable @NotBlank @Size(max = 100) String roomId) {
 
     GameRoom room = this.gameRoomService.getGameRoom(roomId);
 
@@ -155,12 +162,13 @@ public class MultiplayerApi {
    * @return the room after the join
    */
   @PutMapping(value = "/join", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoom> joinGameRoom(@RequestBody DotsAndBoxesPlayerDto roomPlayerDto) {
+  public ResponseEntity<GameResponse.GameRoomResponse> joinGameRoom(
+      @Valid @RequestBody DotsAndBoxesPlayerDto roomPlayerDto) {
 
     this.gameRoomService.joinGameRoom(roomPlayerDto);
     GameRoom room = this.gameRoomService.getGameRoom(roomPlayerDto.getGameRoomId());
 
-    return new ResponseEntity<>(room, HttpStatus.OK);
+    return new ResponseEntity<>(GameResponse.fromRoom(room), HttpStatus.OK);
   }
 
   /**
@@ -170,12 +178,13 @@ public class MultiplayerApi {
    * @return the room after the leave
    */
   @PutMapping(value = "/leave", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoom> leaveGameRoom(@RequestBody DotsAndBoxesPlayerDto roomPlayerDto) {
+  public ResponseEntity<GameResponse.GameRoomResponse> leaveGameRoom(
+      @Valid @RequestBody DotsAndBoxesPlayerDto roomPlayerDto) {
 
     this.gameRoomService.leaveGameRoom(roomPlayerDto);
     GameRoom room = this.gameRoomService.getGameRoom(roomPlayerDto.getGameRoomId());
 
-    return new ResponseEntity<>(room, HttpStatus.OK);
+    return new ResponseEntity<>(GameResponse.fromRoom(room), HttpStatus.OK);
   }
 
   /**
@@ -187,7 +196,9 @@ public class MultiplayerApi {
   @GetMapping(
       value = "/gameroom/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public void updateGameRoom(@PathVariable String roomId, @PathVariable String username) {
+  public void updateGameRoom(
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     this.gameRoomService.updateGameRoom(roomId, username);
   }
@@ -199,7 +210,8 @@ public class MultiplayerApi {
    * @return the outcome of the checked move
    */
   @PostMapping(value = "/checkgame", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<DotsAndBoxesResultDto> checkGame(@RequestBody DotsAndBoxesTryDto tryDto) {
+  public ResponseEntity<DotsAndBoxesResultDto> checkGame(
+      @Valid @RequestBody DotsAndBoxesTryDto tryDto) {
 
     DotsAndBoxesResultDto dto =
         this.multiplayerService.checkGame(tryDto.getRoom(), tryDto.getMessage());

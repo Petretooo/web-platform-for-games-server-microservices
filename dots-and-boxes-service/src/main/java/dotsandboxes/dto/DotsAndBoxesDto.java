@@ -1,6 +1,8 @@
 package dotsandboxes.dto;
 
 import dotsandboxes.utils.GameRoomStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -17,15 +19,15 @@ public class DotsAndBoxesDto {
   /**
    * The id of the player sending the message.
    */
-  private String senderId;
+  @NotBlank private String senderId;
 
   /**
    * The edge move in the "A1-B2" format: the from-dot, the separator and the to-dot.
    */
-  private String message;
+  @NotBlank private String message;
 
   /**
    * The status carried by the room message.
    */
-  private GameRoomStatus status;
+  @NotNull private GameRoomStatus status;
 }

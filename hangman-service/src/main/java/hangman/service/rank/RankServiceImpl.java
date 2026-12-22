@@ -116,7 +116,7 @@ public class RankServiceImpl implements RankService {
     List<RankingDto> rankingDtos =
         ranks.stream()
             .map(RankingDto::fromRanking)
-            .sorted(Comparator.comparing(RankingDto::getScore).reversed())
+            .sorted(Comparator.comparing(RankingDto::score).reversed())
             .limit(TOP_LIST_SIZE)
             .collect(Collectors.toList());
 

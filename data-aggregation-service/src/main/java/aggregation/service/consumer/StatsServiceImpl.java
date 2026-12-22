@@ -65,7 +65,7 @@ public class StatsServiceImpl implements StatsService {
   private List<StatsDto> calculatePopularity(List<StatsDto> retrievedStats) {
 
     Map<String, List<StatsDto>> groupedByTitle =
-        retrievedStats.stream().collect(Collectors.groupingBy(StatsDto::getGameTitle));
+        retrievedStats.stream().collect(Collectors.groupingBy(StatsDto::gameTitle));
 
     List<StatsDto> calculatedStats = new ArrayList<>();
     groupedByTitle.forEach(
@@ -76,7 +76,7 @@ public class StatsServiceImpl implements StatsService {
   private void calculateStatsForMode(List<StatsDto> titleStats, List<StatsDto> calculatedStats) {
 
     Map<String, List<StatsDto>> groupedByMode =
-        titleStats.stream().collect(Collectors.groupingBy(StatsDto::getGameMode));
+        titleStats.stream().collect(Collectors.groupingBy(StatsDto::gameMode));
     groupedByMode.forEach((mode, modeStats) -> sumPopularity(modeStats, calculatedStats));
   }
 
@@ -85,20 +85,14 @@ public class StatsServiceImpl implements StatsService {
       return;
     }
 
-    int popularitySum =
-        modeStats.stream().map(StatsDto::getPopularityCounter).reduce(0, Integer::sum);
+    int popularitySum = modeStats.stream().map(StatsDto::popularityCounter).reduce(0, Integer::sum);
 
     StatsDto firstStats = modeStats.getFirst();
-    firstStats.setPopularityCounter(popularitySum);
-    calculatedStats.add(firstStats);
+    calculatedStats.add(new StatsDto(firstStats.gameTitle(), firstStats.gameMode(), popularitySum));
   }
 
   private StatsDto mapToStatsDto(Stats stats) {
 
-    StatsDto dto = new StatsDto();
-    dto.setGameTitle(stats.getGameTitle());
-    dto.setGameMode(stats.getGameMode());
-    dto.setPopularityCounter(stats.getPopularityCounter());
-    return dto;
+    return StatsDto.from(stats);
   }
 }

@@ -102,23 +102,6 @@ class WireContractTest {
   }
 
   @Test
-  void testJwtResponseSettersOverrideTheIssuedValues() {
-
-    JwtResponse jwtResponse =
-        new JwtResponse(JWT, USER_ID, USERNAME, List.of(new SimpleGrantedAuthority(ROLE_NAME)));
-
-    jwtResponse.setAccessToken(OTHER_TOKEN);
-    jwtResponse.setTokenType(OTHER_TOKEN_TYPE);
-    jwtResponse.setUserId(OTHER_USER_ID);
-    jwtResponse.setUsername(OTHER_USERNAME);
-
-    assertThat(jwtResponse.getAccessToken()).isEqualTo(OTHER_TOKEN);
-    assertThat(jwtResponse.getTokenType()).isEqualTo(OTHER_TOKEN_TYPE);
-    assertThat(jwtResponse.getUserId()).isEqualTo(OTHER_USER_ID);
-    assertThat(jwtResponse.getUsername()).isEqualTo(OTHER_USERNAME);
-  }
-
-  @Test
   void testResponseMessageCarriesTheSingleMessageKey() throws Exception {
 
     String json = objectMapper.writeValueAsString(new ResponseMessage(MESSAGE));
@@ -129,33 +112,27 @@ class WireContractTest {
   @Test
   void testLoginFormRoundTrips() throws Exception {
 
-    LoginForm loginForm = new LoginForm();
-    loginForm.setUsername(USERNAME);
-    loginForm.setPassword(PASSWORD);
+    LoginForm loginForm = new LoginForm(USERNAME, PASSWORD);
 
     String json = objectMapper.writeValueAsString(loginForm);
     LoginForm parsed = objectMapper.readValue(json, LoginForm.class);
 
-    assertThat(parsed.getUsername()).isEqualTo(USERNAME);
-    assertThat(parsed.getPassword()).isEqualTo(PASSWORD);
+    assertThat(parsed.username()).isEqualTo(USERNAME);
+    assertThat(parsed.password()).isEqualTo(PASSWORD);
   }
 
   @Test
   void testSignUpFormRoundTrips() throws Exception {
 
-    SignUpForm signUpForm = new SignUpForm();
-    signUpForm.setUsername(USERNAME);
-    signUpForm.setEmail(EMAIL);
-    signUpForm.setPassword(PASSWORD);
-    signUpForm.setRole(Set.of(ROLE_NAME));
+    SignUpForm signUpForm = new SignUpForm(USERNAME, EMAIL, Set.of(ROLE_NAME), PASSWORD);
 
     String json = objectMapper.writeValueAsString(signUpForm);
     SignUpForm parsed = objectMapper.readValue(json, SignUpForm.class);
 
-    assertThat(parsed.getUsername()).isEqualTo(USERNAME);
-    assertThat(parsed.getEmail()).isEqualTo(EMAIL);
-    assertThat(parsed.getPassword()).isEqualTo(PASSWORD);
-    assertThat(parsed.getRole()).containsExactly(ROLE_NAME);
+    assertThat(parsed.username()).isEqualTo(USERNAME);
+    assertThat(parsed.email()).isEqualTo(EMAIL);
+    assertThat(parsed.password()).isEqualTo(PASSWORD);
+    assertThat(parsed.role()).containsExactly(ROLE_NAME);
   }
 
   @Test

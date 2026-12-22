@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import tictactoe.dto.GameRoomTicTacToeDto;
 import tictactoe.dto.TicTacToeDto;
+import tictactoe.dto.TicTacToeGameResponse;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.TicTacToeResultDto;
 import tictactoe.dto.TicTacToeTryDto;
@@ -52,11 +53,12 @@ class MultiplayerTicTacToeApiTest {
     List<TicTacToeGameRoom> rooms = List.of(new TicTacToeGameRoom());
     when(gameRoomService.getAllRooms()).thenReturn(rooms);
 
-    ResponseEntity<List<TicTacToeGameRoom>> response = controller.getAllGameRoom();
+    ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> response =
+        controller.getAllGameRoom();
 
     verify(gameRoomService).getAllRooms();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(rooms);
+    assertThat(response.getBody()).hasSize(1);
   }
 
   @Test
@@ -65,11 +67,12 @@ class MultiplayerTicTacToeApiTest {
     TicTacToeGameRoom room = new TicTacToeGameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(room);
 
-    ResponseEntity<TicTacToeGameRoom> response = controller.getGameRoom(ROOM_ID);
+    ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
+        controller.getGameRoom(ROOM_ID);
 
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(room);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
@@ -80,19 +83,21 @@ class MultiplayerTicTacToeApiTest {
     TicTacToeGameRoom createdRoom = new TicTacToeGameRoom();
     when(gameRoomService.createTicTacToeGameRoom(ROOM_NAME)).thenReturn(createdRoom);
 
-    ResponseEntity<TicTacToeGameRoom> response = controller.createGameRoomTicTacToe(dto);
+    ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
+        controller.createGameRoomTicTacToe(dto);
 
     verify(gameRoomService).createTicTacToeGameRoom(ROOM_NAME);
     verify(gameRecordProducerService)
         .sendGameRecord(MultiplayerTicTacToeApi.CREATE_GAME_ROOM_ENDPOINT);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(response.getBody()).isSameAs(createdRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
   void testCreateGameRoomWithEmptyBodyPublishesNothing() {
 
-    ResponseEntity<TicTacToeGameRoom> response = controller.createGameRoomTicTacToe(null);
+    ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
+        controller.createGameRoomTicTacToe(null);
 
     verifyNoInteractions(gameRoomService, gameRecordProducerService);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -115,11 +120,11 @@ class MultiplayerTicTacToeApiTest {
     room.setGame(game);
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(room);
 
-    ResponseEntity<TicTacToeGame> response = controller.getGameByRoom(ROOM_ID);
+    ResponseEntity<TicTacToeGameResponse> response = controller.getGameByRoom(ROOM_ID);
 
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(game);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
@@ -130,12 +135,13 @@ class MultiplayerTicTacToeApiTest {
     TicTacToeGameRoom updatedRoom = new TicTacToeGameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
 
-    ResponseEntity<TicTacToeGameRoom> response = controller.joinGameRoom(roomPlayerDto);
+    ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
+        controller.joinGameRoom(roomPlayerDto);
 
     verify(gameRoomService).joinGameRoom(roomPlayerDto);
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(updatedRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test
@@ -146,12 +152,13 @@ class MultiplayerTicTacToeApiTest {
     TicTacToeGameRoom updatedRoom = new TicTacToeGameRoom();
     when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
 
-    ResponseEntity<TicTacToeGameRoom> response = controller.leaveGameRoom(roomPlayerDto);
+    ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
+        controller.leaveGameRoom(roomPlayerDto);
 
     verify(gameRoomService).leaveGameRoom(roomPlayerDto);
     verify(gameRoomService).getGameRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(updatedRoom);
+    assertThat(response.getBody()).isNotNull();
   }
 
   @Test

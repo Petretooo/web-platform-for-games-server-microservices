@@ -1,5 +1,8 @@
 package tictactoe.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,20 +21,22 @@ public class TicTacToeDto {
   /**
    * The user that played the move.
    */
-  private String senderId;
+  @NotBlank private String senderId;
 
   /**
    * The square played, formatted as a single digit 0-8.
    */
-  private String message;
+  @NotBlank private String message;
 
   /**
    * The client-relayed board; never trusted, the server keeps the authoritative board.
    */
+  @NotNull
+  @Size(max = 9)
   private List<String> squares;
 
   /**
    * The room status the move was sent under.
    */
-  private GameRoomStatus status;
+  @NotNull private GameRoomStatus status;
 }

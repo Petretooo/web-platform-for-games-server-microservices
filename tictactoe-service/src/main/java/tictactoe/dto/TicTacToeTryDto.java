@@ -1,5 +1,7 @@
 package tictactoe.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import tictactoe.model.TicTacToeGameRoom;
@@ -14,10 +16,10 @@ public class TicTacToeTryDto {
   /**
    * The room the move was played in; only its id is trusted.
    */
-  private TicTacToeGameRoom room;
+  @NotNull private TicTacToeGameRoom room;
 
   /**
    * The move message relayed by the room client.
    */
-  private TicTacToeDto message;
+  @NotNull @Valid private TicTacToeDto message;
 }

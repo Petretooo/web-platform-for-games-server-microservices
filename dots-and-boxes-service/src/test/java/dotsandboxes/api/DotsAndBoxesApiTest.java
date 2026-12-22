@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dotsandboxes.dto.GameResponse;
 import dotsandboxes.model.Game;
 import dotsandboxes.service.game.GameService;
 import java.util.List;
@@ -32,13 +33,14 @@ class DotsAndBoxesApiTest {
   void testGetGameDelegatesToTheService() {
 
     Game game = new Game();
+    game.setId(GAME_ID);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
-    ResponseEntity<Game> response = controller.getGame(GAME_ID);
+    ResponseEntity<GameResponse> response = controller.getGame(GAME_ID);
 
     verify(gameService).getGame(GAME_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(game);
+    assertThat(response.getBody().id()).isEqualTo(GAME_ID);
   }
 
   @Test
@@ -61,10 +63,10 @@ class DotsAndBoxesApiTest {
     List<Game> games = List.of(new Game());
     when(gameService.getAllGames()).thenReturn(games);
 
-    ResponseEntity<List<Game>> response = controller.getRunningGames();
+    ResponseEntity<List<GameResponse>> response = controller.getRunningGames();
 
     verify(gameService).getAllGames();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(games);
+    assertThat(response.getBody()).hasSize(1);
   }
 }

@@ -1,9 +1,13 @@
 package tictactoe.api;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,11 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tictactoe.dto.GameRoomTicTacToeDto;
 import tictactoe.dto.TicTacToeDto;
+import tictactoe.dto.TicTacToeGameResponse;
 import tictactoe.dto.TicTacToePlayerDto;
 import tictactoe.dto.TicTacToeResultDto;
 import tictactoe.dto.TicTacToeTryDto;
 import tictactoe.kafka.GameRecordProducerService;
-import tictactoe.model.TicTacToeGame;
 import tictactoe.model.TicTacToeGameRoom;
 import tictactoe.service.gameroom.TicTacToeGameRoomService;
 import tictactoe.service.multiplayer.TicTacToeMultiplayerService;
@@ -28,6 +32,7 @@ import tictactoe.service.multiplayer.TicTacToeMultiplayerService;
  * closed and their games checked. The handlers stay thin — the room and the multiplayer services
  * perform all the game logic.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/multiplayer/tictactoe")
 public class MultiplayerTicTacToeApi {
@@ -83,10 +88,11 @@ public class MultiplayerTicTacToeApi {
    * @return the list of active rooms
    */
   @GetMapping
-  public ResponseEntity<List<TicTacToeGameRoom>> getAllGameRoom() {
+  public ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> getAllGameRoom() {
 
-    List<TicTacToeGameRoom> games = gameRoomService.getAllRooms();
-    return ResponseEntity.ok(games);
+    List<TicTacToeGameResponse.TicTacToeGameRoomResponse> rooms =
+        gameRoomService.getAllRooms().stream().map(TicTacToeGameResponse::fromRoom).toList();
+    return ResponseEntity.ok(rooms);
   }
 
   /**
@@ -96,10 +102,11 @@ public class MultiplayerTicTacToeApi {
    * @return the room with the given id
    */
   @GetMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeGameRoom> getGameRoom(@PathVariable String gameRoomId) {
+  public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> getGameRoom(
+      @PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
-    TicTacToeGameRoom room = gameRoomService.getGameRoom(gameRoomId);
-    return ResponseEntity.ok(room);
+    return ResponseEntity.ok(
+        TicTacToeGameResponse.fromRoom(gameRoomService.getGameRoom(gameRoomId)));
   }
 
   /**
@@ -110,8 +117,8 @@ public class MultiplayerTicTacToeApi {
    * @return the created room
    */
   @PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeGameRoom> createGameRoomTicTacToe(
-      @RequestBody GameRoomTicTacToeDto dto) {
+  public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> createGameRoomTicTacToe(
+      @Valid @RequestBody GameRoomTicTacToeDto dto) {
 
     if (dto == null) {
       return ResponseEntity.badRequest().build();
@@ -121,7 +128,7 @@ public class MultiplayerTicTacToeApi {
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
-    return new ResponseEntity<>(room, HttpStatus.CREATED);
+    return new ResponseEntity<>(TicTacToeGameResponse.fromRoom(room), HttpStatus.CREATED);
   }
 
   /**
@@ -130,7 +137,7 @@ public class MultiplayerTicTacToeApi {
    * @param gameRoomId the id of the room to delete
    */
   @DeleteMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public void deleteGameRoom(@PathVariable String gameRoomId) {
+  public void deleteGameRoom(@PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
     gameRoomService.deleteGameRoom(gameRoomId);
   }
@@ -142,11 +149,11 @@ public class MultiplayerTicTacToeApi {
    * @return the game of the given room
    */
   @GetMapping(value = "/room/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeGame> getGameByRoom(@PathVariable String roomId) {
+  public ResponseEntity<TicTacToeGameResponse> getGameByRoom(
+      @PathVariable @NotBlank @Size(max = 100) String roomId) {
 
     TicTacToeGameRoom room = gameRoomService.getGameRoom(roomId);
-    TicTacToeGame game = room.getGame();
-    return ResponseEntity.ok(game);
+    return ResponseEntity.ok(TicTacToeGameResponse.from(room.getGame()));
   }
 
   /**
@@ -156,13 +163,13 @@ public class MultiplayerTicTacToeApi {
    * @return the updated room
    */
   @PutMapping(value = "/join", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeGameRoom> joinGameRoom(
-      @RequestBody TicTacToePlayerDto roomPlayerDto) {
+  public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> joinGameRoom(
+      @Valid @RequestBody TicTacToePlayerDto roomPlayerDto) {
 
     gameRoomService.joinGameRoom(roomPlayerDto);
 
     TicTacToeGameRoom room = gameRoomService.getGameRoom(roomPlayerDto.getGameRoomId());
-    return ResponseEntity.ok(room);
+    return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(room));
   }
 
   /**
@@ -172,13 +179,13 @@ public class MultiplayerTicTacToeApi {
    * @return the updated room
    */
   @PutMapping(value = "/leave", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeGameRoom> leaveGameRoom(
-      @RequestBody TicTacToePlayerDto roomPlayerDto) {
+  public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> leaveGameRoom(
+      @Valid @RequestBody TicTacToePlayerDto roomPlayerDto) {
 
     gameRoomService.leaveGameRoom(roomPlayerDto);
 
     TicTacToeGameRoom room = gameRoomService.getGameRoom(roomPlayerDto.getGameRoomId());
-    return ResponseEntity.ok(room);
+    return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(room));
   }
 
   /**
@@ -190,7 +197,9 @@ public class MultiplayerTicTacToeApi {
   @GetMapping(
       value = "/gameroom/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public void updateGameRoom(@PathVariable String roomId, @PathVariable String username) {
+  public void updateGameRoom(
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     gameRoomService.updateGameRoom(roomId, username);
   }
@@ -202,7 +211,7 @@ public class MultiplayerTicTacToeApi {
    * @return the result of the checked move
    */
   @PostMapping(value = "/checkgame", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<TicTacToeResultDto> checkGame(@RequestBody TicTacToeTryDto tryDto) {
+  public ResponseEntity<TicTacToeResultDto> checkGame(@Valid @RequestBody TicTacToeTryDto tryDto) {
 
     TicTacToeGameRoom room = tryDto.getRoom();
     TicTacToeDto message = tryDto.getMessage();

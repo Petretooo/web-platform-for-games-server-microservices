@@ -1,13 +1,16 @@
 package hangman.api;
 
-import hangman.dto.WordDto;
+import hangman.dto.WordResponse;
 import hangman.model.Word;
 import hangman.service.word.WordService;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
-import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,15 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
  * The REST surface over the hangman word pool: pages of words are listed, words are created and
  * deleted. The handler stays thin — the word service performs all the logic.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/words")
 public class WordApi {
-
-  /**
-   * The self-link template added to every word of a page. Hardcoded localhost URL kept
-   * byte-identical (reported).
-   */
-  static final String URL_WORD_SELF_REF = "http://localhost:8080/hangman/api/v1/words/%s";
 
   /**
    * The service managing the word pool.
@@ -52,16 +50,11 @@ public class WordApi {
    * @return the words of the page and the page count
    */
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<WordDto> getPage(@RequestParam int page) {
+  public ResponseEntity<WordResponse.WordPageResponse> getPage(@RequestParam @Min(1) int page) {
 
-    List<Word> words = wordService.findByPage(page);
-    words.forEach(word ->
-        word.add(Link.of(String.format(URL_WORD_SELF_REF, word.getWordId())).withSelfRel()));
-
-    WordDto bean = new WordDto();
-    bean.setPageCount(wordService.numberPages());
-    bean.setWords(words);
-    return ResponseEntity.ok(bean);
+    List<WordResponse> words =
+        wordService.findByPage(page).stream().map(WordResponse::from).toList();
+    return ResponseEntity.ok(new WordResponse.WordPageResponse(words, wordService.numberPages()));
   }
 
   /**
@@ -71,7 +64,8 @@ public class WordApi {
    * @return an empty no-content response
    */
   @DeleteMapping(value = "/{word}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Word> deleteWord(@PathVariable("word") String word) {
+  public ResponseEntity<WordResponse> deleteWord(
+      @PathVariable("word") @NotBlank @Size(max = 100) String word) {
 
     wordService.deleteWord(word);
     return ResponseEntity.noContent().build();
@@ -86,10 +80,12 @@ public class WordApi {
    * @return the created word
    */
   @PostMapping
-  public ResponseEntity<Word> createWord(
-      @RequestParam int page, @RequestParam String wordName, @RequestParam int level) {
+  public ResponseEntity<WordResponse> createWord(
+      @RequestParam @Min(1) int page,
+      @RequestParam @NotBlank @Size(max = 100) String wordName,
+      @RequestParam @Min(1) int level) {
 
     Word word = wordService.saveWord(wordName, level);
-    return new ResponseEntity<>(word, HttpStatus.CREATED);
+    return new ResponseEntity<>(WordResponse.from(word), HttpStatus.CREATED);
   }
 }

@@ -8,16 +8,19 @@ import hangman.dto.GameRoomPlayerDto;
 import hangman.dto.GameRoomResultsDto;
 import hangman.dto.GameRoomTryDto;
 import hangman.dto.GameRoomTryInfoDto;
+import hangman.dto.HangmanGameResponse;
 import hangman.dto.RoomUserDto;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
-import hangman.model.HangmanGame;
 import hangman.model.HangmanGameRoom;
 import hangman.service.game.HangmanGameService;
 import hangman.service.gameroom.HangmanGameRoomService;
 import hangman.service.multiplayer.HangmanMultiplayerService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -25,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,6 +50,7 @@ import platform.common.security.AuthenticatedUser;
  * slot inside the room — extracted here into {@link #fetchUserByName(String)} and
  * {@link #findRoomPlayer(GameRoomInfoDto, String)}.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/multiplayer/hangman")
 @RequiredArgsConstructor
@@ -111,7 +116,8 @@ public class MultiplayerHangmanApi {
    * @return the room with the given id
    */
   @GetMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoomInfoDto> getGameRoom(@PathVariable String gameRoomId) {
+  public ResponseEntity<GameRoomInfoDto> getGameRoom(
+      @PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
     GameRoomInfoDto info = this.gameRoomService.getGameRoomInfo(gameRoomId);
 
@@ -127,7 +133,7 @@ public class MultiplayerHangmanApi {
    */
   @PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> createGameRoomHangman(
-      @RequestBody GameRoomHangmanDto dto) {
+      @Valid @RequestBody GameRoomHangmanDto dto) {
 
     // GAME-08: no payload means no room and no success event.
     if (dto == null) {
@@ -148,7 +154,7 @@ public class MultiplayerHangmanApi {
    * @param gameRoomId the id of the room to delete
    */
   @DeleteMapping(value = "/{gameRoomId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public void deleteGameRoom(@PathVariable String gameRoomId) {
+  public void deleteGameRoom(@PathVariable @NotBlank @Size(max = 100) String gameRoomId) {
 
     this.gameRoomService.deleteGameRoom(gameRoomId);
   }
@@ -163,8 +169,9 @@ public class MultiplayerHangmanApi {
   @GetMapping(
       value = "/room/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<HangmanGame> getGameByRoom(
-      @PathVariable String roomId, @PathVariable String username) {
+  public ResponseEntity<HangmanGameResponse> getGameByRoom(
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     // SEC-01: the actor is the verified principal, never the path username.
     AuthenticatedUser.requireUsernameEquals(username);
@@ -178,7 +185,7 @@ public class MultiplayerHangmanApi {
     String userId = user.getUserId();
     RoomUserDto userDto = requireRoomPlayer(infoDto, userId);
 
-    return ResponseEntity.ok(userDto.getGameInfo());
+    return ResponseEntity.ok(HangmanGameResponse.from(userDto.getGameInfo()));
   }
 
   /**
@@ -192,7 +199,8 @@ public class MultiplayerHangmanApi {
       value = "/room/letters/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<String>> getGameUsedLetters(
-      @PathVariable String roomId, @PathVariable String username) {
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     // SEC-01: the actor is the verified principal, never the path username.
     AuthenticatedUser.requireUsernameEquals(username);
@@ -222,9 +230,9 @@ public class MultiplayerHangmanApi {
       value = "/room/try/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public void makeTry(
-      @PathVariable String roomId,
-      @PathVariable String username,
-      @RequestParam("letter") String letter) {
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username,
+      @RequestParam("letter") @NotBlank @Size(max = 1) String letter) {
 
     // SEC-01: the actor is the verified principal, never the path username.
     AuthenticatedUser.requireUsernameEquals(username);
@@ -252,7 +260,8 @@ public class MultiplayerHangmanApi {
       value = "/room/alphabet/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<Character>> getGameRoomAlphabet(
-      @PathVariable String roomId, @PathVariable String username) {
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @PathVariable @NotBlank @Size(max = 20) String username) {
 
     // SEC-01: the actor is the verified principal, never the path username.
     AuthenticatedUser.requireUsernameEquals(username);
@@ -277,7 +286,7 @@ public class MultiplayerHangmanApi {
    */
   @PutMapping(value = "/join", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> joinGameRoom(
-      @RequestBody GameRoomPlayerDto roomPlayerDto) {
+      @Valid @RequestBody GameRoomPlayerDto roomPlayerDto) {
 
     this.gameRoomService.joinGameRoom(roomPlayerDto);
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
@@ -293,7 +302,7 @@ public class MultiplayerHangmanApi {
    */
   @PutMapping(value = "/leave", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> leaveGameRoom(
-      @RequestBody GameRoomPlayerDto roomPlayerDto) {
+      @Valid @RequestBody GameRoomPlayerDto roomPlayerDto) {
 
     this.gameRoomService.leaveGameRoom(roomPlayerDto);
     GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomPlayerDto.getGameRoomId());
@@ -308,7 +317,8 @@ public class MultiplayerHangmanApi {
    * @return the match result
    */
   @PostMapping(value = "/check/game")
-  public ResponseEntity<GameRoomResultsDto> checkGameRoom(@RequestBody GameRoomDto gameRoomDto) {
+  public ResponseEntity<GameRoomResultsDto> checkGameRoom(
+      @Valid @RequestBody GameRoomDto gameRoomDto) {
 
     GameRoomInfoDto gameRoomInfoDto = gameRoomDto.getGameRoomInfoDto();
     GameRoomTryDto gameRoomTryDto = gameRoomDto.getGameRoomTryDto();
@@ -327,7 +337,7 @@ public class MultiplayerHangmanApi {
    */
   @PostMapping(value = "/make/try")
   public ResponseEntity<GameRoomInfoDto> makeTryGame(
-      @RequestBody GameRoomTryInfoDto gameRoomTryInfoDto) {
+      @Valid @RequestBody GameRoomTryInfoDto gameRoomTryInfoDto) {
 
     String gameRoomId = gameRoomTryInfoDto.getGameRoomId();
     GameRoomTryDto gameRoomTryDto = gameRoomTryInfoDto.getGameRoomTryDto();

@@ -1,47 +1,24 @@
 package userserivice.dto;
 
 import java.util.Set;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 import userserivice.model.Role;
 import userserivice.model.User;
 
 /**
- * INTERNAL transport object carrying the user INCLUDING the password hash, so security-service can
- * run BCrypt authentication against it. Only served on /api/v1/users/internal/** which the
- * api-gateway blocks from outside; all service-to-service calls reach it via Eureka
- * (http://user-service/...).
+ * INTERNAL transport object carrying the user INCLUDING the password
+ * hash, so security-service can run BCrypt authentication against it.
+ * Immutable (API-01). Only served on
+ * {@code /api/v1/users/internal/**}, which the api-gateway blocks from
+ * outside; all service-to-service calls reach it via Eureka.
+ *
+ * @param userId generated UUID identifying the account
+ * @param username unique login name
+ * @param email unique email address
+ * @param password BCrypt password hash the authentication runs against
+ * @param roles roles granted to the account
  */
-@Getter
-@Setter
-@NoArgsConstructor
-public class UserCredentialsDto {
-
-  /**
-   * Generated UUID identifying the account.
-   */
-  private String userId;
-
-  /**
-   * Unique login name.
-   */
-  private String username;
-
-  /**
-   * Unique email address.
-   */
-  private String email;
-
-  /**
-   * BCrypt password hash the authentication runs against.
-   */
-  private String password;
-
-  /**
-   * Roles granted to the account.
-   */
-  private Set<Role> roles;
+public record UserCredentialsDto(
+    String userId, String username, String email, String password, Set<Role> roles) {
 
   /**
    * Maps a persisted user to the internal credentials dto.
@@ -51,12 +28,7 @@ public class UserCredentialsDto {
    */
   public static UserCredentialsDto from(User user) {
 
-    UserCredentialsDto dto = new UserCredentialsDto();
-    dto.setUserId(user.getUserId());
-    dto.setUsername(user.getUsername());
-    dto.setEmail(user.getEmail());
-    dto.setPassword(user.getPassword());
-    dto.setRoles(user.getRoles());
-    return dto;
+    return new UserCredentialsDto(
+        user.getUserId(), user.getUsername(), user.getEmail(), user.getPassword(), user.getRoles());
   }
 }

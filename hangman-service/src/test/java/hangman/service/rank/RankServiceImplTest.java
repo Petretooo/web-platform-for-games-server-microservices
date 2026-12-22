@@ -174,8 +174,8 @@ class RankServiceImplTest {
     assertNotNull(result);
     assertNotNull(result.getDtoList());
     assertEquals(TWO, result.getDtoList().size());
-    assertEquals(FIRST_USER, result.getDtoList().get(0).getUsername());
-    assertEquals(SECOND_USER, result.getDtoList().get(1).getUsername());
+    assertEquals(FIRST_USER, result.getDtoList().get(0).username());
+    assertEquals(SECOND_USER, result.getDtoList().get(1).username());
   }
 
   @Test
@@ -198,8 +198,8 @@ class RankServiceImplTest {
     assertNotNull(result);
     assertNotNull(result.getDtoList());
     assertEquals(TWO, result.getDtoList().size());
-    assertEquals(HIGH_SCORE, result.getDtoList().get(0).getScore());
-    assertEquals(SECOND_USER_ID, result.getDtoList().get(0).getIdUserRank());
+    assertEquals(HIGH_SCORE, result.getDtoList().get(0).score());
+    assertEquals(SECOND_USER_ID, result.getDtoList().get(0).idUserRank());
   }
 
   private Ranking ranking(String userId, int score) {

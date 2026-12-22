@@ -1,40 +1,23 @@
 package hangman.dto;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import hangman.model.Ranking;
 import java.time.LocalDate;
-import lombok.Getter;
-import lombok.Setter;
 
 /**
- * One row of the hangman leaderboard as sent to clients. The full {@link User} object is
- * {@code @JsonIgnore}-d (only its username travels on the wire) and the row is built from a
- * persisted {@link Ranking} through the {@link #fromRanking} factory.
+ * One row of the hangman leaderboard as sent to clients (API-01).
+ * Immutable; only the username travels on the wire — the full user
+ * object is never serialized. Built from a persisted {@link Ranking}
+ * through the {@link #fromRanking} factory.
+ *
+ * @param id the database identifier of the rank entry
+ * @param idUserRank the id of the user the rank entry belongs to
+ * @param username the username of the ranked user
+ * @param word the word the user solved to earn the score
+ * @param score the score the user earned
+ * @param date the date the score was earned
  */
-@Getter
-@Setter
-public class RankingDto {
-
-  /** The database identifier of the rank entry. */
-  private String id;
-
-  /** The id of the user the rank entry belongs to. */
-  private String idUserRank;
-
-  /** The user behind the rank entry; never serialized, only the username travels. */
-  @JsonIgnore private User user;
-
-  /** The username of the ranked user. */
-  private String username;
-
-  /** The word the user solved to earn the score. */
-  private String word;
-
-  /** The score the user earned. */
-  private int score;
-
-  /** The date the score was earned. */
-  private LocalDate date;
+public record RankingDto(
+    String id, String idUserRank, String username, String word, int score, LocalDate date) {
 
   /**
    * Builds the wire row from a persisted ranking, copying the username of its user.
@@ -43,14 +26,13 @@ public class RankingDto {
    * @return the leaderboard row for the ranking
    */
   public static RankingDto fromRanking(Ranking rank) {
-    RankingDto dto = new RankingDto();
-    dto.setId(rank.getId());
-    dto.setIdUserRank(rank.getIdUserRank());
-    dto.setUsername(rank.getUser().getUsername());
-    dto.setUser(rank.getUser());
-    dto.setScore(rank.getScore());
-    dto.setWord(rank.getWord());
-    dto.setDate(rank.getDate());
-    return dto;
+
+    return new RankingDto(
+        rank.getId(),
+        rank.getIdUserRank(),
+        rank.getUser().getUsername(),
+        rank.getWord(),
+        rank.getScore(),
+        rank.getDate());
   }
 }

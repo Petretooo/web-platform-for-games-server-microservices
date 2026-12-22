@@ -68,7 +68,7 @@ public class AuthServiceImpl implements AuthService {
     Authentication authentication =
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(
-                loginRequest.getUsername(), loginRequest.getPassword()));
+                loginRequest.username(), loginRequest.password()));
 
     SecurityContext context = SecurityContextHolder.getContext();
     context.setAuthentication(authentication);
@@ -92,7 +92,7 @@ public class AuthServiceImpl implements AuthService {
   @Override
   public SignUpOutcome registerUser(SignUpForm signUpRequest) {
 
-    User existingUser = lookupUser(signUpRequest.getUsername());
+    User existingUser = lookupUser(signUpRequest.username());
 
     boolean usernameFree = existingUser == null;
     if (!usernameFree) {
@@ -101,9 +101,9 @@ public class AuthServiceImpl implements AuthService {
 
     User newUser =
         new User(
-            signUpRequest.getUsername(),
-            signUpRequest.getEmail(),
-            encoder.encode(signUpRequest.getPassword()));
+            signUpRequest.username(),
+            signUpRequest.email(),
+            encoder.encode(signUpRequest.password()));
 
     Set<Role> roles = new HashSet<>();
     Role defaultRole = new Role(RoleEnum.ROLE_USER);

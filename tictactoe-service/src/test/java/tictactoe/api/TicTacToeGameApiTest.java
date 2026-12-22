@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import tictactoe.dto.TicTacToeGameResponse;
 import tictactoe.model.TicTacToeGame;
 import tictactoe.service.game.TicTacToeGameService;
 
@@ -32,13 +33,14 @@ class TicTacToeGameApiTest {
   void testGetGameDelegatesToTheService() {
 
     TicTacToeGame game = new TicTacToeGame();
+    game.setId(GAME_ID);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
-    ResponseEntity<TicTacToeGame> response = controller.getGame(GAME_ID);
+    ResponseEntity<TicTacToeGameResponse> response = controller.getGame(GAME_ID);
 
     verify(gameService).getGame(GAME_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(game);
+    assertThat(response.getBody().id()).isEqualTo(GAME_ID);
   }
 
   @Test
@@ -61,10 +63,10 @@ class TicTacToeGameApiTest {
     List<TicTacToeGame> games = List.of(new TicTacToeGame());
     when(gameService.getAllGames()).thenReturn(games);
 
-    ResponseEntity<List<TicTacToeGame>> response = controller.getRunningGames();
+    ResponseEntity<List<TicTacToeGameResponse>> response = controller.getRunningGames();
 
     verify(gameService).getAllGames();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isSameAs(games);
+    assertThat(response.getBody()).hasSize(1);
   }
 }

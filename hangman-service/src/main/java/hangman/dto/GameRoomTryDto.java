@@ -1,6 +1,9 @@
 package hangman.dto;
 
 import hangman.util.GameRoomStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,17 +22,19 @@ import lombok.ToString;
 public class GameRoomTryDto {
 
   /** The id of the user who sent the message. */
-  private String userId;
+  @NotBlank private String userId;
 
   /** The display name of the sender. */
   private String senderName;
 
   /** The message content: the letter tried for a try message. */
+  @NotBlank
+  @Size(max = 1)
   private String message;
 
   /** The date the message was sent. */
   private String date;
 
   /** The kind of message (join, try or leave). */
-  private GameRoomStatus status;
+  @NotNull private GameRoomStatus status;
 }

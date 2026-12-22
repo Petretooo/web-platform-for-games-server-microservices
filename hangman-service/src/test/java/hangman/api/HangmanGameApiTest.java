@@ -3,13 +3,13 @@ package hangman.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import hangman.client.UserServiceClient;
+import hangman.dto.HangmanGameResponse;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
 import hangman.model.HangmanGame;
@@ -22,12 +22,11 @@ import hangman.service.userstats.UserStatsService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.hateoas.Link;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClientException;
@@ -91,21 +90,18 @@ class HangmanGameApiTest {
   }
 
   @Test
-  void shouldGetGameWithSelfLink() {
+  void shouldGetGameAsResponseDto() {
 
     HangmanGame game = new HangmanGame();
     game.setId(GAME_ID);
+    game.setCharacters(Set.of());
+    game.setUsers(Set.of());
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
-    ResponseEntity<HangmanGame> response = hangmanGameApi.getGame(GAME_ID);
+    ResponseEntity<HangmanGameResponse> response = hangmanGameApi.getGame(GAME_ID);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
-    assertEquals(game, response.getBody());
-
-    String expectedHref = String.format(HangmanGameApi.URL_GAME_SELF_REF, GAME_ID);
-    Optional<Link> selfLink = game.getLink(SELF_LINK_REL);
-    assertTrue(selfLink.isPresent());
-    assertEquals(expectedHref, selfLink.get().getHref());
+    assertEquals(GAME_ID, response.getBody().id());
   }
 
   @Test
@@ -184,31 +180,26 @@ class HangmanGameApiTest {
   }
 
   @Test
-  void shouldGetRunningGamesWithSelfLinks() {
+  void shouldGetRunningGamesAsResponseDtos() {
 
     HangmanGame firstGame = new HangmanGame();
     firstGame.setId(FIRST_GAME_ID);
+    firstGame.setCharacters(Set.of());
+    firstGame.setUsers(Set.of());
 
     HangmanGame secondGame = new HangmanGame();
     secondGame.setId(SECOND_GAME_ID);
+    secondGame.setCharacters(Set.of());
+    secondGame.setUsers(Set.of());
 
     when(gameService.getRunningGame()).thenReturn(List.of(firstGame, secondGame));
 
-    ResponseEntity<List<HangmanGame>> response = hangmanGameApi.getRunningGames();
+    ResponseEntity<List<HangmanGameResponse>> response = hangmanGameApi.getRunningGames();
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertNotNull(response.getBody());
     assertEquals(EXPECTED_RUNNING_GAMES, response.getBody().size());
-
-    String expectedFirstHref = String.format(HangmanGameApi.URL_GAME_SELF_REF, FIRST_GAME_ID);
-    Optional<Link> firstSelfLink = firstGame.getLink(SELF_LINK_REL);
-    assertTrue(firstSelfLink.isPresent());
-    assertEquals(expectedFirstHref, firstSelfLink.get().getHref());
-
-    String expectedSecondHref = String.format(HangmanGameApi.URL_GAME_SELF_REF, SECOND_GAME_ID);
-    Optional<Link> secondSelfLink = secondGame.getLink(SELF_LINK_REL);
-    assertTrue(secondSelfLink.isPresent());
-    assertEquals(expectedSecondHref, secondSelfLink.get().getHref());
+    assertEquals(FIRST_GAME_ID, response.getBody().get(0).id());
   }
 
   @Test

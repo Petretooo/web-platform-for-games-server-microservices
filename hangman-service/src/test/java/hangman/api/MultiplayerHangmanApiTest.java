@@ -18,6 +18,7 @@ import hangman.dto.GameRoomPlayerDto;
 import hangman.dto.GameRoomResultsDto;
 import hangman.dto.GameRoomTryDto;
 import hangman.dto.GameRoomTryInfoDto;
+import hangman.dto.HangmanGameResponse;
 import hangman.dto.RoomUserDto;
 import hangman.dto.User;
 import hangman.kafka.GameRecordProducerService;
@@ -173,12 +174,13 @@ class MultiplayerHangmanApiTest {
     when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
 
-    ResponseEntity<HangmanGame> response = multiplayerHangmanApi.getGameByRoom(ROOM_ID, USERNAME);
+    ResponseEntity<HangmanGameResponse> response =
+        multiplayerHangmanApi.getGameByRoom(ROOM_ID, USERNAME);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     RoomUserDto firstPlayer = infoDto.getFirstUser();
     HangmanGame expectedGame = firstPlayer.getGameInfo();
-    assertEquals(expectedGame, response.getBody());
+    assertEquals(GAME_ID, response.getBody().id());
   }
 
   @Test

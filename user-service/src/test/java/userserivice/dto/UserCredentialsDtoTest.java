@@ -34,19 +34,19 @@ class UserCredentialsDtoTest {
 
     UserCredentialsDto credentials = UserCredentialsDto.from(persistedUser);
 
-    String credentialsUserId = credentials.getUserId();
+    String credentialsUserId = credentials.userId();
     assertThat(credentialsUserId).isEqualTo(USER_ID);
 
-    String credentialsUsername = credentials.getUsername();
+    String credentialsUsername = credentials.username();
     assertThat(credentialsUsername).isEqualTo(USERNAME);
 
-    String credentialsEmail = credentials.getEmail();
+    String credentialsEmail = credentials.email();
     assertThat(credentialsEmail).isEqualTo(EMAIL);
 
-    String credentialsPassword = credentials.getPassword();
+    String credentialsPassword = credentials.password();
     assertThat(credentialsPassword).isEqualTo(PASSWORD);
 
-    Set<Role> credentialsRoles = credentials.getRoles();
+    Set<Role> credentialsRoles = credentials.roles();
     assertThat(credentialsRoles).isSameAs(defaultRoles);
   }
 }

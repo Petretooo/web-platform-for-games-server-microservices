@@ -43,6 +43,13 @@
 			<groupId>jakarta.servlet</groupId>
 			<artifactId>jakarta.servlet-api</artifactId>
 		</dependency>
+		<!-- Bean Validation API for the shared field-level validation handler
+		     (API-01); the validator implementation comes from each consuming
+		     service's spring-boot-starter-validation. -->
+		<dependency>
+			<groupId>jakarta.validation</groupId>
+			<artifactId>jakarta.validation-api</artifactId>
+		</dependency>
 		<!-- STOMP MessageHeaders / SimpMessageHeaderAccessor for HandshakePrincipal. -->
 		<dependency>
 			<groupId>org.springframework</groupId>

@@ -1,10 +1,14 @@
 package userserivice.api;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,16 +16,22 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import userserivice.dto.CreateUserCommand;
 import userserivice.dto.UserCredentialsDto;
+import userserivice.dto.UserResponse;
 import userserivice.model.User;
 import userserivice.service.user.UserService;
 
 /**
- * REST surface of the user service: user lookup by username or id, the internal credential
- * endpoints security-service authenticates against, user creation and deletion. The endpoints stay
- * thin — they parse the request, delegate to the user service and map the result to a response;
- * a missing user is a 200 with an empty body, the contract callers rely on.
+ * REST surface of the user service: user lookup by username or id, the
+ * internal credential endpoints security-service authenticates against,
+ * user creation and deletion. The endpoints stay thin — they parse and
+ * validate the request (API-01: command/response DTOs, never the
+ * persistence entity on the wire), delegate to the user service and map
+ * the result to a response; a missing user is a 200 with an empty body,
+ * the contract callers rely on.
  */
+@Validated
 @RestController
 @RequestMapping(UserApi.USERS_BASE_PATH)
 public class UserApi {
@@ -52,9 +62,10 @@ public class UserApi {
    * @return the user, or an empty 200 response
    */
   @GetMapping(value = "/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<User> getUser(@PathVariable("username") String username) {
+  public ResponseEntity<UserResponse> getUser(
+      @PathVariable("username") @NotBlank @Size(max = 20) String username) {
 
-    Optional<User> user = userService.findUserByName(username);
+    Optional<UserResponse> user = userService.findUserByName(username).map(UserResponse::from);
     return presentOrEmpty(user);
   }
 
@@ -65,9 +76,10 @@ public class UserApi {
    * @return the user, or an empty 200 response
    */
   @GetMapping(value = "/id/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<User> getUserById(@PathVariable("id") String id) {
+  public ResponseEntity<UserResponse> getUserById(
+      @PathVariable("id") @NotBlank @Size(max = 100) String id) {
 
-    Optional<User> user = userService.findUserById(id);
+    Optional<UserResponse> user = userService.findUserById(id).map(UserResponse::from);
     return presentOrEmpty(user);
   }
 
@@ -81,10 +93,10 @@ public class UserApi {
    */
   @GetMapping(value = "/internal/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<UserCredentialsDto> getUserCredentials(
-      @PathVariable("username") String username) {
+      @PathVariable("username") @NotBlank @Size(max = 20) String username) {
 
-    Optional<User> user = userService.findUserByName(username);
-    Optional<UserCredentialsDto> credentials = user.map(UserCredentialsDto::from);
+    Optional<UserCredentialsDto> credentials =
+        userService.findUserByName(username).map(UserCredentialsDto::from);
     return presentOrEmpty(credentials);
   }
 
@@ -97,10 +109,11 @@ public class UserApi {
    * @return the credentials dto, or an empty 200 response
    */
   @GetMapping(value = "/internal/id/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<UserCredentialsDto> getUserCredentialsById(@PathVariable("id") String id) {
+  public ResponseEntity<UserCredentialsDto> getUserCredentialsById(
+      @PathVariable("id") @NotBlank @Size(max = 100) String id) {
 
-    Optional<User> user = userService.findUserById(id);
-    Optional<UserCredentialsDto> credentials = user.map(UserCredentialsDto::from);
+    Optional<UserCredentialsDto> credentials =
+        userService.findUserById(id).map(UserCredentialsDto::from);
     return presentOrEmpty(credentials);
   }
 
@@ -110,26 +123,26 @@ public class UserApi {
    * @return every persisted user
    */
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<User>> getAll() {
+  public ResponseEntity<List<UserResponse>> getAll() {
 
-    List<User> users = userService.getAllUsers();
-    ResponseEntity<List<User>> response = ResponseEntity.ok(users);
-    return response;
+    List<UserResponse> users = userService.getAllUsers().stream().map(UserResponse::from).toList();
+    return ResponseEntity.ok(users);
   }
 
   /**
-   * Creates the user and responds 201 with the created user and the collection Location.
+   * Creates the user from a validated command and responds 201 with the created user and the
+   * collection Location. The command carries no id or roles: both are server-owned.
    *
-   * @param user the user to create
+   * @param command the validated creation command
    * @return the 201 response carrying the created user
    */
   @PostMapping
-  public ResponseEntity<User> createUser(@RequestBody User user) {
+  public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserCommand command) {
 
-    User createdUser = userService.createUser(user);
+    User createdUser =
+        userService.createUser(new User(command.username(), command.email(), command.password()));
     URI collectionLocation = URI.create(USERS_BASE_PATH);
-    ResponseEntity<User> response = ResponseEntity.created(collectionLocation).body(createdUser);
-    return response;
+    return ResponseEntity.created(collectionLocation).body(UserResponse.from(createdUser));
   }
 
   /**
@@ -139,14 +152,14 @@ public class UserApi {
    * @return the 204 response
    */
   @DeleteMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Void> deleteUser(@PathVariable("userId") String userId) {
+  public ResponseEntity<Void> deleteUser(
+      @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
 
     // SEC-01 (defense in depth behind the gateway, which already forbids external DELETEs):
     // deletion is an admin mutation and requires a verified principal bound by JwtAuthFilter.
     platform.common.security.AuthenticatedUser.requireUsername();
     userService.remove(userId);
-    ResponseEntity<Void> response = ResponseEntity.noContent().build();
-    return response;
+    return ResponseEntity.noContent().build();
   }
 
   private static <T> ResponseEntity<T> presentOrEmpty(Optional<T> value) {
@@ -157,7 +170,6 @@ public class UserApi {
     }
 
     T payload = value.get();
-    ResponseEntity<T> response = ResponseEntity.ok(payload);
-    return response;
+    return ResponseEntity.ok(payload);
   }
 }

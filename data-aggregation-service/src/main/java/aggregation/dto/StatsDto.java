@@ -1,30 +1,27 @@
 package aggregation.dto;
 
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import aggregation.model.Stats;
 
 /**
- * The aggregated stats of one game title and mode, served by the stats API with the popularity
- * counters of the group summed.
+ * The aggregated stats of one game title and mode, served by the
+ * stats API with the popularity counters of the group summed.
+ * Immutable (API-01); built by an explicit mapper from the persisted
+ * {@link Stats}.
+ *
+ * @param gameTitle the game the aggregated rows belong to
+ * @param gameMode the game mode the aggregated rows happened in
+ * @param popularityCounter popularity summed over the title-and-mode group
  */
-@Getter
-@Setter
-@NoArgsConstructor
-public class StatsDto {
+public record StatsDto(String gameTitle, String gameMode, int popularityCounter) {
 
   /**
-   * The game the aggregated rows belong to.
+   * Maps a persisted stats row to its aggregated representation.
+   *
+   * @param stats the persisted row to map
+   * @return the aggregated representation
    */
-  private String gameTitle;
+  public static StatsDto from(Stats stats) {
 
-  /**
-   * The game mode the aggregated rows happened in.
-   */
-  private String gameMode;
-
-  /**
-   * Popularity summed over the rows of the title-and-mode group.
-   */
-  private int popularityCounter;
+    return new StatsDto(stats.getGameTitle(), stats.getGameMode(), stats.getPopularityCounter());
+  }
 }

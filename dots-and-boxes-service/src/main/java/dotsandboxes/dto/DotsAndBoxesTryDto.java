@@ -1,6 +1,8 @@
 package dotsandboxes.dto;
 
 import dotsandboxes.model.GameRoom;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -14,10 +16,10 @@ public class DotsAndBoxesTryDto {
   /**
    * The room the move is played in.
    */
-  private GameRoom room;
+  @NotNull private GameRoom room;
 
   /**
    * The edge move message sent by the player.
    */
-  private DotsAndBoxesDto message;
+  @NotNull @Valid private DotsAndBoxesDto message;
 }

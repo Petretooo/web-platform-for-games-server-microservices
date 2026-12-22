@@ -19,7 +19,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import userserivice.dto.CreateUserCommand;
 import userserivice.dto.UserCredentialsDto;
+import userserivice.dto.UserResponse;
 import userserivice.model.Role;
 import userserivice.model.User;
 import userserivice.service.user.UserService;
@@ -54,14 +56,16 @@ class UserApiTest {
     Optional<User> foundUser = Optional.of(persistedUser);
     when(userService.findUserByName(USERNAME)).thenReturn(foundUser);
 
-    ResponseEntity<User> response = userApi.getUser(USERNAME);
+    ResponseEntity<UserResponse> response = userApi.getUser(USERNAME);
 
     verify(userService).findUserByName(USERNAME);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
-    User responseBody = response.getBody();
-    assertThat(responseBody).isSameAs(persistedUser);
+    UserResponse responseBody = response.getBody();
+    assertThat(responseBody.userId()).isEqualTo(USER_ID);
+    assertThat(responseBody.username()).isEqualTo(USERNAME);
+    assertThat(responseBody.email()).isEqualTo(EMAIL);
   }
 
   @Test
@@ -70,7 +74,7 @@ class UserApiTest {
     Optional<User> noUser = Optional.empty();
     when(userService.findUserByName(USERNAME)).thenReturn(noUser);
 
-    ResponseEntity<User> response = userApi.getUser(USERNAME);
+    ResponseEntity<UserResponse> response = userApi.getUser(USERNAME);
 
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
@@ -84,14 +88,15 @@ class UserApiTest {
     Optional<User> foundUser = Optional.of(persistedUser);
     when(userService.findUserById(USER_ID)).thenReturn(foundUser);
 
-    ResponseEntity<User> response = userApi.getUserById(USER_ID);
+    ResponseEntity<UserResponse> response = userApi.getUserById(USER_ID);
 
     verify(userService).findUserById(USER_ID);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
-    User responseBody = response.getBody();
-    assertThat(responseBody).isSameAs(persistedUser);
+    UserResponse responseBody = response.getBody();
+    assertThat(responseBody.userId()).isEqualTo(USER_ID);
+    assertThat(responseBody.username()).isEqualTo(USERNAME);
   }
 
   @Test
@@ -100,7 +105,7 @@ class UserApiTest {
     Optional<User> noUser = Optional.empty();
     when(userService.findUserById(USER_ID)).thenReturn(noUser);
 
-    ResponseEntity<User> response = userApi.getUserById(USER_ID);
+    ResponseEntity<UserResponse> response = userApi.getUserById(USER_ID);
 
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
@@ -121,13 +126,13 @@ class UserApiTest {
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
     UserCredentialsDto credentials = response.getBody();
-    String credentialsUsername = credentials.getUsername();
+    String credentialsUsername = credentials.username();
     assertThat(credentialsUsername).isEqualTo(USERNAME);
 
-    String credentialsPassword = credentials.getPassword();
+    String credentialsPassword = credentials.password();
     assertThat(credentialsPassword).isEqualTo(PASSWORD);
 
-    Set<Role> credentialsRoles = credentials.getRoles();
+    Set<Role> credentialsRoles = credentials.roles();
     int roleCount = credentialsRoles.size();
     assertThat(roleCount).isEqualTo(SINGLE_ELEMENT_COUNT);
   }
@@ -159,7 +164,7 @@ class UserApiTest {
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
     UserCredentialsDto credentials = response.getBody();
-    String credentialsPassword = credentials.getPassword();
+    String credentialsPassword = credentials.password();
     assertThat(credentialsPassword).isEqualTo(PASSWORD);
   }
 
@@ -183,13 +188,13 @@ class UserApiTest {
     List<User> persistedUsers = List.of(persistedUser);
     when(userService.getAllUsers()).thenReturn(persistedUsers);
 
-    ResponseEntity<List<User>> response = userApi.getAll();
+    ResponseEntity<List<UserResponse>> response = userApi.getAll();
 
     verify(userService).getAllUsers();
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
-    List<User> responseBody = response.getBody();
+    List<UserResponse> responseBody = response.getBody();
     int userCount = responseBody.size();
     assertThat(userCount).isEqualTo(SINGLE_ELEMENT_COUNT);
   }
@@ -197,12 +202,19 @@ class UserApiTest {
   @Test
   void testCreateUserRespondsCreatedWithTheCollectionLocation() {
 
-    User incomingUser = newUser();
-    when(userService.createUser(incomingUser)).thenReturn(incomingUser);
+    CreateUserCommand command = new CreateUserCommand(USERNAME, EMAIL, PASSWORD);
+    User createdUser = newUser();
+    when(userService.createUser(org.mockito.ArgumentMatchers.any(User.class)))
+        .thenReturn(createdUser);
 
-    ResponseEntity<User> response = userApi.createUser(incomingUser);
+    ResponseEntity<UserResponse> response = userApi.createUser(command);
 
-    verify(userService).createUser(incomingUser);
+    org.mockito.ArgumentCaptor<User> captor = org.mockito.ArgumentCaptor.forClass(User.class);
+    verify(userService).createUser(captor.capture());
+    assertThat(captor.getValue().getUsername()).isEqualTo(USERNAME);
+    assertThat(captor.getValue().getEmail()).isEqualTo(EMAIL);
+    assertThat(captor.getValue().getPassword()).isEqualTo(PASSWORD);
+    assertThat(captor.getValue().getUserId()).isNull();
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.CREATED);
 
@@ -211,8 +223,9 @@ class UserApiTest {
     URI actualLocation = response.getHeaders().getLocation();
     assertThat(actualLocation).isEqualTo(expectedLocation);
 
-    User responseBody = response.getBody();
-    assertThat(responseBody).isSameAs(incomingUser);
+    UserResponse responseBody = response.getBody();
+    assertThat(responseBody.userId()).isEqualTo(USER_ID);
+    assertThat(responseBody.username()).isEqualTo(USERNAME);
   }
 
   @AfterEach

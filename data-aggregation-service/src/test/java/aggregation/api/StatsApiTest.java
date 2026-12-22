@@ -34,7 +34,7 @@ class StatsApiTest {
   @Test
   void testGetAllStatsReturnsTheAggregatedStats() {
 
-    StatsDto aggregatedStats = new StatsDto();
+    StatsDto aggregatedStats = new StatsDto("tictactoe", "multiplayer", 1);
     List<StatsDto> statsDtos = List.of(aggregatedStats);
     when(statsService.findAll()).thenReturn(statsDtos);
 
@@ -52,7 +52,7 @@ class StatsApiTest {
   @Test
   void testGetStatsByTitleDelegatesAndReturnsTheStats() {
 
-    StatsDto aggregatedStats = new StatsDto();
+    StatsDto aggregatedStats = new StatsDto("tictactoe", "multiplayer", 1);
     List<StatsDto> statsDtos = List.of(aggregatedStats);
     when(statsService.findAllByGameTitle(GAME_TITLE)).thenReturn(statsDtos);
 

@@ -5,15 +5,15 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: tictactoe.utils.GameRecordDeserializer
+      value-deserializer: com.platform.tictactoe.util.GameRecordDeserializer
       properties:
-        spring.json.trusted.packages: "*, tictactoe.dto, tictactoe.dto.*"
+        spring.json.trusted.packages: "*, com.platform.tictactoe.dto, com.platform.tictactoe.dto.*"
         default.deserialization.exception.handler: org.apache.kafka.streams.errors.LogAndContinueExceptionHandler
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: tictactoe.utils.GameRecordSerializer
+      value-serializer: com.platform.tictactoe.util.GameRecordSerializer
       properties:
-        spring.kafka.producer.properties.spring.json.type.mapping: gameRecord:tictactoe.dto.GameRecord,gameRecord:aggregation.dto.GameRecord
+        spring.kafka.producer.properties.spring.json.type.mapping: gameRecord:com.platform.tictactoe.dto.GameRecord,gameRecord:com.platform.aggregation.dto.GameRecord
   jpa:
     generate-ddl: 'true'
     properties:

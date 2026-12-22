@@ -5,15 +5,15 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: dotsandboxes.utils.GameRecordDeserializer
+      value-deserializer: com.platform.dotsandboxes.util.GameRecordDeserializer
       properties:
-        spring.json.trusted.packages: "*, tictactoe.dto, tictactoe.dto.*"
+        spring.json.trusted.packages: "*, com.platform.tictactoe.dto, com.platform.tictactoe.dto.*"
         default.deserialization.exception.handler: org.apache.kafka.streams.errors.LogAndContinueExceptionHandler
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: dotsandboxes.utils.GameRecordSerializer
+      value-serializer: com.platform.dotsandboxes.util.GameRecordSerializer
       properties:
-        spring.kafka.producer.properties.spring.json.type.mapping: gameRecord:dotsandboxes.dto.GameRecord,gameRecord:aggregation.dto.GameRecord
+        spring.kafka.producer.properties.spring.json.type.mapping: gameRecord:com.platform.dotsandboxes.dto.GameRecord,gameRecord:com.platform.aggregation.dto.GameRecord
   # The board graph lives in Neo4j (docker compose service "neo4j"); the
   # credentials default to the compose NEO4J_AUTH values (neo4j/rootpass).
   neo4j:

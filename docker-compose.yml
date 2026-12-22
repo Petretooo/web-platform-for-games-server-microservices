@@ -74,13 +74,15 @@ services:
     image: neo4j:5
     container_name: gaming-neo4j
     environment:
-      # Local development credentials; the dots-and-boxes-service reads the
-      # same values from NEO4J_USERNAME / NEO4J_PASSWORD. Neo4j 5 rejects
-      # passwords shorter than 8 characters, so the local default is
-      # 'rootpass'. Override both the compose variable and the service
-      # variables together outside local dev.
+      # Local development credentials via NEO4J_AUTH only: the Neo4j 5
+      # image rejects a bare NEO4J_PASSWORD setting in strict validation
+      # ("Unrecognized setting: PASSWORD"). The dots-and-boxes-service
+      # reads the same password from the host-side NEO4J_PASSWORD env var
+      # (local-stack.sh supplies the matching dev default). Neo4j 5
+      # rejects passwords shorter than 8 characters, so the default is
+      # 'rootpass'. Override NEO4J_AUTH and NEO4J_PASSWORD together
+      # outside local dev.
       NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/rootpass}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-rootpass}
     ports:
       - "127.0.0.1:7474:7474" # HTTP - the Neo4j Browser at http://localhost:7474
       - "127.0.0.1:7687:7687" # Bolt - the driver protocol the services connect with

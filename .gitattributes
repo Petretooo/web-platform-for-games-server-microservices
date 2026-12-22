@@ -1,0 +1,5 @@
+# Shell scripts and the Maven Wrapper must keep LF line endings on every
+# platform, otherwise the kernel / wrapper cannot execute them.
+*.sh text eol=lf
+mvnw text eol=lf
+mvnw.cmd text eol=crlf

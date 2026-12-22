@@ -86,7 +86,7 @@ class MultiplayerHangmanServiceImplTest {
     GameRoomTryDto message = tryMessage(TRY_MESSAGE);
     GameRoomResultsDto checkResult = decidedCheckResult();
     when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(hangmanGameServiceClient.checkGame(anyString(), any(GameRoomDto.class)))
+    when(hangmanGameServiceClient.validateTry(anyString(), any(GameRoomDto.class)))
         .thenReturn(checkResult);
 
     GameRoomResultsDto resultsDto = multiplayerHangmanService.processTry(ROOM_ID, message);
@@ -94,7 +94,7 @@ class MultiplayerHangmanServiceImplTest {
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<GameRoomDto> gameRoomCaptor = ArgumentCaptor.forClass(GameRoomDto.class);
-    verify(hangmanGameServiceClient).checkGame(anyString(), gameRoomCaptor.capture());
+    verify(hangmanGameServiceClient).validateTry(anyString(), gameRoomCaptor.capture());
     GameRoomDto postedGameRoom = gameRoomCaptor.getValue();
     assertThat(postedGameRoom.getGameRoomInfoDto()).isSameAs(room);
     assertThat(postedGameRoom.getGameRoomTryDto()).isSameAs(message);
@@ -117,7 +117,7 @@ class MultiplayerHangmanServiceImplTest {
     GameRoomInfoDto room = roomInfo();
     when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(hangmanGameServiceClient.checkGame(anyString(), any(GameRoomDto.class)))
+    when(hangmanGameServiceClient.validateTry(anyString(), any(GameRoomDto.class)))
         .thenThrow(checkFailure);
 
     assertThatThrownBy(() -> multiplayerHangmanService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))

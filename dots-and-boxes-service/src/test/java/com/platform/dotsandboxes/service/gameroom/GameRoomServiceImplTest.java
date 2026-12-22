@@ -100,7 +100,7 @@ public class GameRoomServiceImplTest {
     GameRoom gameRoom = new GameRoom();
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
 
-    GameRoom result = service.getGameRoom(gameRoomId);
+    GameRoom result = service.getRoom(gameRoomId);
 
     assertEquals(gameRoom, result);
     verify(gameRoomRepository).findByGameRoomId(gameRoomId);
@@ -115,7 +115,7 @@ public class GameRoomServiceImplTest {
     when(gameService.createGame()).thenReturn(game);
     when(gameRoomRepository.save(any(GameRoom.class))).thenReturn(gameRoom);
 
-    GameRoom result = service.createTicTacToeGameRoom(gameRoomName);
+    GameRoom result = service.createRoom(gameRoomName);
 
     assertEquals(gameRoomName, result.getGameRoomName());
     assertEquals(GameTitle.DOTSANDBOXES.name(), result.getGameTitle());
@@ -140,7 +140,7 @@ public class GameRoomServiceImplTest {
 
     when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 
-    service.deleteGameRoom(gameRoomId);
+    service.deleteRoom(gameRoomId);
 
     // The old JPA cascade deleted the whole game graph with the room; the
     // graph query deletes it explicitly instead of orphaning the board.
@@ -158,7 +158,7 @@ public class GameRoomServiceImplTest {
 
     when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 
-    service.deleteGameRoom(gameRoomId);
+    service.deleteRoom(gameRoomId);
 
     verify(gameRoomRepository).deleteById(gameRoomId);
     verify(gameRepository, never()).deleteGameGraph(anyString());
@@ -188,7 +188,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
     authenticateAs(FIRST_USER);
-    service.joinGameRoom(roomPlayerDto);
+    service.joinRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findByGameRoomId(gameRoomId);
     verify(userServiceClient).findById(FIRST_USER_ID);
@@ -229,7 +229,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setUserId(SECOND_USER_ID);
 
     authenticateAs(SECOND_USER);
-    service.joinGameRoom(roomPlayerDto);
+    service.joinRoom(roomPlayerDto);
 
     assertEquals(SECOND_USER_ID, gameRoom.getSecondUser());
     // P1 fix: the first player starts once the room is full.
@@ -268,7 +268,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
     authenticateAs(FIRST_USER);
-    service.joinGameRoom(roomPlayerDto);
+    service.joinRoom(roomPlayerDto);
 
     assertNull(gameRoom.getSecondUser());
     assertEquals(Set.of(FIRST_USER_ID), playerIds(game));
@@ -305,7 +305,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setUserId("third-user-id");
 
     authenticateAs("thirdUser");
-    service.joinGameRoom(roomPlayerDto);
+    service.joinRoom(roomPlayerDto);
 
     assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
     verify(gameRepository, never()).save(any(Game.class));
@@ -336,7 +336,7 @@ public class GameRoomServiceImplTest {
     org.springframework.web.server.ResponseStatusException exception =
         assertThrows(
             org.springframework.web.server.ResponseStatusException.class,
-            () -> service.joinGameRoom(roomPlayerDto));
+            () -> service.joinRoom(roomPlayerDto));
 
     assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
   }
@@ -363,7 +363,7 @@ public class GameRoomServiceImplTest {
     org.springframework.web.server.ResponseStatusException exception =
         assertThrows(
             org.springframework.web.server.ResponseStatusException.class,
-            () -> service.joinGameRoom(roomPlayerDto));
+            () -> service.joinRoom(roomPlayerDto));
 
     assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
@@ -398,7 +398,7 @@ public class GameRoomServiceImplTest {
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
     authenticateAs(FIRST_USER);
-    service.leaveGameRoom(roomPlayerDto);
+    service.leaveRoom(roomPlayerDto);
 
     verify(gameRoomRepository).findById(gameRoomId);
     verify(userServiceClient).findById(FIRST_USER_ID);

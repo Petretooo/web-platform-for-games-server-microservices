@@ -19,25 +19,25 @@ public interface GameService {
   /**
    * Finds one game by its id.
    *
-   * @param id the id of the game to find
+   * @param gameId the id of the game to find
    * @return the game with the given id
    */
-  Game getGame(String id);
+  Game getGame(String gameId);
 
   /**
    * Deletes the game with the given id.
    *
-   * @param id the id of the game to delete
+   * @param gameId the id of the game to delete
    */
-  void deleteGame(String id);
+  void deleteGame(String gameId);
 
   /**
    * Records the winner of one game.
    *
-   * @param id the id of the game to update
+   * @param gameId the id of the game to update
    * @param username the username of the winner
    */
-  void updateGameWinner(String id, String username);
+  void updateGameWinner(String gameId, String username);
 
   /**
    * Reads every stored game.

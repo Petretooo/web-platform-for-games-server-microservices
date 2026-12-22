@@ -88,11 +88,11 @@ class TicTacToeMultiplayerServiceImplTest {
     ticTacToeResultDto.setSquares(board);
 
     when(userServiceClient.findById("senderId")).thenReturn(firstUser);
-    // P1 fix: checkGame now re-reads the room (and its server-side board)
+    // P1 fix: validateTry now re-reads the room (and its server-side board)
     // from the DB instead of trusting the client-relayed room object.
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoomOne, tacToeDto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoomOne, tacToeDto);
 
     List<String> checkedSquare = result.getSquares();
 
@@ -181,9 +181,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(SECOND_USER_ID); // second player tries to move first
     dto.setMessage("4");
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
@@ -206,9 +206,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(FIRST_USER_ID);
     dto.setMessage("0"); // already taken per the SERVER-side board
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals("X.O......", game.getBoard()); // nothing applied
@@ -230,9 +230,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId("intruder");
     dto.setMessage("0");
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
@@ -254,9 +254,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(FIRST_USER_ID);
     dto.setMessage("9"); // single digit, but outside 0..8 - must not index the board
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
@@ -282,9 +282,9 @@ class TicTacToeMultiplayerServiceImplTest {
       dto.setSenderId(FIRST_USER_ID);
       dto.setMessage(malformedMove);
 
-      when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+      when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-      TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+      TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
       assertTrue(result.isTryAgain(), "expected rejection for: " + malformedMove);
       assertEquals("X.O......", game.getBoard()); // nothing applied
@@ -308,9 +308,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(FIRST_USER_ID);
     dto.setMessage("0");
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals(TicTacToeGame.EMPTY_BOARD, game.getBoard()); // nothing applied
@@ -335,9 +335,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(SECOND_USER_ID);
     dto.setMessage("3");
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertTrue(result.isTryAgain());
     assertEquals("XXX......", game.getBoard()); // nothing applied
@@ -409,9 +409,9 @@ class TicTacToeMultiplayerServiceImplTest {
     dto.setSenderId(FIRST_USER_ID);
     dto.setMessage("8"); // last legal square
 
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
+    when(gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeResultDto result = ticTacToeMultiplayerService.checkGame(gameRoom, dto);
+    TicTacToeResultDto result = ticTacToeMultiplayerService.validateTry(gameRoom, dto);
 
     assertEquals("X.O.....X", game.getBoard());
     assertEquals(FIRST_PLAYER_SYMBOL_X, result.getSquares().get(8));

@@ -32,12 +32,12 @@ public interface RankService {
    *
    * @return the ranking rows of all time
    */
-  RankingDtoList getRankList();
+  RankingDtoList getAllTimeRankings();
 
   /**
    * Returns the top entries of the current month, ordered by score.
    *
    * @return the ranking rows of the month
    */
-  RankingDtoList getRankByMonth();
+  RankingDtoList getMonthlyRankings();
 }

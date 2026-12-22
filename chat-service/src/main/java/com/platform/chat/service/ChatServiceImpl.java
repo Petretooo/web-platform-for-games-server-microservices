@@ -35,7 +35,7 @@ public class ChatServiceImpl implements ChatService {
    * <p>A null status is ignored: the message is dropped and nothing is broadcast.
    */
   @Override
-  public MessageDiscussion handleChatMessage(String roomId, Message message) {
+  public MessageDiscussion handleMessage(String roomId, Message message) {
 
     // Switch expression over the status enum; a null status is ignored and nothing is broadcast.
     return switch (message.getStatus()) {
@@ -50,7 +50,7 @@ public class ChatServiceImpl implements ChatService {
    * {@inheritDoc}
    */
   @Override
-  public List<Message> getMessagesByGameRoom(String roomId) {
+  public List<Message> getMessagesByRoomId(String roomId) {
 
     List<com.platform.chat.model.Message> storedMessages =
         messageRepository.findAllByRoomIdOrderByTimestampAsc(roomId);
@@ -63,7 +63,7 @@ public class ChatServiceImpl implements ChatService {
    * {@inheritDoc}
    */
   @Override
-  public Message addMessageToGameRoomChat(String roomId, Message message) {
+  public Message addMessage(String roomId, Message message) {
 
     com.platform.chat.model.Message storedMessage = new com.platform.chat.model.Message();
     storedMessage.setRoomId(roomId);
@@ -82,13 +82,13 @@ public class ChatServiceImpl implements ChatService {
    * {@inheritDoc}
    */
   @Override
-  public void deleteChat(String roomId) {
+  public void deleteMessagesByRoomId(String roomId) {
     messageRepository.deleteByRoomId(roomId);
   }
 
   private MessageDiscussion messageDiscussionForNewMessage(String roomId, Message message) {
 
-    Message savedMessage = addMessageToGameRoomChat(roomId, message);
+    Message savedMessage = addMessage(roomId, message);
     List<Message> newMessages = List.of(savedMessage);
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.MESSAGE, newMessages);
     return discussion;
@@ -96,7 +96,7 @@ public class ChatServiceImpl implements ChatService {
 
   private MessageDiscussion messageDiscussionForRoomHistory(String roomId) {
 
-    List<Message> roomHistory = getMessagesByGameRoom(roomId);
+    List<Message> roomHistory = getMessagesByRoomId(roomId);
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.JOIN, roomHistory);
     return discussion;
   }
@@ -104,7 +104,7 @@ public class ChatServiceImpl implements ChatService {
   private MessageDiscussion messageDiscussionAfterLeave(String roomId) {
 
     // CHAT-03: a participant leaving is not a room closure. Persisted history is
-    // preserved for the remaining players; only an explicit deleteChat() call
+    // preserved for the remaining players; only an explicit deleteMessagesByRoomId() call
     // (room closure / retention) may remove it. Broadcast an empty LEAVE so
     // subscribers know a participant left without clearing their history.
     List<Message> noMessages = List.of();

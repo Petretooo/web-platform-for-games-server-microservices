@@ -108,7 +108,7 @@ public class HangmanGameController {
 
     List<HangmanGameResponse> games =
         PageSlice.slice(
-            gameService.getRunningGame().stream().map(HangmanGameResponse::from).toList(),
+            gameService.getRunningGames().stream().map(HangmanGameResponse::from).toList(),
             page,
             size);
     return ResponseEntity.ok(games);
@@ -125,10 +125,10 @@ public class HangmanGameController {
   @PostMapping
   public ResponseEntity<String> createGame(@Valid @RequestBody CreateHangmanGameCommand command) {
 
-    User user = fetchUserByName(command.username());
+    User user = loadUserByUsername(command.username());
 
     HangmanGame game = gameService.createGame(user);
-    userStatsService.save(user, game.getCurrentWord());
+    userStatsService.saveForUser(user, game.getCurrentWord());
     gameStatsService.saveGameStats(game);
     // GAME-08: the creation event is published only for a successfully
     // created game, inside the success flow.
@@ -164,12 +164,12 @@ public class HangmanGameController {
       @Valid @RequestBody SubmitMoveCommand command) {
 
     HangmanGame game = gameService.getGame(gameId);
-    gameService.enterCharacter(gameId, command.letter());
+    gameService.submitLetter(gameId, command.letter());
 
-    boolean wordFinished = gameService.resultWord(gameId) != null;
+    boolean wordFinished = gameService.getResultWord(gameId) != null;
     if (wordFinished) {
       HangmanGameStats gameStat = gameStatsService.updateGameStats(gameId);
-      UserStats stat = userStatsService.update(game);
+      UserStats stat = userStatsService.updateForGame(game);
       rankService.saveRank(stat, gameStat);
     }
     return ResponseEntity.noContent().build();
@@ -185,7 +185,7 @@ public class HangmanGameController {
   public ResponseEntity<List<String>> listMoves(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {
 
-    return ResponseEntity.ok(gameService.getusedLettersArray(gameId));
+    return ResponseEntity.ok(gameService.getUsedLetters(gameId));
   }
 
   /**
@@ -198,7 +198,7 @@ public class HangmanGameController {
   public ResponseEntity<List<Character>> getAlphabet(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {
 
-    return ResponseEntity.ok(gameService.getUnusedCharacters(gameId));
+    return ResponseEntity.ok(gameService.getUnusedLetters(gameId));
   }
 
   /**
@@ -223,7 +223,7 @@ public class HangmanGameController {
             gameStats.getGameId()));
   }
 
-  private User fetchUserByName(String username) {
+  private User loadUserByUsername(String username) {
     try {
       return userServiceClient.findByUsername(username);
     } catch (HttpStatusCodeException exception) {

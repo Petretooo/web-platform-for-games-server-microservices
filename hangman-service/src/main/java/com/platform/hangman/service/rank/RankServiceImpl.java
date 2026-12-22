@@ -84,7 +84,7 @@ public class RankServiceImpl implements RankService {
   }
 
   @Override
-  public RankingDtoList getRankList() {
+  public RankingDtoList getAllTimeRankings() {
 
     List<User> users = fetchUsers();
 
@@ -98,7 +98,7 @@ public class RankServiceImpl implements RankService {
   }
 
   @Override
-  public RankingDtoList getRankByMonth() {
+  public RankingDtoList getMonthlyRankings() {
 
     LocalDate now = LocalDate.now();
     LocalDate start = now.withDayOfMonth(1);

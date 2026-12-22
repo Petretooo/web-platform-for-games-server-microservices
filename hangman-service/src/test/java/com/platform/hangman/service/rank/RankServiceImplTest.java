@@ -146,7 +146,7 @@ class RankServiceImplTest {
     when(userServiceClient.findAll()).thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
 
     UserServiceException exception =
-        assertThrows(UserServiceException.class, () -> rankService.getRankList());
+        assertThrows(UserServiceException.class, () -> rankService.getAllTimeRankings());
 
     assertEquals(USER_SERVICE_FAILURE, exception.getMessage());
   }
@@ -169,7 +169,7 @@ class RankServiceImplTest {
     when(userServiceClient.findAll()).thenReturn(List.of(users));
     when(rankDao.findTop10ByOrderByScoreDesc()).thenReturn(ranks);
 
-    RankingDtoList result = rankService.getRankList();
+    RankingDtoList result = rankService.getAllTimeRankings();
 
     assertNotNull(result);
     assertNotNull(result.getDtoList());
@@ -193,7 +193,7 @@ class RankServiceImplTest {
     when(userServiceClient.findAll()).thenReturn(List.of(users));
     when(rankDao.findAll(any(RankingSpecification.class))).thenReturn(ranks);
 
-    RankingDtoList result = rankService.getRankByMonth();
+    RankingDtoList result = rankService.getMonthlyRankings();
 
     assertNotNull(result);
     assertNotNull(result.getDtoList());

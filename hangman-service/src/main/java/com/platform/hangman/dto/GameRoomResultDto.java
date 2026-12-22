@@ -12,7 +12,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
-public class GameRoomResultsDto {
+public class GameRoomResultDto {
 
   /** The id of the user who ran out of tries, when the match ended that way. */
   private String userOutOfTriesId;
@@ -37,7 +37,7 @@ public class GameRoomResultsDto {
    *
    * @param isDraw whether the match is a draw
    */
-  public GameRoomResultsDto(boolean isDraw) {
+  public GameRoomResultDto(boolean isDraw) {
     this.isDraw = isDraw;
   }
 
@@ -46,7 +46,7 @@ public class GameRoomResultsDto {
    *
    * @param userOutOfTriesId the id of the user who ran out of tries
    */
-  public GameRoomResultsDto(String userOutOfTriesId) {
+  public GameRoomResultDto(String userOutOfTriesId) {
     this.userOutOfTriesId = userOutOfTriesId;
   }
 
@@ -56,7 +56,7 @@ public class GameRoomResultsDto {
    * @param winnerId the id of the winner
    * @param loserId the id of the loser
    */
-  public GameRoomResultsDto(String winnerId, String loserId) {
+  public GameRoomResultDto(String winnerId, String loserId) {
     this.winnerId = winnerId;
     this.loserId = loserId;
     this.isDraw = false;

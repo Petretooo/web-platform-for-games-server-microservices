@@ -91,7 +91,7 @@ public class InternalUserController {
 
     return ResponseEntity.ok(
         userService
-            .findUserByName(username)
+            .findUserByUsername(username)
             .map(UserCredentialsDto::from)
             .orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + username)));

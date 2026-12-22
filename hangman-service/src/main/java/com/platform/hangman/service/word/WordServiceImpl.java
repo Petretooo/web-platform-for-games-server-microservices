@@ -39,7 +39,7 @@ public class WordServiceImpl implements WordService {
   }
 
   @Override
-  public Word randomWordGenerator() {
+  public Word generateRandomWord() {
 
     List<Word> words = findAllWords();
 
@@ -48,7 +48,7 @@ public class WordServiceImpl implements WordService {
   }
 
   @Override
-  public Word saveWord(String word, int levelDif) {
+  public Word saveWord(String word, int level) {
 
     // GAME-05: dictionary entries are normalized to uppercase A-Z and empty
     // or non-letter words are rejected before they can reach a new game.
@@ -65,7 +65,7 @@ public class WordServiceImpl implements WordService {
 
     Word savedWord = new Word();
     savedWord.setWordName(normalized);
-    savedWord.setLevelDifficulty(levelDif);
+    savedWord.setLevelDifficulty(level);
 
     return wordDao.save(savedWord);
   }
@@ -92,7 +92,7 @@ public class WordServiceImpl implements WordService {
   }
 
   @Override
-  public long numberPages(int size) {
+  public long numberOfPages(int size) {
 
     long wordCount = wordDao.count();
 

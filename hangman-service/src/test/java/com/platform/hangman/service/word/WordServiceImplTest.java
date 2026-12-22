@@ -61,7 +61,7 @@ public class WordServiceImplTest {
 
     when(wordDao.findAll()).thenReturn(words);
 
-    Word retrievedWord = wordServiceImpl.randomWordGenerator();
+    Word retrievedWord = wordServiceImpl.generateRandomWord();
 
     assertNotNull(retrievedWord);
   }
@@ -153,7 +153,7 @@ public class WordServiceImplTest {
 
     when(wordDao.count()).thenReturn(WORD_NUMBER);
 
-    long result = wordServiceImpl.numberPages(10);
+    long result = wordServiceImpl.numberOfPages(10);
 
     assertEquals(EXPECTED_PAGES, result);
   }
@@ -163,7 +163,7 @@ public class WordServiceImplTest {
 
     when(wordDao.count()).thenReturn(WORD_NUMBER_EXACT_FIT);
 
-    long result = wordServiceImpl.numberPages(10);
+    long result = wordServiceImpl.numberOfPages(10);
 
     assertEquals(EXPECTED_PAGES_EXACT_FIT, result);
   }

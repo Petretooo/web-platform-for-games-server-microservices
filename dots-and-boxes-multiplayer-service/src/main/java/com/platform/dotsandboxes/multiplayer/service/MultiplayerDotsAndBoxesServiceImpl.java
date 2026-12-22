@@ -42,7 +42,7 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     GameRoom room = fetchRoom(gameRoomId);
     return message.getMessage() == null
         ? resultWithoutTry(room)
-        : postCheckGame(gameRoomId, room, message);
+        : validateTry(gameRoomId, room, message);
   }
 
   /**
@@ -76,7 +76,7 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     return resultsDto;
   }
 
-  private DotsAndBoxesResultDto postCheckGame(
+  private DotsAndBoxesResultDto validateTry(
       String gameRoomId, GameRoom room, DotsAndBoxesDto message) {
 
     DotsAndBoxesTryDto tryDto = new DotsAndBoxesTryDto();
@@ -84,7 +84,7 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     tryDto.setMessage(message);
 
     try {
-      return dotsAndBoxesGameServiceClient.checkGame(gameRoomId, tryDto);
+      return dotsAndBoxesGameServiceClient.validateTry(gameRoomId, tryDto);
     } catch (Exception exception) {
       throw new DotsAndBoxesServiceException(exception.getMessage());
     }

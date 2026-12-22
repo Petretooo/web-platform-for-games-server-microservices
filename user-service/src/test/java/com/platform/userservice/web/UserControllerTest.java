@@ -53,11 +53,11 @@ class UserControllerTest {
 
     User persistedUser = newUser();
     Optional<User> foundUser = Optional.of(persistedUser);
-    when(userService.findUserByName(USERNAME)).thenReturn(foundUser);
+    when(userService.findUserByUsername(USERNAME)).thenReturn(foundUser);
 
     ResponseEntity<UserResponse> response = userController.getUserByUsername(USERNAME);
 
-    verify(userService).findUserByName(USERNAME);
+    verify(userService).findUserByUsername(USERNAME);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
@@ -71,7 +71,7 @@ class UserControllerTest {
   void testGetUserThrowsNotFoundWhenMissing() {
 
     Optional<User> noUser = Optional.empty();
-    when(userService.findUserByName(USERNAME)).thenReturn(noUser);
+    when(userService.findUserByUsername(USERNAME)).thenReturn(noUser);
 
     org.springframework.web.server.ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(
@@ -172,7 +172,7 @@ class UserControllerTest {
         .setAuthentication(new UsernamePasswordAuthenticationToken(USERNAME, null, List.of()));
     ResponseEntity<Void> response = userController.deleteUser(USER_ID);
 
-    verify(userService).remove(USER_ID);
+    verify(userService).removeUser(USER_ID);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(response.getBody()).isNull();
@@ -184,7 +184,7 @@ class UserControllerTest {
     org.junit.jupiter.api.Assertions.assertThrows(
         org.springframework.web.server.ResponseStatusException.class,
         () -> userController.deleteUser(USER_ID));
-    verify(userService, org.mockito.Mockito.never()).remove(USER_ID);
+    verify(userService, org.mockito.Mockito.never()).removeUser(USER_ID);
   }
 
   private static User newUser() {

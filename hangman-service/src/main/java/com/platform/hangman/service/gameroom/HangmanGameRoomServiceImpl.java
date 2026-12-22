@@ -2,8 +2,8 @@ package com.platform.hangman.service.gameroom;
 
 import com.platform.hangman.client.UserServiceClient;
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomPlayerDto;
 import com.platform.hangman.dto.GameRoomTryDto;
+import com.platform.hangman.dto.HangmanPlayerDto;
 import com.platform.hangman.dto.RoomUserDto;
 import com.platform.hangman.dto.User;
 import com.platform.hangman.model.HangmanGame;
@@ -19,7 +19,6 @@ import com.platform.hangman.util.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * both players are resolved from the user service, and every player owns one game created from
  * the room's word when the room state is mapped for the wire.
  *
- * <p>Known quirks (preserved on purpose): {@link #addSecondPlayer(String, String)} unwraps the
- * room lookup with {@link Optional#get()} without checking it, and
- * {@link #mapGameRoomToDto(HangmanGameRoom)} sets the room id twice (an idempotent leftover kept
- * as-is). Unknown rooms are a 404 via {@link EntityNotFoundException} (API-03).
+ * <p>Unknown rooms and unknown room players are a 404 via {@link EntityNotFoundException}
+ * (API-03).
  */
 @Service
 @Transactional
@@ -81,7 +78,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   }
 
   @Override
-  public HangmanGameRoom getGameRoom(String gameRoomId) {
+  public HangmanGameRoom getRoom(String gameRoomId) {
 
     HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
     if (room == null) {
@@ -91,12 +88,12 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   }
 
   @Override
-  public HangmanGameRoom createHangmanGameRoom(String gameRoomName) {
+  public HangmanGameRoom createRoom(String gameRoomName) {
 
     HangmanGameRoom room = new HangmanGameRoom();
     room.setGameRoomName(gameRoomName);
     room.setGameTitle(GameTitle.HANGMAN.name());
-    room.setWord(wordService.randomWordGenerator().getWordName());
+    room.setWord(wordService.generateRandomWord().getWordName());
     room.setActive(true);
 
     this.gameRoomRepository.save(room);
@@ -104,30 +101,13 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   }
 
   @Override
-  public void deleteGameRoom(String gameRoomId) {
+  public void deleteRoom(String gameRoomId) {
 
     this.gameRoomRepository.deleteById(gameRoomId);
   }
 
   @Override
-  public boolean addSecondPlayer(String gameRoomId, String secondPlayerId) {
-
-    Optional<HangmanGameRoom> roomOptional = this.gameRoomRepository.findById(gameRoomId);
-    HangmanGameRoom room = roomOptional.get();
-
-    User user = fetchUserById(secondPlayerId);
-
-    boolean roomAndUserPresent = room != null && user != null;
-    if (roomAndUserPresent) {
-      room.setSecondUserId(secondPlayerId);
-      return true;
-    }
-
-    return false;
-  }
-
-  @Override
-  public GameRoomInfoDto getGameRoomInfo(String gameRoomId) {
+  public GameRoomInfoDto getRoomInfo(String gameRoomId) {
 
     HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
 
@@ -135,13 +115,13 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
       throw new EntityNotFoundException("Game room not found: " + gameRoomId);
     }
 
-    GameRoomInfoDto roomDto = mapGameRoomToDto(room);
+    GameRoomInfoDto roomDto = toGameRoomInfoDto(room);
 
     return roomDto;
   }
 
   @Override
-  public GameRoomInfoDto mapGameRoomToDto(HangmanGameRoom room) {
+  public GameRoomInfoDto toGameRoomInfoDto(HangmanGameRoom room) {
 
     GameRoomInfoDto dto = new GameRoomInfoDto();
     dto.setGameRoomId(room.getGameRoomId());
@@ -171,15 +151,16 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   }
 
   @Override
-  public GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message) {
+  public GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message) {
 
-    GameRoomInfoDto roomInfo = getGameRoomInfo(gameRoomId);
+    GameRoomInfoDto roomInfo = getRoomInfo(gameRoomId);
 
     RoomUserDto userDto =
         Arrays.asList(roomInfo.getFirstUser(), roomInfo.getSecondUser()).stream()
             .filter(user -> user.getUserId().equalsIgnoreCase(message.getUserId()))
             .findFirst()
-            .get();
+            .orElseThrow(
+                () -> new EntityNotFoundException("Room player not found: " + message.getUserId()));
 
     changeGameForUser(userDto, message.getMessage());
 
@@ -195,13 +176,13 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
    */
   public void changeGameForUser(RoomUserDto roomUserDto, String letter) {
 
-    this.gameService.enterCharacter(roomUserDto.getGameInfo().getId(), letter);
+    this.gameService.submitLetter(roomUserDto.getGameInfo().getId(), letter);
     roomUserDto.setUnusedCharacters(
-        this.alphabetService.getUnusedCharacters(roomUserDto.getGameInfo().getId()));
+        this.alphabetService.getUnusedLetters(roomUserDto.getGameInfo().getId()));
   }
 
   @Override
-  public void joinGameRoom(GameRoomPlayerDto roomPlayerDto) {
+  public void joinRoom(HangmanPlayerDto roomPlayerDto) {
 
     HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId());
     User user = fetchUserById(roomPlayerDto.getUserId());
@@ -237,7 +218,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   }
 
   @Override
-  public void leaveGameRoom(GameRoomPlayerDto roomPlayerDto) {
+  public void leaveRoom(HangmanPlayerDto roomPlayerDto) {
 
     HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId());
 
@@ -288,11 +269,11 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     boolean gameMissing = game == null;
     if (gameMissing) {
       game = this.gameService.createGameWithWord(user, word);
-      userStatsService.save(user, game.getCurrentWord());
+      userStatsService.saveForUser(user, game.getCurrentWord());
       gameStatsService.saveGameStats(game);
       roomUserDto.setGameInfo(game);
       roomUserDto.setUnusedCharacters(
-          alphabetService.getUnusedCharacters(roomUserDto.getGameInfo().getId()));
+          alphabetService.getUnusedLetters(roomUserDto.getGameInfo().getId()));
     }
 
     return roomUserDto;

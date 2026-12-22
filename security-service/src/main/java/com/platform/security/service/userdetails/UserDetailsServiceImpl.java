@@ -38,7 +38,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
       throw new UsernameNotFoundException("User Not Found with -> username or email : " + username);
     }
 
-    return UserPrinciple.build(user);
+    return UserPrincipal.build(user);
   }
 
   private User fetchInternalUser(String username) {

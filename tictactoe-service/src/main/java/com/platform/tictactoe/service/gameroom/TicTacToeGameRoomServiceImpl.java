@@ -77,7 +77,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public TicTacToeGameRoom getGameRoom(String gameRoomId) {
+  public TicTacToeGameRoom getRoom(String gameRoomId) {
 
     TicTacToeGameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
     if (room == null) {
@@ -90,7 +90,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public TicTacToeGameRoom createTicTacToeGameRoom(String gameRoomName) {
+  public TicTacToeGameRoom createRoom(String gameRoomName) {
 
     TicTacToeGameRoom gameRoom = new TicTacToeGameRoom();
 
@@ -111,7 +111,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void deleteGameRoom(String gameRoomId) {
+  public void deleteRoom(String gameRoomId) {
 
     this.gameRoomRepository.deleteById(gameRoomId);
   }
@@ -120,11 +120,11 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void joinGameRoom(TicTacToePlayerDto roomPlayerDto) {
+  public void joinRoom(TicTacToePlayerDto roomPlayerDto) {
 
     String playerId = roomPlayerDto.getUserId();
 
-    TicTacToeGameRoom gameRoom = getGameRoom(roomPlayerDto.getGameRoomId());
+    TicTacToeGameRoom gameRoom = getRoom(roomPlayerDto.getGameRoomId());
 
     User user = userServiceClient.findById(roomPlayerDto.getUserId());
 
@@ -170,7 +170,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void leaveGameRoom(TicTacToePlayerDto roomPlayerDto) {
+  public void leaveRoom(TicTacToePlayerDto roomPlayerDto) {
 
     String gameRoomId = roomPlayerDto.getGameRoomId();
 
@@ -216,7 +216,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * @throws EntityNotFoundException when no room matches the id
    */
   @Override
-  public void updateGameRoom(String roomId, String username) {
+  public void closeRoom(String roomId, String username) {
 
     TicTacToeGameRoom room =
         this.gameRoomRepository

@@ -7,11 +7,11 @@ import com.platform.hangman.dto.AddPlayerCommand;
 import com.platform.hangman.dto.GameRoomDto;
 import com.platform.hangman.dto.GameRoomHangmanDto;
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomPlayerDto;
-import com.platform.hangman.dto.GameRoomResultsDto;
+import com.platform.hangman.dto.GameRoomResultDto;
 import com.platform.hangman.dto.GameRoomTryDto;
 import com.platform.hangman.dto.GameRoomTryInfoDto;
 import com.platform.hangman.dto.HangmanGameResponse;
+import com.platform.hangman.dto.HangmanPlayerDto;
 import com.platform.hangman.dto.RoomUserDto;
 import com.platform.hangman.dto.SubmitMoveCommand;
 import com.platform.hangman.dto.User;
@@ -55,7 +55,7 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>The four player-scoped endpoints (game, moves, try, alphabet) share the same two steps —
  * resolve the player through the user service, then find the player slot inside the room —
- * extracted here into {@link #fetchUserByName(String)} and
+ * extracted here into {@link #loadUserByUsername(String)} and
  * {@link #findRoomPlayer(GameRoomInfoDto, String)}.
  */
 @Validated
@@ -112,11 +112,11 @@ public class HangmanRoomController {
       @RequestParam(defaultValue = "1") @Min(1) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
-    List<HangmanGameRoom> game = this.gameRoomService.getAllRooms();
+    List<HangmanGameRoom> rooms = this.gameRoomService.getAllRooms();
     List<GameRoomInfoDto> infoDtos =
         PageSlice.slice(
-            game.stream()
-                .map(room -> this.gameRoomService.mapGameRoomToDto(room))
+            rooms.stream()
+                .map(room -> this.gameRoomService.toGameRoomInfoDto(room))
                 .collect(Collectors.toList()),
             page,
             size);
@@ -134,7 +134,7 @@ public class HangmanRoomController {
   public ResponseEntity<GameRoomInfoDto> getRoom(
       @PathVariable @NotBlank @Size(max = 100) String roomId) {
 
-    return ResponseEntity.ok(this.gameRoomService.getGameRoomInfo(roomId));
+    return ResponseEntity.ok(this.gameRoomService.getRoomInfo(roomId));
   }
 
   /**
@@ -152,9 +152,9 @@ public class HangmanRoomController {
       return ResponseEntity.badRequest().build();
     }
 
-    HangmanGameRoom room = this.gameRoomService.createHangmanGameRoom(dto.getGameRoomName());
+    HangmanGameRoom room = this.gameRoomService.createRoom(dto.getGameRoomName());
 
-    GameRoomInfoDto info = this.gameRoomService.mapGameRoomToDto(room);
+    GameRoomInfoDto info = this.gameRoomService.toGameRoomInfoDto(room);
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
     return ResponseEntity.created(URI.create(ROOMS_BASE_PATH + "/" + room.getGameRoomId()))
@@ -170,7 +170,7 @@ public class HangmanRoomController {
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(@PathVariable @NotBlank @Size(max = 100) String roomId) {
 
-    this.gameRoomService.deleteGameRoom(roomId);
+    this.gameRoomService.deleteRoom(roomId);
     return ResponseEntity.noContent().build();
   }
 
@@ -186,12 +186,12 @@ public class HangmanRoomController {
       @PathVariable @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody AddPlayerCommand command) {
 
-    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    HangmanPlayerDto roomPlayerDto = new HangmanPlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(command.userId());
-    this.gameRoomService.joinGameRoom(roomPlayerDto);
+    this.gameRoomService.joinRoom(roomPlayerDto);
 
-    return ResponseEntity.ok(this.gameRoomService.getGameRoomInfo(roomId));
+    return ResponseEntity.ok(this.gameRoomService.getRoomInfo(roomId));
   }
 
   /**
@@ -206,12 +206,12 @@ public class HangmanRoomController {
       @PathVariable @NotBlank @Size(max = 100) String roomId,
       @PathVariable @NotBlank @Size(max = 100) String userId) {
 
-    GameRoomPlayerDto roomPlayerDto = new GameRoomPlayerDto();
+    HangmanPlayerDto roomPlayerDto = new HangmanPlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(userId);
-    this.gameRoomService.leaveGameRoom(roomPlayerDto);
+    this.gameRoomService.leaveRoom(roomPlayerDto);
 
-    return ResponseEntity.ok(this.gameRoomService.getGameRoomInfo(roomId));
+    return ResponseEntity.ok(this.gameRoomService.getRoomInfo(roomId));
   }
 
   /**
@@ -255,7 +255,7 @@ public class HangmanRoomController {
 
     RoomUserDto userDto = requirePlayer(roomId, username);
 
-    return ResponseEntity.ok(gameService.getusedLettersArray(userDto.getGameInfo().getId()));
+    return ResponseEntity.ok(gameService.getUsedLetters(userDto.getGameInfo().getId()));
   }
 
   /**
@@ -279,7 +279,7 @@ public class HangmanRoomController {
 
     RoomUserDto userDto = requirePlayer(roomId, username);
 
-    gameService.enterCharacter(userDto.getGameInfo().getId(), command.letter());
+    gameService.submitLetter(userDto.getGameInfo().getId(), command.letter());
     return ResponseEntity.noContent().build();
   }
 
@@ -302,7 +302,7 @@ public class HangmanRoomController {
 
     RoomUserDto userDto = requirePlayer(roomId, username);
 
-    return ResponseEntity.ok(this.gameService.getUnusedCharacters(userDto.getGameInfo().getId()));
+    return ResponseEntity.ok(this.gameService.getUnusedLetters(userDto.getGameInfo().getId()));
   }
 
   /**
@@ -313,15 +313,15 @@ public class HangmanRoomController {
    * @return the match result
    */
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<GameRoomResultsDto> validateMove(
+  public ResponseEntity<GameRoomResultDto> validateMove(
       @PathVariable @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody GameRoomDto gameRoomDto) {
 
     GameRoomInfoDto gameRoomInfoDto = gameRoomDto.getGameRoomInfoDto();
     GameRoomTryDto gameRoomTryDto = gameRoomDto.getGameRoomTryDto();
 
-    GameRoomResultsDto gameRoomResultsDto =
-        this.hangmanMultiplayerService.checkGameRoom(gameRoomInfoDto, gameRoomTryDto);
+    GameRoomResultDto gameRoomResultsDto =
+        this.hangmanMultiplayerService.validateTry(gameRoomInfoDto, gameRoomTryDto);
 
     return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
   }
@@ -341,22 +341,22 @@ public class HangmanRoomController {
     GameRoomTryDto gameRoomTryDto = gameRoomTryInfoDto.getGameRoomTryDto();
 
     GameRoomInfoDto gameRoomResultsDto =
-        this.hangmanMultiplayerService.makeTry(roomId, gameRoomTryDto);
+        this.hangmanMultiplayerService.recordTry(roomId, gameRoomTryDto);
 
     return new ResponseEntity<>(gameRoomResultsDto, HttpStatus.OK);
   }
 
   private RoomUserDto requirePlayer(String roomId, String username) {
 
-    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(roomId);
-    User user = fetchUserByName(username);
+    GameRoomInfoDto infoDto = this.gameRoomService.getRoomInfo(roomId);
+    User user = loadUserByUsername(username);
     if (user == null || user.getUserId() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
     }
     return requireRoomPlayer(infoDto, user.getUserId());
   }
 
-  private User fetchUserByName(String username) {
+  private User loadUserByUsername(String username) {
     try {
       return userServiceClient.findByUsername(username);
     } catch (HttpStatusCodeException exception) {

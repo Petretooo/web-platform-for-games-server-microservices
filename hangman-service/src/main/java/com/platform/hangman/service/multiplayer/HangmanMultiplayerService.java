@@ -1,7 +1,7 @@
 package com.platform.hangman.service.multiplayer;
 
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomResultsDto;
+import com.platform.hangman.dto.GameRoomResultDto;
 import com.platform.hangman.dto.GameRoomTryDto;
 
 /**
@@ -18,7 +18,7 @@ public interface HangmanMultiplayerService {
    * @param message the relayed try
    * @return the match result
    */
-  GameRoomResultsDto checkGameRoom(GameRoomInfoDto infoDto, GameRoomTryDto message);
+  GameRoomResultDto validateTry(GameRoomInfoDto infoDto, GameRoomTryDto message);
 
   /**
    * Records the relayed try inside the room and returns the updated room state.
@@ -27,5 +27,5 @@ public interface HangmanMultiplayerService {
    * @param message the try that was made
    * @return the updated room state
    */
-  GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message);
+  GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message);
 }

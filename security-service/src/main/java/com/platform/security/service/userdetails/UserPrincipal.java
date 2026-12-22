@@ -15,7 +15,7 @@ import org.springframework.security.core.userdetails.UserDetails;
  * authorities. The password hash is never serialized (@JsonIgnore), and equality is based on the
  * user id alone.
  */
-public class UserPrinciple implements UserDetails {
+public class UserPrincipal implements UserDetails {
 
   /**
    * The version id of the serializable principal.
@@ -56,7 +56,7 @@ public class UserPrinciple implements UserDetails {
    * @param password the password hash of the user
    * @param authorities the granted authorities built from the role names
    */
-  public UserPrinciple(
+  public UserPrincipal(
       String id,
       String username,
       String email,
@@ -76,15 +76,15 @@ public class UserPrinciple implements UserDetails {
    * @param user the user whose fields and roles become the principal
    * @return the principal authenticating the user
    */
-  public static UserPrinciple build(User user) {
+  public static UserPrincipal build(User user) {
 
     List<GrantedAuthority> authorities =
         user.getRoles().stream()
             .map(role -> new SimpleGrantedAuthority(role.getRole().name()))
             .collect(Collectors.toList());
 
-    UserPrinciple userPrinciple =
-        new UserPrinciple(
+    UserPrincipal userPrinciple =
+        new UserPrincipal(
             user.getUserId(), user.getUsername(), user.getEmail(), user.getPassword(), authorities);
     return userPrinciple;
   }
@@ -181,7 +181,7 @@ public class UserPrinciple implements UserDetails {
       return false;
     }
 
-    UserPrinciple userPrinciple = (UserPrinciple) other;
+    UserPrincipal userPrinciple = (UserPrincipal) other;
     return Objects.equals(id, userPrinciple.id);
   }
 }

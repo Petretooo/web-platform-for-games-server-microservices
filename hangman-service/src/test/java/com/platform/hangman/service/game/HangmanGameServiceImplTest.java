@@ -51,8 +51,6 @@ class HangmanGameServiceImplTest {
 
   private static final String EXPECTED_GAME_OVER_RESULT = "gameover";
   private static final String EXPECTED_WIN_RESULT = "win";
-  private static final String EXPECTED_USED_LETTERS = "C, B, A, ";
-
   private static final int INITIAL_TRIES = 5;
   private static final int TWO = 2;
   private static final int THREE = 3;
@@ -85,7 +83,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    HangmanGame result = gameService.enterCharacter(GAME_ID, LETTER_P);
+    HangmanGame result = gameService.submitLetter(GAME_ID, LETTER_P);
 
     assertNotNull(result);
     assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
@@ -98,7 +96,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    HangmanGame result = gameService.enterCharacter(GAME_ID, LETTER_Q);
+    HangmanGame result = gameService.submitLetter(GAME_ID, LETTER_Q);
 
     assertNotNull(result);
     assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
@@ -111,7 +109,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    HangmanGame result = gameService.enterCharacter(GAME_ID, LOWERCASE_P);
+    HangmanGame result = gameService.submitLetter(GAME_ID, LOWERCASE_P);
 
     assertNotNull(result);
     assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
@@ -124,9 +122,9 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    gameService.enterCharacter(GAME_ID, LETTER_Q);
-    gameService.enterCharacter(GAME_ID, LETTER_Q);
-    gameService.enterCharacter(GAME_ID, "q"); // same letter, different case
+    gameService.submitLetter(GAME_ID, LETTER_Q);
+    gameService.submitLetter(GAME_ID, LETTER_Q);
+    gameService.submitLetter(GAME_ID, "q"); // same letter, different case
 
     assertEquals(INITIAL_TRIES - 1, game.getNumberTries());
     assertEquals(1, game.getCharacters().size());
@@ -139,8 +137,8 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    gameService.enterCharacter(GAME_ID, LETTER_P);
-    gameService.enterCharacter(GAME_ID, LETTER_P);
+    gameService.submitLetter(GAME_ID, LETTER_P);
+    gameService.submitLetter(GAME_ID, LETTER_P);
 
     assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
     assertEquals(1, game.getCharacters().size());
@@ -155,7 +153,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    gameService.enterCharacter(GAME_ID, LETTER_P);
+    gameService.submitLetter(GAME_ID, LETTER_P);
 
     assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
     assertTrue(game.getCharacters().isEmpty());
@@ -171,7 +169,7 @@ class HangmanGameServiceImplTest {
     String[] invalidGuesses = {null, "", "PP", "1", " "};
     for (String invalidGuess : invalidGuesses) {
       org.junit.jupiter.api.Assertions.assertThrows(
-          IllegalArgumentException.class, () -> gameService.enterCharacter(GAME_ID, invalidGuess));
+          IllegalArgumentException.class, () -> gameService.submitLetter(GAME_ID, invalidGuess));
     }
     assertEquals(HIDDEN_WORD_FULL, new String(game.getHiddenWord()));
     assertTrue(game.getCharacters().isEmpty());
@@ -213,7 +211,7 @@ class HangmanGameServiceImplTest {
 
     HangmanGame savedGame = gameWithWord(WORD_APPLE);
 
-    when(wordService.randomWordGenerator()).thenReturn(word);
+    when(wordService.generateRandomWord()).thenReturn(word);
     when(gameRepository.save(any(HangmanGame.class))).thenReturn(savedGame);
     when(gameDao.get(GAME_ID)).thenReturn(savedGame);
 
@@ -226,7 +224,7 @@ class HangmanGameServiceImplTest {
     assertEquals(HIDDEN_WORD_A_E, new String(result.getHiddenWord()));
     verify(alphabetService).setGameAlphabet(GAME_ID);
     verify(alphabetService, times(TWO))
-        .saveCharacterWithUsed(eq(GAME_ID), any(Symbol.class), anySet());
+        .saveCharacterWithUsedLetters(eq(GAME_ID), any(Symbol.class), anySet());
   }
 
   @Test
@@ -256,7 +254,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    String result = gameService.resultWord(GAME_ID);
+    String result = gameService.getResultWord(GAME_ID);
 
     assertEquals(EXPECTED_GAME_OVER_RESULT, result);
   }
@@ -272,7 +270,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    String result = gameService.resultWord(GAME_ID);
+    String result = gameService.getResultWord(GAME_ID);
 
     assertEquals(EXPECTED_WIN_RESULT, result);
   }
@@ -288,7 +286,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    String result = gameService.resultWord(GAME_ID);
+    String result = gameService.getResultWord(GAME_ID);
 
     assertNull(result);
   }
@@ -305,24 +303,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
 
-    String result = gameService.getUsedLetters(GAME_ID);
-
-    assertEquals(EXPECTED_USED_LETTERS, result);
-  }
-
-  @Test
-  void shouldGetusedLettersArray() {
-
-    HangmanGame game = new HangmanGame();
-    game.setId(GAME_ID);
-    game.setCharacters(new HashSet<>());
-    game.getCharacters().add(symbol(LETTER_A));
-    game.getCharacters().add(symbol(LETTER_B));
-    game.getCharacters().add(symbol(LETTER_C));
-
-    when(gameDao.get(GAME_ID)).thenReturn(game);
-
-    List<String> result = gameService.getusedLettersArray(GAME_ID);
+    List<String> result = gameService.getUsedLetters(GAME_ID);
 
     assertEquals(THREE, result.size());
     assertTrue(result.contains(LETTER_A));
@@ -341,9 +322,9 @@ class HangmanGameServiceImplTest {
     game.getCharacters().add(symbol(LETTER_C));
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
-    when(alphabetService.getUnusedCharacters(eq(GAME_ID), anySet())).thenReturn(UNUSED_CHARACTERS);
+    when(alphabetService.getUnusedLetters(eq(GAME_ID), anySet())).thenReturn(UNUSED_CHARACTERS);
 
-    List<Character> result = gameService.getUnusedCharacters(GAME_ID);
+    List<Character> result = gameService.getUnusedLetters(GAME_ID);
 
     assertNotNull(result);
     assertEquals(THREE, result.size());
@@ -380,7 +361,7 @@ class HangmanGameServiceImplTest {
 
     when(gameDao.getRunningGames()).thenReturn(games);
 
-    List<HangmanGame> result = gameService.getRunningGame();
+    List<HangmanGame> result = gameService.getRunningGames();
 
     assertNotNull(result);
     assertEquals(TWO, result.size());

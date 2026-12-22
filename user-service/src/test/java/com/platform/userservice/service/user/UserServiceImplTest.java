@@ -100,7 +100,7 @@ class UserServiceImplTest {
   @Test
   void testRemoveDeletesTheUserById() {
 
-    userService.remove(USER_ID);
+    userService.removeUser(USER_ID);
 
     verify(userRepository).deleteById(USER_ID);
   }
@@ -157,7 +157,7 @@ class UserServiceImplTest {
     Optional<User> foundUser = Optional.of(persistedUser);
     when(userRepository.findByUsername(USERNAME)).thenReturn(foundUser);
 
-    Optional<User> user = userService.findUserByName(USERNAME);
+    Optional<User> user = userService.findUserByUsername(USERNAME);
 
     verify(userRepository).findByUsername(USERNAME);
     boolean userPresent = user.isPresent();
@@ -174,7 +174,7 @@ class UserServiceImplTest {
     Optional<User> noUser = Optional.empty();
     when(userRepository.findByUsername(USERNAME)).thenReturn(noUser);
 
-    Optional<User> user = userService.findUserByName(USERNAME);
+    Optional<User> user = userService.findUserByUsername(USERNAME);
 
     boolean userPresent = user.isPresent();
     assertThat(userPresent).isFalse();

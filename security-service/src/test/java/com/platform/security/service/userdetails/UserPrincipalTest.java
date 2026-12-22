@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-class UserPrincipleTest {
+class UserPrincipalTest {
 
   private static User user(String userId, String username) {
     return new User(
@@ -27,7 +27,7 @@ class UserPrincipleTest {
 
   @Test
   void buildMapsUserFieldsAndRoleNames() {
-    UserPrinciple principal = UserPrinciple.build(user("user-id-1", "petar"));
+    UserPrincipal principal = UserPrincipal.build(user("user-id-1", "petar"));
 
     assertEquals("user-id-1", principal.getId());
     assertEquals("petar", principal.getUsername());
@@ -41,7 +41,7 @@ class UserPrincipleTest {
 
   @Test
   void accountIsAlwaysActive() {
-    UserPrinciple principal = UserPrinciple.build(user("user-id-1", "petar"));
+    UserPrincipal principal = UserPrincipal.build(user("user-id-1", "petar"));
 
     assertTrue(principal.isAccountNonExpired());
     assertTrue(principal.isAccountNonLocked());
@@ -51,9 +51,9 @@ class UserPrincipleTest {
 
   @Test
   void equalityIsBasedOnUserIdOnly() {
-    UserPrinciple first = UserPrinciple.build(user("same-id", "alice"));
-    UserPrinciple sameIdDifferentName = UserPrinciple.build(user("same-id", "bob"));
-    UserPrinciple differentId = UserPrinciple.build(user("other-id", "alice"));
+    UserPrincipal first = UserPrincipal.build(user("same-id", "alice"));
+    UserPrincipal sameIdDifferentName = UserPrincipal.build(user("same-id", "bob"));
+    UserPrincipal differentId = UserPrincipal.build(user("other-id", "alice"));
 
     assertEquals(first, sameIdDifferentName);
     assertNotEquals(first, differentId);

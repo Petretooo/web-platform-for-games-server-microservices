@@ -52,7 +52,7 @@ class ChatServiceImplTest {
 
     Message incomingMessage = incomingMessage(GameRoomStatus.MESSAGE);
 
-    MessageDiscussion discussion = chatService.handleChatMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, incomingMessage);
 
     GameRoomStatus discussionStatus = discussion.getStatus();
     assertThat(discussionStatus).isEqualTo(GameRoomStatus.MESSAGE);
@@ -83,7 +83,7 @@ class ChatServiceImplTest {
 
     Message incomingMessage = incomingMessage(GameRoomStatus.JOIN);
 
-    MessageDiscussion discussion = chatService.handleChatMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, incomingMessage);
 
     GameRoomStatus discussionStatus = discussion.getStatus();
     assertThat(discussionStatus).isEqualTo(GameRoomStatus.JOIN);
@@ -101,7 +101,7 @@ class ChatServiceImplTest {
 
     Message incomingMessage = incomingMessage(GameRoomStatus.LEAVE);
 
-    MessageDiscussion discussion = chatService.handleChatMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, incomingMessage);
 
     // CHAT-03: a participant leaving must not delete the room's persisted history.
     verifyNoInteractions(messageRepository);
@@ -119,7 +119,7 @@ class ChatServiceImplTest {
 
     Message incomingMessage = incomingMessage(null);
 
-    MessageDiscussion discussion = chatService.handleChatMessage(ROOM_ID, incomingMessage);
+    MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, incomingMessage);
 
     assertThat(discussion).isNull();
     verifyNoInteractions(messageRepository);
@@ -132,7 +132,7 @@ class ChatServiceImplTest {
     List<com.platform.chat.model.Message> storedMessages = List.of(storedMessage);
     when(messageRepository.findAllByRoomIdOrderByTimestampAsc(ROOM_ID)).thenReturn(storedMessages);
 
-    List<Message> resultMessages = chatService.getMessagesByGameRoom(ROOM_ID);
+    List<Message> resultMessages = chatService.getMessagesByRoomId(ROOM_ID);
 
     verify(messageRepository).findAllByRoomIdOrderByTimestampAsc(ROOM_ID);
 
@@ -153,7 +153,7 @@ class ChatServiceImplTest {
     List<com.platform.chat.model.Message> storedMessages = List.of(legacyMessage);
     when(messageRepository.findAllByRoomIdOrderByTimestampAsc(ROOM_ID)).thenReturn(storedMessages);
 
-    List<Message> resultMessages = chatService.getMessagesByGameRoom(ROOM_ID);
+    List<Message> resultMessages = chatService.getMessagesByRoomId(ROOM_ID);
 
     int messageCount = resultMessages.size();
     assertThat(messageCount).isEqualTo(SINGLE_MESSAGE_COUNT);
@@ -167,7 +167,7 @@ class ChatServiceImplTest {
 
     Message incomingMessage = incomingMessage(GameRoomStatus.MESSAGE);
 
-    Message savedMessage = chatService.addMessageToGameRoomChat(ROOM_ID, incomingMessage);
+    Message savedMessage = chatService.addMessage(ROOM_ID, incomingMessage);
 
     ArgumentCaptor<com.platform.chat.model.Message> storedMessageCaptor =
         ArgumentCaptor.forClass(com.platform.chat.model.Message.class);
@@ -192,7 +192,7 @@ class ChatServiceImplTest {
   @Test
   void testDeleteChatRemovesThePersistedHistory() {
 
-    chatService.deleteChat(ROOM_ID);
+    chatService.deleteMessagesByRoomId(ROOM_ID);
 
     verify(messageRepository).deleteByRoomId(ROOM_ID);
   }

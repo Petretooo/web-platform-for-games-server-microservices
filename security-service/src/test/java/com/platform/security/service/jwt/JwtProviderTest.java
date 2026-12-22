@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.platform.security.service.userdetails.UserPrinciple;
+import com.platform.security.service.userdetails.UserPrincipal;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureException;
@@ -42,8 +42,8 @@ class JwtProviderTest {
   }
 
   private Authentication authentication(String username) {
-    UserPrinciple principal =
-        new UserPrinciple(
+    UserPrincipal principal =
+        new UserPrincipal(
             "user-id-1", username, username + "@example.com", "hashed-password", List.of());
     return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
   }

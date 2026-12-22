@@ -33,6 +33,6 @@ public interface DotsAndBoxesGameServiceClient {
    * @return the authoritative result of the checked try
    */
   @PostExchange("/{roomId}/validations")
-  DotsAndBoxesResultDto checkGame(
+  DotsAndBoxesResultDto validateTry(
       @PathVariable String roomId, @RequestBody DotsAndBoxesTryDto tryDto);
 }

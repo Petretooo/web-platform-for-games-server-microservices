@@ -24,7 +24,7 @@ public interface GameRoomService {
    * @param gameRoomId the id of the room to find
    * @return the room with the given id, null when no such room exists
    */
-  GameRoom getGameRoom(String gameRoomId);
+  GameRoom getRoom(String gameRoomId);
 
   /**
    * Creates a room with a fresh board. The method name is historical: the room service started as
@@ -33,14 +33,14 @@ public interface GameRoomService {
    * @param gameRoomName the display name of the room to create
    * @return the created room
    */
-  GameRoom createTicTacToeGameRoom(String gameRoomName);
+  GameRoom createRoom(String gameRoomName);
 
   /**
    * Deletes the room with the given id.
    *
    * @param gameRoomId the id of the room to delete
    */
-  void deleteGameRoom(String gameRoomId);
+  void deleteRoom(String gameRoomId);
 
   /**
    * Closes the room and records the winner of its game.
@@ -48,7 +48,7 @@ public interface GameRoomService {
    * @param roomId the id of the room to close
    * @param username the username of the winner
    */
-  void updateGameRoom(String roomId, String username);
+  void closeRoom(String roomId, String username);
 
   /**
    * Adds the player to the room: first free slot when available, no-op when the player is already
@@ -56,7 +56,7 @@ public interface GameRoomService {
    *
    * @param roomPlayerDto the room and the player joining it
    */
-  void joinGameRoom(DotsAndBoxesPlayerDto roomPlayerDto);
+  void joinRoom(DotsAndBoxesPlayerDto roomPlayerDto);
 
   /**
    * Removes the player from the room, deletes his join row and hands the turn over when the
@@ -64,7 +64,7 @@ public interface GameRoomService {
    *
    * @param roomPlayerDto the room and the player leaving it
    */
-  void leaveGameRoom(DotsAndBoxesPlayerDto roomPlayerDto);
+  void leaveRoom(DotsAndBoxesPlayerDto roomPlayerDto);
 
   /**
    * Reads the full board state of one room: every box and every edge with its render data.

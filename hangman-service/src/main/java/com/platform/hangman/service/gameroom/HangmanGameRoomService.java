@@ -1,8 +1,8 @@
 package com.platform.hangman.service.gameroom;
 
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomPlayerDto;
 import com.platform.hangman.dto.GameRoomTryDto;
+import com.platform.hangman.dto.HangmanPlayerDto;
 import com.platform.hangman.model.HangmanGameRoom;
 import java.util.List;
 
@@ -13,43 +13,34 @@ import java.util.List;
 public interface HangmanGameRoomService {
 
   /**
-   * Returns every room still open for play.
+   * Returns every active room.
    *
-   * @return the list of active rooms
+   * @return the active rooms
    */
   List<HangmanGameRoom> getAllRooms();
 
   /**
-   * Returns one room by its id.
+   * Creates one room with a random word from the pool.
    *
-   * @param gameRoomId the id of the room to load
-   * @return the room with the given id, or null when no room matches
-   */
-  HangmanGameRoom getGameRoom(String gameRoomId);
-
-  /**
-   * Creates one new open room for the given name, together with its empty game.
-   *
-   * @param gameRoomName the display name of the room to create
+   * @param gameRoomName the name of the room to create
    * @return the created room
    */
-  HangmanGameRoom createHangmanGameRoom(String gameRoomName);
+  HangmanGameRoom createRoom(String gameRoomName);
 
   /**
    * Deletes one room by its id.
    *
    * @param gameRoomId the id of the room to delete
    */
-  void deleteGameRoom(String gameRoomId);
+  void deleteRoom(String gameRoomId);
 
   /**
-   * Adds the second player to the room, creating the player's game.
+   * Returns one room by its id.
    *
-   * @param gameRoomId the id of the room to join
-   * @param secondPlayerId the id of the player joining the room
-   * @return whether the second player was added
+   * @param gameRoomId the id of the room to read
+   * @return the room with the given id
    */
-  boolean addSecondPlayer(String gameRoomId, String secondPlayerId);
+  HangmanGameRoom getRoom(String gameRoomId);
 
   /**
    * Returns the full wire state of one room, with both players resolved from the user service.
@@ -57,7 +48,7 @@ public interface HangmanGameRoomService {
    * @param gameRoomId the id of the room to read
    * @return the room state
    */
-  GameRoomInfoDto getGameRoomInfo(String gameRoomId);
+  GameRoomInfoDto getRoomInfo(String gameRoomId);
 
   /**
    * Records one try inside the room and returns the updated room state.
@@ -66,21 +57,21 @@ public interface HangmanGameRoomService {
    * @param message the try that was made
    * @return the updated room state
    */
-  GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message);
+  GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message);
 
   /**
    * Adds the player of the payload to the room, joining both players when the room is full.
    *
    * @param roomPlayerDto the room and the player joining it
    */
-  void joinGameRoom(GameRoomPlayerDto roomPlayerDto);
+  void joinRoom(HangmanPlayerDto roomPlayerDto);
 
   /**
    * Removes the player of the payload from the room.
    *
    * @param roomPlayerDto the room and the player leaving it
    */
-  void leaveGameRoom(GameRoomPlayerDto roomPlayerDto);
+  void leaveRoom(HangmanPlayerDto roomPlayerDto);
 
   /**
    * Maps one room to its wire state, resolving both players from the user service.
@@ -88,5 +79,5 @@ public interface HangmanGameRoomService {
    * @param room the room to map
    * @return the room state for the wire
    */
-  GameRoomInfoDto mapGameRoomToDto(HangmanGameRoom room);
+  GameRoomInfoDto toGameRoomInfoDto(HangmanGameRoom room);
 }

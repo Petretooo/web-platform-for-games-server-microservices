@@ -86,7 +86,7 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeDto message = tryMessage(TRY_MESSAGE);
     TicTacToeResultDto checkResult = decidedCheckResult();
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(ticTacToeGameServiceClient.checkGame(anyString(), any(TicTacToeTryDto.class)))
+    when(ticTacToeGameServiceClient.validateTry(anyString(), any(TicTacToeTryDto.class)))
         .thenReturn(checkResult);
 
     TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
@@ -94,7 +94,7 @@ class MultiplayerTicTacToeServiceImplTest {
     assertThat(resultsDto).isSameAs(checkResult);
 
     ArgumentCaptor<TicTacToeTryDto> tryCaptor = ArgumentCaptor.forClass(TicTacToeTryDto.class);
-    verify(ticTacToeGameServiceClient).checkGame(anyString(), tryCaptor.capture());
+    verify(ticTacToeGameServiceClient).validateTry(anyString(), tryCaptor.capture());
     TicTacToeTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -118,7 +118,7 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeGameRoom room = roomWithFirstUser(FIRST_USER_ID);
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(ticTacToeGameServiceClient.checkGame(anyString(), any(TicTacToeTryDto.class)))
+    when(ticTacToeGameServiceClient.validateTry(anyString(), any(TicTacToeTryDto.class)))
         .thenThrow(checkFailure);
 
     assertThatThrownBy(

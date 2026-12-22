@@ -33,5 +33,5 @@ public interface TicTacToeGameServiceClient {
    * @return the authoritative result of the checked try
    */
   @PostExchange("/{roomId}/validations")
-  TicTacToeResultDto checkGame(@PathVariable String roomId, @RequestBody TicTacToeTryDto tryDto);
+  TicTacToeResultDto validateTry(@PathVariable String roomId, @RequestBody TicTacToeTryDto tryDto);
 }

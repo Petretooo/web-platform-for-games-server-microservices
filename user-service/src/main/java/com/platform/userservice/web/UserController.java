@@ -108,7 +108,7 @@ public class UserController {
 
     return ResponseEntity.ok(
         userService
-            .findUserByName(username)
+            .findUserByUsername(username)
             .map(UserResponse::from)
             .orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + username)));
@@ -143,7 +143,7 @@ public class UserController {
     // SEC-01 (defense in depth behind the gateway, which already forbids external DELETEs):
     // deletion is an admin mutation and requires a verified principal bound by JwtAuthFilter.
     com.platform.common.security.AuthenticatedUser.requireUsername();
-    userService.remove(userId);
+    userService.removeUser(userId);
     return ResponseEntity.noContent().build();
   }
 }

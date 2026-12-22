@@ -76,7 +76,7 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
    * {@inheritDoc}
    */
   @Override
-  public TicTacToeResultDto checkGame(TicTacToeGameRoom room, TicTacToeDto message) {
+  public TicTacToeResultDto validateTry(TicTacToeGameRoom room, TicTacToeDto message) {
 
     TicTacToeResultDto result = new TicTacToeResultDto();
 
@@ -84,7 +84,7 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
     result.setSenderId(senderId);
 
     TicTacToeGameRoom persistedRoom =
-        room == null ? null : gameRoomService.getGameRoom(room.getGameRoomId());
+        room == null ? null : gameRoomService.getRoom(room.getGameRoomId());
 
     boolean roomOrMessageMissing = persistedRoom == null || message == null;
     if (roomOrMessageMissing) {
@@ -197,14 +197,13 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       // P0 fix: null-guard - user-service returns an empty 200 for unknown ids.
       boolean winnerUserPresent = winnerUser != null;
       if (winnerUserPresent) {
-        this.gameRoomService.updateGameRoom(
-            persistedRoom.getGameRoomId(), winnerUser.getUsername());
+        this.gameRoomService.closeRoom(persistedRoom.getGameRoomId(), winnerUser.getUsername());
       }
     }
 
     boolean gameDrawn = result.isDraw();
     if (gameDrawn) {
-      this.gameRoomService.updateGameRoom(persistedRoom.getGameRoomId(), null);
+      this.gameRoomService.closeRoom(persistedRoom.getGameRoomId(), null);
     }
 
     return result;

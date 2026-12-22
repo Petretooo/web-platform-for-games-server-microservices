@@ -54,7 +54,7 @@ class UserDetailsServiceImplTest {
     UserDetails loaded = userDetailsService.loadUserByUsername("petar");
 
     assertEquals("petar", loaded.getUsername());
-    assertEquals("petar@example.com", ((UserPrinciple) loaded).getEmail());
+    assertEquals("petar@example.com", ((UserPrincipal) loaded).getEmail());
     assertEquals("hashed-password", loaded.getPassword());
     assertEquals(2, loaded.getAuthorities().size());
     assertTrue(

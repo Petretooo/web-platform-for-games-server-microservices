@@ -162,7 +162,7 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public GameRoom getGameRoom(String gameRoomId) {
+  public GameRoom getRoom(String gameRoomId) {
 
     GameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
     if (room == null) {
@@ -175,7 +175,7 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public GameRoom createTicTacToeGameRoom(String gameRoomName) {
+  public GameRoom createRoom(String gameRoomName) {
 
     GameRoom gameRoom = new GameRoom();
 
@@ -199,7 +199,7 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void deleteGameRoom(String gameRoomId) {
+  public void deleteRoom(String gameRoomId) {
 
     GameRoom gameRoom =
         this.gameRoomRepository
@@ -222,9 +222,9 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void joinGameRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
+  public void joinRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
 
-    GameRoom gameRoom = getGameRoom(roomPlayerDto.getGameRoomId());
+    GameRoom gameRoom = getRoom(roomPlayerDto.getGameRoomId());
 
     User user = fetchUser(roomPlayerDto.getUserId());
 
@@ -278,7 +278,7 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void leaveGameRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
+  public void leaveRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
 
     GameRoom gameRoom =
         this.gameRoomRepository
@@ -327,7 +327,7 @@ public class GameRoomServiceImpl implements GameRoomService {
    * {@inheritDoc}
    */
   @Override
-  public void updateGameRoom(String roomId, String username) {
+  public void closeRoom(String roomId, String username) {
 
     GameRoom room =
         this.gameRoomRepository

@@ -86,7 +86,7 @@ class UserStatsServiceImplTest {
 
     when(userStatsDao.findById(USER_STATS_ID)).thenReturn(Optional.of(expectedUserStats));
 
-    UserStats result = userStatsService.get(USER_STATS_ID);
+    UserStats result = userStatsService.getByGameStatsId(USER_STATS_ID);
 
     assertNotNull(result);
     assertEquals(expectedUserStats, result);
@@ -98,7 +98,8 @@ class UserStatsServiceImplTest {
     when(userStatsDao.findById(USER_STATS_ID)).thenReturn(Optional.empty());
 
     EntityNotFoundException exception =
-        assertThrows(EntityNotFoundException.class, () -> userStatsService.get(USER_STATS_ID));
+        assertThrows(
+            EntityNotFoundException.class, () -> userStatsService.getByGameStatsId(USER_STATS_ID));
 
     assertEquals(NOT_FOUND_MESSAGE, exception.getMessage());
   }
@@ -114,7 +115,7 @@ class UserStatsServiceImplTest {
 
     when(userStatsDao.save(any(UserStats.class))).thenReturn(expectedUserStats);
 
-    UserStats result = userStatsService.save(user, WORD);
+    UserStats result = userStatsService.saveForUser(user, WORD);
 
     assertNotNull(result);
     assertEquals(expectedUserStats, result);
@@ -144,7 +145,7 @@ class UserStatsServiceImplTest {
     when(userStatsDao.findByIdUserStats(FIRST_USER_ID)).thenReturn(userStatsList);
     when(userStatsDao.findByIdUserStats(SECOND_USER_ID)).thenReturn(new ArrayList<>());
 
-    UserStats result = userStatsService.update(game);
+    UserStats result = userStatsService.updateForGame(game);
 
     assertNotNull(result);
     assertEquals(userStats1, result);
@@ -213,7 +214,7 @@ class UserStatsServiceImplTest {
     when(gameStatsDao.findByGameId(game.getId())).thenReturn(gameStats);
     when(userStatsDao.findByIdUserStats(FIRST_USER_ID)).thenReturn(new ArrayList<>());
 
-    UserStats result = userStatsService.update(game);
+    UserStats result = userStatsService.updateForGame(game);
 
     assertNull(result);
   }
@@ -224,7 +225,7 @@ class UserStatsServiceImplTest {
     UserStats userStats = new UserStats();
     when(userStatsDao.findById(USER_STATS_ID)).thenReturn(Optional.of(userStats));
 
-    userStatsService.remove(USER_STATS_ID);
+    userStatsService.removeByGameStatsId(USER_STATS_ID);
 
     verify(userStatsDao, times(1)).delete(userStats);
   }
@@ -235,7 +236,9 @@ class UserStatsServiceImplTest {
     when(userStatsDao.findById(USER_STATS_ID)).thenReturn(Optional.empty());
 
     EntityNotFoundException exception =
-        assertThrows(EntityNotFoundException.class, () -> userStatsService.remove(USER_STATS_ID));
+        assertThrows(
+            EntityNotFoundException.class,
+            () -> userStatsService.removeByGameStatsId(USER_STATS_ID));
 
     assertEquals(NOT_FOUND_MESSAGE, exception.getMessage());
   }
@@ -257,7 +260,7 @@ class UserStatsServiceImplTest {
     when(gameStatsDao.findByGameId(FIRST_GAME_ID)).thenReturn(gameStats);
     when(userStatsDao.findByIdUserStats(FIRST_USER_ID)).thenReturn(List.of(candidate));
 
-    return userStatsService.update(game);
+    return userStatsService.updateForGame(game);
   }
 
   private HangmanGame game(String gameId, String currentWord, char[] hiddenWord) {

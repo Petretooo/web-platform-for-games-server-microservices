@@ -23,7 +23,7 @@ public interface UserService {
    *
    * @param userId id of the user to delete
    */
-  void remove(String userId);
+  void removeUser(String userId);
 
   /**
    * Returns all users.
@@ -46,5 +46,5 @@ public interface UserService {
    * @param username username of the user to find
    * @return the user when present, empty otherwise
    */
-  Optional<User> findUserByName(String username);
+  Optional<User> findUserByUsername(String username);
 }

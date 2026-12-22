@@ -40,7 +40,7 @@ public interface GameStatsService {
    * @param status the status to record
    * @return the updated stats
    */
-  HangmanGameStats updateGameStatsBuStatus(String gameId, GameStatus status);
+  HangmanGameStats updateGameStatsByStatus(String gameId, GameStatus status);
 
   /**
    * Returns the stats recorded for one game.

@@ -21,7 +21,7 @@ public interface ChatService {
    * @return the discussion to broadcast to the room's subscribers, or null when the status is
    *     null and nothing should be broadcast
    */
-  MessageDiscussion handleChatMessage(String roomId, Message message);
+  MessageDiscussion handleMessage(String roomId, Message message);
 
   /**
    * Returns the persisted history of the room, oldest first.
@@ -29,7 +29,7 @@ public interface ChatService {
    * @param roomId id of the game room
    * @return the room's messages, oldest first
    */
-  List<Message> getMessagesByGameRoom(String roomId);
+  List<Message> getMessagesByRoomId(String roomId);
 
   /**
    * Persists the message and returns the stored dto (including its timestamp) so the controller
@@ -39,7 +39,7 @@ public interface ChatService {
    * @param message the chat message to persist
    * @return the stored message dto, including its send time
    */
-  Message addMessageToGameRoomChat(String roomId, Message message);
+  Message addMessage(String roomId, Message message);
 
   /**
    * Deletes the persisted history of the room. Explicit room-closure / retention cleanup only:
@@ -47,5 +47,5 @@ public interface ChatService {
    *
    * @param roomId id of the game room whose history is deleted
    */
-  void deleteChat(String roomId);
+  void deleteMessagesByRoomId(String roomId);
 }

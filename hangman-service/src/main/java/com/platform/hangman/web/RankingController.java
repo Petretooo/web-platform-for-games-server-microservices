@@ -62,8 +62,8 @@ public class RankingController {
 
     List<RankingDto> rankList =
         PERIOD_MONTH.equals(period)
-            ? rankService.getRankByMonth().getDtoList()
-            : rankService.getRankList().getDtoList();
+            ? rankService.getMonthlyRankings().getDtoList()
+            : rankService.getAllTimeRankings().getDtoList();
     return ResponseEntity.ok(rankList);
   }
 }

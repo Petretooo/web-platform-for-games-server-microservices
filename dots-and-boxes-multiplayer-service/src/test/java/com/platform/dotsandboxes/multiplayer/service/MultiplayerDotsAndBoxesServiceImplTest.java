@@ -85,7 +85,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     DotsAndBoxesDto message = tryMessage(TRY_MESSAGE);
     DotsAndBoxesResultDto checkResult = decidedCheckResult();
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
-    when(dotsAndBoxesGameServiceClient.checkGame(anyString(), any(DotsAndBoxesTryDto.class)))
+    when(dotsAndBoxesGameServiceClient.validateTry(anyString(), any(DotsAndBoxesTryDto.class)))
         .thenReturn(checkResult);
 
     DotsAndBoxesResultDto resultsDto =
@@ -95,7 +95,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
 
     ArgumentCaptor<DotsAndBoxesTryDto> tryCaptor =
         ArgumentCaptor.forClass(DotsAndBoxesTryDto.class);
-    verify(dotsAndBoxesGameServiceClient).checkGame(anyString(), tryCaptor.capture());
+    verify(dotsAndBoxesGameServiceClient).validateTry(anyString(), tryCaptor.capture());
     DotsAndBoxesTryDto postedTry = tryCaptor.getValue();
     assertThat(postedTry.getRoom()).isSameAs(room);
     assertThat(postedTry.getMessage()).isSameAs(message);
@@ -119,7 +119,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     GameRoom room = roomWithFirstUser(FIRST_USER_ID);
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
     RestClientException checkFailure = new RestClientException(FAILURE_MESSAGE);
-    when(dotsAndBoxesGameServiceClient.checkGame(anyString(), any(DotsAndBoxesTryDto.class)))
+    when(dotsAndBoxesGameServiceClient.validateTry(anyString(), any(DotsAndBoxesTryDto.class)))
         .thenThrow(checkFailure);
 
     assertThatThrownBy(

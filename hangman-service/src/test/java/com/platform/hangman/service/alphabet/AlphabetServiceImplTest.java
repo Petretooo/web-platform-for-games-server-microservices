@@ -39,7 +39,7 @@ class AlphabetServiceImplTest {
     alphabetService.setGameAlphabet(gameId);
     alphabetService.saveCharacter(gameId, symbolA);
 
-    Map<Character, Boolean> gameAlphabet = alphabetService.getCurrentGameAlphabet(gameId);
+    Map<Character, Boolean> gameAlphabet = alphabetService.getAlphabet(gameId);
     boolean isSymbolUsed = gameAlphabet.get('A');
 
     assertTrue(isSymbolUsed);
@@ -57,9 +57,9 @@ class AlphabetServiceImplTest {
 
     Set<Symbol> symbols = Collections.EMPTY_SET;
 
-    alphabetService.saveCharacterWithUsed(gameId, symbolA, symbols);
+    alphabetService.saveCharacterWithUsedLetters(gameId, symbolA, symbols);
 
-    Map<Character, Boolean> gameAlphabet = alphabetService.getCurrentGameAlphabet(gameId);
+    Map<Character, Boolean> gameAlphabet = alphabetService.getAlphabet(gameId);
     boolean isSymbolUsed = gameAlphabet.get('A');
 
     assertTrue(isSymbolUsed);
@@ -76,9 +76,9 @@ class AlphabetServiceImplTest {
     Set<Symbol> symbols = new HashSet<Symbol>();
     symbols.add(symbolA);
 
-    alphabetService.getUnusedCharacters(gameId, symbols);
+    alphabetService.getUnusedLetters(gameId, symbols);
 
-    Map<Character, Boolean> gameAlphabet = alphabetService.getCurrentGameAlphabet(gameId);
+    Map<Character, Boolean> gameAlphabet = alphabetService.getAlphabet(gameId);
 
     assertNotNull(gameAlphabet);
   }

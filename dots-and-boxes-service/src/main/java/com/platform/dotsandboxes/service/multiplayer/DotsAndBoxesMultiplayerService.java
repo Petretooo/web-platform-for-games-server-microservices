@@ -19,5 +19,5 @@ public interface DotsAndBoxesMultiplayerService {
    * @param message the edge move sent by the player
    * @return the outcome of the checked move
    */
-  DotsAndBoxesResultDto checkGame(GameRoom room, DotsAndBoxesDto message);
+  DotsAndBoxesResultDto validateTry(GameRoom room, DotsAndBoxesDto message);
 }

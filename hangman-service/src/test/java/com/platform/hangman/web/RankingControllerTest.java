@@ -40,7 +40,7 @@ class RankingControllerTest {
         new RankingDto(
             "rank-id", "user-id", "player", "word", 500, java.time.LocalDate.parse("2026-12-18"));
     dtoList.setDtoList(List.of(dto));
-    when(rankService.getRankList()).thenReturn(dtoList);
+    when(rankService.getAllTimeRankings()).thenReturn(dtoList);
 
     ResponseEntity<List<RankingDto>> response = controller.listRankings("all-time");
 
@@ -57,7 +57,7 @@ class RankingControllerTest {
         new RankingDto(
             "rank-id", "user-id", "player", "word", 500, java.time.LocalDate.parse("2026-12-18"));
     dtoList.setDtoList(List.of(dto));
-    when(rankService.getRankByMonth()).thenReturn(dtoList);
+    when(rankService.getMonthlyRankings()).thenReturn(dtoList);
 
     ResponseEntity<List<RankingDto>> response = controller.listRankings("month");
 

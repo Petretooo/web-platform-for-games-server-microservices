@@ -1,6 +1,6 @@
 package com.platform.security.service.jwt;
 
-import com.platform.security.service.userdetails.UserPrinciple;
+import com.platform.security.service.userdetails.UserPrincipal;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
@@ -56,7 +56,7 @@ public class JwtProvider {
    */
   public String generateJwtToken(Authentication authentication) {
 
-    UserPrinciple userPrincipal = (UserPrinciple) authentication.getPrincipal();
+    UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
 
     Date issuedAt = new Date();
     Date expiration = new Date(System.currentTimeMillis() + jwtExpiration);

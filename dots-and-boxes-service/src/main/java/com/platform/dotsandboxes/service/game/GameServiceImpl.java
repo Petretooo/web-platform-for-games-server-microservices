@@ -159,32 +159,32 @@ public class GameServiceImpl implements GameService {
    * {@inheritDoc}
    */
   @Override
-  public Game getGame(String id) {
+  public Game getGame(String gameId) {
 
     return this.gameRepository
-        .findById(id)
-        .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+        .findById(gameId)
+        .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + gameId));
   }
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public void deleteGame(String id) {
+  public void deleteGame(String gameId) {
 
-    this.gameRepository.deleteGameGraph(id);
+    this.gameRepository.deleteGameGraph(gameId);
   }
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public void updateGameWinner(String id, String username) {
+  public void updateGameWinner(String gameId, String username) {
 
     Game game =
         this.gameRepository
-            .findById(id)
-            .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+            .findById(gameId)
+            .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + gameId));
     game.setWinnerUsername(username);
 
     // Neo4j has no dirty checking: the winner is persisted explicitly.

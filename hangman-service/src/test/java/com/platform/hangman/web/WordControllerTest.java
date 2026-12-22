@@ -59,7 +59,7 @@ class WordControllerTest {
     secondWord.setWordId(SECOND_WORD_ID);
 
     when(wordService.findByPage(PAGE, 20)).thenReturn(List.of(firstWord, secondWord));
-    when(wordService.numberPages(20)).thenReturn(PAGE_COUNT);
+    when(wordService.numberOfPages(20)).thenReturn(PAGE_COUNT);
 
     ResponseEntity<WordResponse.WordPageResponse> response = controller.listWords(PAGE, 20);
 

@@ -69,7 +69,7 @@ public class WordController {
     List<WordResponse> words =
         wordService.findByPage(page, size).stream().map(WordResponse::from).toList();
     return ResponseEntity.ok(
-        new WordResponse.WordPageResponse(words, wordService.numberPages(size)));
+        new WordResponse.WordPageResponse(words, wordService.numberOfPages(size)));
   }
 
   /**

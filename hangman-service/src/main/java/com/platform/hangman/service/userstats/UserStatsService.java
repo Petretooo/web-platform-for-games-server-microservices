@@ -16,7 +16,7 @@ public interface UserStatsService {
    * @param gameStatsId the id of the game stats to read
    * @return the user stats recorded for the game stats
    */
-  UserStats get(String gameStatsId);
+  UserStats getByGameStatsId(String gameStatsId);
 
   /**
    * Records the opening stats of one game for the user.
@@ -25,7 +25,7 @@ public interface UserStatsService {
    * @param word the answer word of the game
    * @return the recorded user stats
    */
-  UserStats save(User user, String word);
+  UserStats saveForUser(User user, String word);
 
   /**
    * Updates the user stats when the game finishes, recording the earned score.
@@ -33,12 +33,12 @@ public interface UserStatsService {
    * @param game the finished game
    * @return the updated user stats
    */
-  UserStats update(HangmanGame game);
+  UserStats updateForGame(HangmanGame game);
 
   /**
    * Removes the user stats recorded for one game stats id.
    *
    * @param gameStatsId the id of the game stats whose user stats to remove
    */
-  void remove(String gameStatsId);
+  void removeByGameStatsId(String gameStatsId);
 }

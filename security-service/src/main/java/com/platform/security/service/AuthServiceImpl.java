@@ -168,7 +168,7 @@ public class AuthServiceImpl implements AuthService {
   private void createUser(User newUser) {
 
     try {
-      userServiceClient.create(newUser);
+      userServiceClient.createUser(newUser);
     } catch (org.springframework.web.client.HttpStatusCodeException exception) {
       // A duplicate email racing the username lookup is a conflict, not an outage.
       if (exception.getStatusCode() == org.springframework.http.HttpStatus.CONFLICT) {

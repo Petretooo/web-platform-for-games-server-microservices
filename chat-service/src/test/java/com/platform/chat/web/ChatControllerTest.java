@@ -41,12 +41,12 @@ class ChatControllerTest {
     List<Message> noMessages = List.of();
     MessageDiscussion expectedDiscussion =
         new MessageDiscussion(GameRoomStatus.MESSAGE, noMessages);
-    when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(expectedDiscussion);
+    when(chatService.handleMessage(ROOM_ID, incomingMessage)).thenReturn(expectedDiscussion);
 
     MessageDiscussion discussion =
         chatController.receiveMessage(ROOM_ID, incomingMessage, headersFor("alice"));
 
-    verify(chatService).handleChatMessage(ROOM_ID, incomingMessage);
+    verify(chatService).handleMessage(ROOM_ID, incomingMessage);
     assertThat(discussion).isSameAs(expectedDiscussion);
     assertThat(incomingMessage.getSenderName()).isEqualTo("alice");
   }
@@ -73,7 +73,7 @@ class ChatControllerTest {
   void testReceiveMessageBroadcastsNothingWhenTheServiceIgnoresTheEvent() {
 
     Message incomingMessage = new Message();
-    when(chatService.handleChatMessage(ROOM_ID, incomingMessage)).thenReturn(null);
+    when(chatService.handleMessage(ROOM_ID, incomingMessage)).thenReturn(null);
 
     MessageDiscussion discussion =
         chatController.receiveMessage(ROOM_ID, incomingMessage, headersFor("alice"));

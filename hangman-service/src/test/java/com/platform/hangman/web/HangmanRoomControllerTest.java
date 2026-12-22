@@ -16,7 +16,7 @@ import com.platform.hangman.dto.AddPlayerCommand;
 import com.platform.hangman.dto.GameRoomDto;
 import com.platform.hangman.dto.GameRoomHangmanDto;
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomResultsDto;
+import com.platform.hangman.dto.GameRoomResultDto;
 import com.platform.hangman.dto.GameRoomTryDto;
 import com.platform.hangman.dto.GameRoomTryInfoDto;
 import com.platform.hangman.dto.HangmanGameResponse;
@@ -103,8 +103,8 @@ class HangmanRoomControllerTest {
 
     GameRoomInfoDto firstInfo = new GameRoomInfoDto();
     GameRoomInfoDto secondInfo = new GameRoomInfoDto();
-    when(gameRoomService.mapGameRoomToDto(firstRoom)).thenReturn(firstInfo);
-    when(gameRoomService.mapGameRoomToDto(secondRoom)).thenReturn(secondInfo);
+    when(gameRoomService.toGameRoomInfoDto(firstRoom)).thenReturn(firstInfo);
+    when(gameRoomService.toGameRoomInfoDto(secondRoom)).thenReturn(secondInfo);
 
     ResponseEntity<List<GameRoomInfoDto>> response = controller.listRooms(1, 20);
 
@@ -118,7 +118,7 @@ class HangmanRoomControllerTest {
   void shouldGetRoom() {
 
     GameRoomInfoDto infoDto = new GameRoomInfoDto();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
 
     ResponseEntity<GameRoomInfoDto> response = controller.getRoom(ROOM_ID);
 
@@ -132,10 +132,10 @@ class HangmanRoomControllerTest {
     GameRoomHangmanDto dto = new GameRoomHangmanDto(ROOM_NAME, USER_ID);
     HangmanGameRoom room = new HangmanGameRoom();
     room.setGameRoomId(ROOM_ID);
-    when(gameRoomService.createHangmanGameRoom(ROOM_NAME)).thenReturn(room);
+    when(gameRoomService.createRoom(ROOM_NAME)).thenReturn(room);
 
     GameRoomInfoDto infoDto = new GameRoomInfoDto();
-    when(gameRoomService.mapGameRoomToDto(room)).thenReturn(infoDto);
+    when(gameRoomService.toGameRoomInfoDto(room)).thenReturn(infoDto);
 
     ResponseEntity<GameRoomInfoDto> response = controller.createRoom(dto);
 
@@ -154,8 +154,8 @@ class HangmanRoomControllerTest {
     ResponseEntity<GameRoomInfoDto> response = controller.createRoom(null);
 
     assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-    verify(gameRoomService, never()).createHangmanGameRoom(anyString());
-    verify(gameRoomService, never()).mapGameRoomToDto(any());
+    verify(gameRoomService, never()).createRoom(anyString());
+    verify(gameRoomService, never()).toGameRoomInfoDto(any());
     verifyNoInteractions(gameRecordProducerService);
   }
 
@@ -165,7 +165,7 @@ class HangmanRoomControllerTest {
     ResponseEntity<Void> response = controller.deleteRoom(ROOM_ID);
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-    verify(gameRoomService).deleteGameRoom(ROOM_ID);
+    verify(gameRoomService).deleteRoom(ROOM_ID);
     verifyNoInteractions(gameService, hangmanMultiplayerService);
   }
 
@@ -173,7 +173,7 @@ class HangmanRoomControllerTest {
   void shouldGetPlayerGame() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
 
     ResponseEntity<HangmanGameResponse> response = controller.getPlayerGame(ROOM_ID, USERNAME);
@@ -186,11 +186,11 @@ class HangmanRoomControllerTest {
   void shouldListPlayerMoves() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
 
     List<String> letters = List.of(LETTER);
-    when(gameService.getusedLettersArray(GAME_ID)).thenReturn(letters);
+    when(gameService.getUsedLetters(GAME_ID)).thenReturn(letters);
 
     ResponseEntity<List<String>> response = controller.listPlayerMoves(ROOM_ID, USERNAME);
 
@@ -202,25 +202,25 @@ class HangmanRoomControllerTest {
   void shouldSubmitPlayerMove() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
 
     ResponseEntity<Void> response =
         controller.submitPlayerMove(ROOM_ID, USERNAME, new SubmitMoveCommand(LETTER));
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-    verify(gameService).enterCharacter(GAME_ID, LETTER);
+    verify(gameService).submitLetter(GAME_ID, LETTER);
   }
 
   @Test
   void shouldGetPlayerAlphabet() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
 
     List<Character> characters = List.of('a', 'b');
-    when(gameService.getUnusedCharacters(GAME_ID)).thenReturn(characters);
+    when(gameService.getUnusedLetters(GAME_ID)).thenReturn(characters);
 
     ResponseEntity<List<Character>> response = controller.getPlayerAlphabet(ROOM_ID, USERNAME);
 
@@ -232,13 +232,13 @@ class HangmanRoomControllerTest {
   void shouldAddPlayer() {
 
     GameRoomInfoDto infoDto = new GameRoomInfoDto();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
 
     ResponseEntity<GameRoomInfoDto> response =
         controller.addPlayer(ROOM_ID, new AddPlayerCommand(USER_ID));
 
     verify(gameRoomService)
-        .joinGameRoom(
+        .joinRoom(
             argThat(dto -> ROOM_ID.equals(dto.getGameRoomId()) && USER_ID.equals(dto.getUserId())));
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(infoDto, response.getBody());
@@ -248,12 +248,12 @@ class HangmanRoomControllerTest {
   void shouldRemovePlayer() {
 
     GameRoomInfoDto infoDto = new GameRoomInfoDto();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
 
     ResponseEntity<GameRoomInfoDto> response = controller.removePlayer(ROOM_ID, USER_ID);
 
     verify(gameRoomService)
-        .leaveGameRoom(
+        .leaveRoom(
             argThat(dto -> ROOM_ID.equals(dto.getGameRoomId()) && USER_ID.equals(dto.getUserId())));
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(infoDto, response.getBody());
@@ -269,10 +269,10 @@ class HangmanRoomControllerTest {
     gameRoomDto.setGameRoomInfoDto(infoDto);
     gameRoomDto.setGameRoomTryDto(tryDto);
 
-    GameRoomResultsDto resultsDto = new GameRoomResultsDto(true);
-    when(hangmanMultiplayerService.checkGameRoom(infoDto, tryDto)).thenReturn(resultsDto);
+    GameRoomResultDto resultsDto = new GameRoomResultDto(true);
+    when(hangmanMultiplayerService.validateTry(infoDto, tryDto)).thenReturn(resultsDto);
 
-    ResponseEntity<GameRoomResultsDto> response = controller.validateMove(ROOM_ID, gameRoomDto);
+    ResponseEntity<GameRoomResultDto> response = controller.validateMove(ROOM_ID, gameRoomDto);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(resultsDto, response.getBody());
@@ -288,7 +288,7 @@ class HangmanRoomControllerTest {
     tryInfoDto.setGameRoomTryDto(tryDto);
 
     GameRoomInfoDto updatedInfo = new GameRoomInfoDto();
-    when(hangmanMultiplayerService.makeTry(ROOM_ID, tryDto)).thenReturn(updatedInfo);
+    when(hangmanMultiplayerService.recordTry(ROOM_ID, tryDto)).thenReturn(updatedInfo);
 
     ResponseEntity<GameRoomInfoDto> response = controller.recordMove(ROOM_ID, tryInfoDto);
 
@@ -300,7 +300,7 @@ class HangmanRoomControllerTest {
   void shouldRaiseUserServiceExceptionWhenTheUserLookupFails() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     when(userServiceClient.findByUsername(USERNAME))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR));
 
@@ -311,7 +311,7 @@ class HangmanRoomControllerTest {
   void shouldRejectForeignPlayerWithNotFound() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     // Resolved user is not a participant of this room.
     stubUserByName("intruder", "intruder-id");
 
@@ -322,14 +322,14 @@ class HangmanRoomControllerTest {
 
     // SEC-01: principal mismatch is 403 before any room lookup.
     assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-    verify(gameService, never()).getusedLettersArray(anyString());
+    verify(gameService, never()).getUsedLetters(anyString());
   }
 
   @Test
   void shouldRejectPlayerEndpointWhenPrincipalIsAnotherUser() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
     authenticateAs(OTHER_USERNAME);
 
@@ -345,7 +345,7 @@ class HangmanRoomControllerTest {
   void shouldRejectPlayerEndpointWhenUnauthenticated() {
 
     GameRoomInfoDto infoDto = buildRoomInfoWithPlayers();
-    when(gameRoomService.getGameRoomInfo(ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomInfo(ROOM_ID)).thenReturn(infoDto);
     stubUserByName(USERNAME, USER_ID);
     SecurityContextHolder.clearContext();
 

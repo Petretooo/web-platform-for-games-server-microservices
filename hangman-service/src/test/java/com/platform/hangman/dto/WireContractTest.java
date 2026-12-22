@@ -133,7 +133,7 @@ class WireContractTest {
   @Test
   void shouldSerializeDrawResultUnderTheDrawKey() throws Exception {
 
-    GameRoomResultsDto resultDto = new GameRoomResultsDto(true);
+    GameRoomResultDto resultDto = new GameRoomResultDto(true);
 
     String json = objectMapper.writeValueAsString(resultDto);
     JsonNode node = objectMapper.readTree(json);
@@ -142,15 +142,15 @@ class WireContractTest {
     assertTrue(node.get("draw").asBoolean());
     assertFalse(node.has("isDraw"));
 
-    GameRoomResultsDto roundTrip = objectMapper.readValue(json, GameRoomResultsDto.class);
+    GameRoomResultDto roundTrip = objectMapper.readValue(json, GameRoomResultDto.class);
     assertTrue(roundTrip.isDraw());
   }
 
   @Test
   void shouldCarryEveryResultShape() throws Exception {
 
-    GameRoomResultsDto outOfTries = new GameRoomResultsDto(OUT_OF_TRIES_USER_ID);
-    GameRoomResultsDto winnerLoser = new GameRoomResultsDto(WINNER_ID, LOSER_ID);
+    GameRoomResultDto outOfTries = new GameRoomResultDto(OUT_OF_TRIES_USER_ID);
+    GameRoomResultDto winnerLoser = new GameRoomResultDto(WINNER_ID, LOSER_ID);
 
     JsonNode outOfTriesNode = objectMapper.readTree(objectMapper.writeValueAsString(outOfTries));
     assertEquals(OUT_OF_TRIES_USER_ID, outOfTriesNode.get("userOutOfTriesId").asText());

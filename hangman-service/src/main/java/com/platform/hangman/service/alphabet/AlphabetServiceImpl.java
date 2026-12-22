@@ -85,7 +85,7 @@ public class AlphabetServiceImpl implements AlphabetService {
   }
 
   @Override
-  public Map<Character, Boolean> getCurrentGameAlphabet(String gameId) {
+  public Map<Character, Boolean> getAlphabet(String gameId) {
 
     return gameAlphabet.get(gameId);
   }
@@ -98,7 +98,7 @@ public class AlphabetServiceImpl implements AlphabetService {
   }
 
   @Override
-  public List<Character> getUnusedCharacters(String gameId) {
+  public List<Character> getUnusedLetters(String gameId) {
 
     return gameAlphabet.get(gameId).entrySet().stream()
         .filter(e -> !e.getValue())
@@ -107,11 +107,11 @@ public class AlphabetServiceImpl implements AlphabetService {
   }
 
   @Override
-  public List<Character> getUnusedCharacters(String gameId, Set<Symbol> usedLetters) {
+  public List<Character> getUnusedLetters(String gameId, Set<Symbol> usedLetters) {
 
     boolean alphabetKnown = gameAlphabet.containsKey(gameId);
     if (alphabetKnown) {
-      return getUnusedCharacters(gameId);
+      return getUnusedLetters(gameId);
     }
 
     setGameAlphabet(gameId);
@@ -119,13 +119,14 @@ public class AlphabetServiceImpl implements AlphabetService {
       saveCharacter(gameId, letter);
     }
 
-    return getUnusedCharacters(gameId);
+    return getUnusedLetters(gameId);
   }
 
   @Override
-  public void saveCharacterWithUsed(String gameId, Symbol character, Set<Symbol> usedLetters) {
+  public void saveCharacterWithUsedLetters(
+      String gameId, Symbol character, Set<Symbol> usedLetters) {
 
-    getUnusedCharacters(gameId, usedLetters);
+    getUnusedLetters(gameId, usedLetters);
     saveCharacter(gameId, character);
   }
 }

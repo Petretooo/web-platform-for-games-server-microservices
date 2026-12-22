@@ -127,7 +127,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(senderId);
     message.setMessage(edgePosition);
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     // P1 fix: was verify(edge1)/verify(gameBox1) - Mockito verify() on REAL
     // objects (not mocks) always throws NotAMockException. Assert state instead.
@@ -242,7 +242,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(senderId);
     message.setMessage(edgePosition);
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     // Both boxes claimed by the mover, both shared-edge copies drawn.
     assertFalse(box1.isBoxAvailable());
@@ -278,7 +278,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(SECOND_USER_ID); // not on turn
     message.setMessage("A1-A2");
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     assertTrue(resultDto.isTryAgain());
     assertNull(resultDto.getGameDetails()); // nothing applied
@@ -373,7 +373,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(FIRST_USER_ID);
     message.setMessage("A1-B1"); // top edge - does NOT complete the box
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     assertFalse(resultDto.isTryAgain());
     assertFalse(top.isEdgeAvailable()); // move applied
@@ -394,8 +394,8 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(FIRST_USER_ID);
     message.setMessage("A1-A2");
 
-    assertTrue(service.checkGame(null, message).isTryAgain());
-    assertTrue(service.checkGame(new GameRoom(), null).isTryAgain());
+    assertTrue(service.validateTry(null, message).isTryAgain());
+    assertTrue(service.validateTry(new GameRoom(), null).isTryAgain());
     verify(gameRoomRepository, never()).findByGameRoomId(any());
   }
 
@@ -424,7 +424,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
       message.setSenderId(FIRST_USER_ID);
       message.setMessage(invalidPosition);
 
-      DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+      DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
       assertTrue(resultDto.isTryAgain(), "expected rejection for: " + invalidPosition);
       assertNull(resultDto.getGameDetails());
@@ -507,7 +507,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(FIRST_USER_ID);
     message.setMessage("A2-A1"); // reverse of the stored A1-A2 edge
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     assertFalse(resultDto.isTryAgain());
     assertFalse(left.isEdgeAvailable()); // move applied via canonicalization
@@ -536,7 +536,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     message.setSenderId(FIRST_USER_ID);
     message.setMessage("A1-B1");
 
-    DotsAndBoxesResultDto resultDto = service.checkGame(gameRoom, message);
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
 
     assertTrue(resultDto.isTryAgain());
     assertNull(resultDto.getGameDetails()); // nothing applied

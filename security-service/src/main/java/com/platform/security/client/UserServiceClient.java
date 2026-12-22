@@ -55,5 +55,5 @@ public interface UserServiceClient {
    * @return the created user
    */
   @PostExchange("/api/v1/users")
-  User create(@RequestBody User user);
+  User createUser(@RequestBody User user);
 }

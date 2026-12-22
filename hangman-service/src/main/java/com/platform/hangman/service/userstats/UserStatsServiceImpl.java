@@ -93,7 +93,7 @@ public class UserStatsServiceImpl implements UserStatsService {
   }
 
   @Override
-  public UserStats get(String gameStatsId) {
+  public UserStats getByGameStatsId(String gameStatsId) {
 
     return userStatsDao
         .findById(gameStatsId)
@@ -101,7 +101,7 @@ public class UserStatsServiceImpl implements UserStatsService {
   }
 
   @Override
-  public UserStats save(User user, String word) {
+  public UserStats saveForUser(User user, String word) {
 
     UserStats userStat = new UserStats();
     userStat.setUserId(user.getUserId());
@@ -111,7 +111,7 @@ public class UserStatsServiceImpl implements UserStatsService {
   }
 
   @Override
-  public UserStats update(HangmanGame game) {
+  public UserStats updateForGame(HangmanGame game) {
 
     HangmanGameStats gameStat = gameStatsDao.findByGameId(game.getId());
     Set<HangmanGameUser> users = game.getUsers();
@@ -136,7 +136,7 @@ public class UserStatsServiceImpl implements UserStatsService {
   }
 
   @Override
-  public void remove(String gameStatsId) {
+  public void removeByGameStatsId(String gameStatsId) {
 
     UserStats userStat =
         userStatsDao

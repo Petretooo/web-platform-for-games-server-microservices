@@ -49,32 +49,32 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
    * {@inheritDoc}
    */
   @Override
-  public TicTacToeGame getGame(String id) {
+  public TicTacToeGame getGame(String gameId) {
 
     return this.gameRepository
-        .findById(id)
-        .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+        .findById(gameId)
+        .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + gameId));
   }
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public void deleteGame(String id) {
+  public void deleteGame(String gameId) {
 
-    this.gameRepository.deleteById(id);
+    this.gameRepository.deleteById(gameId);
   }
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public void updateGameWinner(String id, String username) {
+  public void updateGameWinner(String gameId, String username) {
 
     TicTacToeGame game =
         this.gameRepository
-            .findById(id)
-            .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + id));
+            .findById(gameId)
+            .orElseThrow(() -> new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + gameId));
     game.setWinnerUsername(username);
   }
 

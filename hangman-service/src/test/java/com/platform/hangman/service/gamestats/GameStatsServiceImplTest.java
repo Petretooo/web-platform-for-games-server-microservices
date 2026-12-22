@@ -110,7 +110,7 @@ class GameStatsServiceImplTest {
     HangmanGame game = new HangmanGame();
     game.setNumberTries(NUMBER_TRIES_3);
 
-    when(gameService.resultWord(GAME_ID)).thenReturn(WIN_RESULT);
+    when(gameService.getResultWord(GAME_ID)).thenReturn(WIN_RESULT);
     when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
@@ -130,7 +130,7 @@ class GameStatsServiceImplTest {
     HangmanGame game = new HangmanGame();
     game.setNumberTries(NUMBER_TRIES_3);
 
-    when(gameService.resultWord(GAME_ID)).thenReturn(GAME_OVER_RESULT);
+    when(gameService.getResultWord(GAME_ID)).thenReturn(GAME_OVER_RESULT);
     when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
@@ -153,7 +153,7 @@ class GameStatsServiceImplTest {
     when(gameStatsDao.findByGameId(GAME_ID)).thenReturn(gameStat);
     when(gameService.getGame(GAME_ID)).thenReturn(game);
 
-    HangmanGameStats result = gameStatsService.updateGameStatsBuStatus(GAME_ID, status);
+    HangmanGameStats result = gameStatsService.updateGameStatsByStatus(GAME_ID, status);
 
     assertNotNull(result);
     assertEquals(LocalDate.now(), result.getGameEnd());

@@ -3,7 +3,6 @@ package com.platform.hangman.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -106,12 +105,12 @@ class HangmanGameControllerTest {
 
     HangmanGame game = new HangmanGame();
     when(gameService.getGame(GAME_ID)).thenReturn(game);
-    when(gameService.resultWord(GAME_ID)).thenReturn(null);
+    when(gameService.getResultWord(GAME_ID)).thenReturn(null);
 
     ResponseEntity<Void> response = controller.submitMove(GAME_ID, new SubmitMoveCommand(LETTER));
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-    verify(gameService).enterCharacter(GAME_ID, LETTER);
+    verify(gameService).submitLetter(GAME_ID, LETTER);
     verifyNoInteractions(gameStatsService, userStatsService, rankService);
   }
 
@@ -120,17 +119,17 @@ class HangmanGameControllerTest {
 
     HangmanGame game = new HangmanGame();
     when(gameService.getGame(GAME_ID)).thenReturn(game);
-    when(gameService.resultWord(GAME_ID)).thenReturn(WORD_SOLVED);
+    when(gameService.getResultWord(GAME_ID)).thenReturn(WORD_SOLVED);
 
     HangmanGameStats gameStats = new HangmanGameStats();
     when(gameStatsService.updateGameStats(GAME_ID)).thenReturn(gameStats);
 
     UserStats userStats = new UserStats();
-    when(userStatsService.update(game)).thenReturn(userStats);
+    when(userStatsService.updateForGame(game)).thenReturn(userStats);
 
     controller.submitMove(GAME_ID, new SubmitMoveCommand(LETTER));
 
-    verify(gameService).enterCharacter(GAME_ID, LETTER);
+    verify(gameService).submitLetter(GAME_ID, LETTER);
     verify(rankService).saveRank(userStats, gameStats);
   }
 
@@ -152,7 +151,7 @@ class HangmanGameControllerTest {
     assertEquals(
         HangmanGameController.GAMES_BASE_PATH + "/" + GAME_ID,
         response.getHeaders().getLocation().toString());
-    verify(userStatsService).save(user, WORD);
+    verify(userStatsService).saveForUser(user, WORD);
     verify(gameStatsService).saveGameStats(game);
     // GAME-08: the creation event is published on success.
     verify(gameRecordProducerService)
@@ -205,7 +204,7 @@ class HangmanGameControllerTest {
     secondGame.setCharacters(Set.of());
     secondGame.setUsers(Set.of());
 
-    when(gameService.getRunningGame()).thenReturn(List.of(firstGame, secondGame));
+    when(gameService.getRunningGames()).thenReturn(List.of(firstGame, secondGame));
 
     ResponseEntity<List<HangmanGameResponse>> response = controller.listGames(1, 20);
 
@@ -219,20 +218,19 @@ class HangmanGameControllerTest {
   void shouldListMoves() {
 
     List<String> letters = List.of(LETTER);
-    when(gameService.getusedLettersArray(GAME_ID)).thenReturn(letters);
+    when(gameService.getUsedLetters(GAME_ID)).thenReturn(letters);
 
     ResponseEntity<List<String>> response = controller.listMoves(GAME_ID);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(letters, response.getBody());
-    verify(gameService, never()).getUsedLetters(GAME_ID);
   }
 
   @Test
   void shouldGetAlphabet() {
 
     List<Character> alphabet = List.of('b', 'c');
-    when(gameService.getUnusedCharacters(GAME_ID)).thenReturn(alphabet);
+    when(gameService.getUnusedLetters(GAME_ID)).thenReturn(alphabet);
 
     ResponseEntity<List<Character>> response = controller.getAlphabet(GAME_ID);
 

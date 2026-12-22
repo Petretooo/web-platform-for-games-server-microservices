@@ -20,5 +20,5 @@ public interface TicTacToeMultiplayerService {
    * @param message the move received from the client
    * @return the authoritative result of the checked move
    */
-  TicTacToeResultDto checkGame(TicTacToeGameRoom room, TicTacToeDto message);
+  TicTacToeResultDto validateTry(TicTacToeGameRoom room, TicTacToeDto message);
 }

@@ -116,7 +116,7 @@ public class TicTacToeRoomController {
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> getRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(gameRoomService.getGameRoom(roomId)));
+    return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(gameRoomService.getRoom(roomId)));
   }
 
   /**
@@ -134,7 +134,7 @@ public class TicTacToeRoomController {
       return ResponseEntity.badRequest().build();
     }
 
-    TicTacToeGameRoom room = gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
+    TicTacToeGameRoom room = gameRoomService.createRoom(dto.getGameRoomName());
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
@@ -152,7 +152,7 @@ public class TicTacToeRoomController {
   public ResponseEntity<Void> deleteRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    gameRoomService.deleteGameRoom(roomId);
+    gameRoomService.deleteRoom(roomId);
     return ResponseEntity.noContent().build();
   }
 
@@ -166,7 +166,7 @@ public class TicTacToeRoomController {
   public ResponseEntity<TicTacToeGameResponse> getRoomGame(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    TicTacToeGameRoom room = gameRoomService.getGameRoom(roomId);
+    TicTacToeGameRoom room = gameRoomService.getRoom(roomId);
     return ResponseEntity.ok(TicTacToeGameResponse.from(room.getGame()));
   }
 
@@ -185,9 +185,9 @@ public class TicTacToeRoomController {
     TicTacToePlayerDto roomPlayerDto = new TicTacToePlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(command.userId());
-    gameRoomService.joinGameRoom(roomPlayerDto);
+    gameRoomService.joinRoom(roomPlayerDto);
 
-    TicTacToeGameRoom room = gameRoomService.getGameRoom(roomId);
+    TicTacToeGameRoom room = gameRoomService.getRoom(roomId);
     return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(room));
   }
 
@@ -206,9 +206,9 @@ public class TicTacToeRoomController {
     TicTacToePlayerDto roomPlayerDto = new TicTacToePlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(userId);
-    gameRoomService.leaveGameRoom(roomPlayerDto);
+    gameRoomService.leaveRoom(roomPlayerDto);
 
-    TicTacToeGameRoom room = gameRoomService.getGameRoom(roomId);
+    TicTacToeGameRoom room = gameRoomService.getRoom(roomId);
     return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(room));
   }
 
@@ -224,7 +224,7 @@ public class TicTacToeRoomController {
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody CloseRoomCommand command) {
 
-    gameRoomService.updateGameRoom(roomId, command.winnerUsername());
+    gameRoomService.closeRoom(roomId, command.winnerUsername());
     return ResponseEntity.noContent().build();
   }
 
@@ -243,7 +243,7 @@ public class TicTacToeRoomController {
     TicTacToeGameRoom room = tryDto.getRoom();
     TicTacToeDto message = tryDto.getMessage();
 
-    TicTacToeResultDto result = multiplayerService.checkGame(room, message);
+    TicTacToeResultDto result = multiplayerService.validateTry(room, message);
     return ResponseEntity.ok(result);
   }
 }

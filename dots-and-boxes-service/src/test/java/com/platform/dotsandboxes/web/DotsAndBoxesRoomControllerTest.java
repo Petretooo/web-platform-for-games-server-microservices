@@ -65,11 +65,11 @@ class DotsAndBoxesRoomControllerTest {
   void testGetGameRoomDelegatesToTheService() {
 
     GameRoom room = new GameRoom();
-    when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(room);
+    when(gameRoomService.getRoom(ROOM_ID)).thenReturn(room);
 
     ResponseEntity<GameResponse.GameRoomResponse> response = controller.getRoom(ROOM_ID);
 
-    verify(gameRoomService).getGameRoom(ROOM_ID);
+    verify(gameRoomService).getRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isNotNull();
   }
@@ -80,11 +80,11 @@ class DotsAndBoxesRoomControllerTest {
     GameRoomDotsAndBoxesDto dto = new GameRoomDotsAndBoxesDto();
     dto.setGameRoomName(ROOM_NAME);
     GameRoom createdRoom = new GameRoom();
-    when(gameRoomService.createTicTacToeGameRoom(ROOM_NAME)).thenReturn(createdRoom);
+    when(gameRoomService.createRoom(ROOM_NAME)).thenReturn(createdRoom);
 
     ResponseEntity<GameResponse.GameRoomResponse> response = controller.createRoom(dto);
 
-    verify(gameRoomService).createTicTacToeGameRoom(ROOM_NAME);
+    verify(gameRoomService).createRoom(ROOM_NAME);
     verify(gameRecordProducerService)
         .sendGameRecord(DotsAndBoxesRoomController.CREATE_GAME_ROOM_ENDPOINT);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -106,7 +106,7 @@ class DotsAndBoxesRoomControllerTest {
 
     ResponseEntity<Void> response = controller.deleteRoom(ROOM_ID);
 
-    verify(gameRoomService).deleteGameRoom(ROOM_ID);
+    verify(gameRoomService).deleteRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
   }
 
@@ -115,12 +115,12 @@ class DotsAndBoxesRoomControllerTest {
 
     GameRoom room = new GameRoom();
     GameDetailsDto gameDetails = new GameDetailsDto();
-    when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(room);
+    when(gameRoomService.getRoom(ROOM_ID)).thenReturn(room);
     when(gameRoomService.getGameDetails(room)).thenReturn(gameDetails);
 
     ResponseEntity<GameDetailsDto> response = controller.getRoomGame(ROOM_ID);
 
-    verify(gameRoomService).getGameRoom(ROOM_ID);
+    verify(gameRoomService).getRoom(ROOM_ID);
     verify(gameRoomService).getGameDetails(room);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isSameAs(gameDetails);
@@ -130,16 +130,16 @@ class DotsAndBoxesRoomControllerTest {
   void testAddPlayerJoinsAndReturnsTheUpdatedRoom() {
 
     GameRoom updatedRoom = new GameRoom();
-    when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
+    when(gameRoomService.getRoom(ROOM_ID)).thenReturn(updatedRoom);
 
     ResponseEntity<GameResponse.GameRoomResponse> response =
         controller.addPlayer(ROOM_ID, new AddPlayerCommand("user-1"));
 
     verify(gameRoomService)
-        .joinGameRoom(
+        .joinRoom(
             argThat(
                 dto -> ROOM_ID.equals(dto.getGameRoomId()) && "user-1".equals(dto.getUserId())));
-    verify(gameRoomService).getGameRoom(ROOM_ID);
+    verify(gameRoomService).getRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isNotNull();
   }
@@ -148,16 +148,16 @@ class DotsAndBoxesRoomControllerTest {
   void testRemovePlayerLeavesAndReturnsTheUpdatedRoom() {
 
     GameRoom updatedRoom = new GameRoom();
-    when(gameRoomService.getGameRoom(ROOM_ID)).thenReturn(updatedRoom);
+    when(gameRoomService.getRoom(ROOM_ID)).thenReturn(updatedRoom);
 
     ResponseEntity<GameResponse.GameRoomResponse> response =
         controller.removePlayer(ROOM_ID, "user-1");
 
     verify(gameRoomService)
-        .leaveGameRoom(
+        .leaveRoom(
             argThat(
                 dto -> ROOM_ID.equals(dto.getGameRoomId()) && "user-1".equals(dto.getUserId())));
-    verify(gameRoomService).getGameRoom(ROOM_ID);
+    verify(gameRoomService).getRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isNotNull();
   }
@@ -167,7 +167,7 @@ class DotsAndBoxesRoomControllerTest {
 
     ResponseEntity<Void> response = controller.closeRoom(ROOM_ID, new CloseRoomCommand(USERNAME));
 
-    verify(gameRoomService).updateGameRoom(ROOM_ID, USERNAME);
+    verify(gameRoomService).closeRoom(ROOM_ID, USERNAME);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
   }
 
@@ -180,11 +180,11 @@ class DotsAndBoxesRoomControllerTest {
     tryDto.setRoom(room);
     tryDto.setMessage(message);
     DotsAndBoxesResultDto serviceResult = new DotsAndBoxesResultDto();
-    when(multiplayerService.checkGame(room, message)).thenReturn(serviceResult);
+    when(multiplayerService.validateTry(room, message)).thenReturn(serviceResult);
 
     ResponseEntity<DotsAndBoxesResultDto> response = controller.validateMove(ROOM_ID, tryDto);
 
-    verify(multiplayerService).checkGame(room, message);
+    verify(multiplayerService).validateTry(room, message);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isSameAs(serviceResult);
   }

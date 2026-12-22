@@ -47,11 +47,11 @@ class InternalUserControllerTest {
   void testGetUserCredentialsByUsernameCarriesThePasswordHash() {
 
     User persistedUser = newUser();
-    when(userService.findUserByName(USERNAME)).thenReturn(Optional.of(persistedUser));
+    when(userService.findUserByUsername(USERNAME)).thenReturn(Optional.of(persistedUser));
 
     ResponseEntity<UserCredentialsDto> response = controller.getUserCredentialsByUsername(USERNAME);
 
-    verify(userService).findUserByName(USERNAME);
+    verify(userService).findUserByUsername(USERNAME);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody().username()).isEqualTo(USERNAME);
     assertThat(response.getBody().password()).isEqualTo(PASSWORD);
@@ -61,7 +61,7 @@ class InternalUserControllerTest {
   @Test
   void testGetUserCredentialsByUsernameThrowsNotFoundWhenMissing() {
 
-    when(userService.findUserByName(USERNAME)).thenReturn(Optional.empty());
+    when(userService.findUserByUsername(USERNAME)).thenReturn(Optional.empty());
 
     org.springframework.web.server.ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(

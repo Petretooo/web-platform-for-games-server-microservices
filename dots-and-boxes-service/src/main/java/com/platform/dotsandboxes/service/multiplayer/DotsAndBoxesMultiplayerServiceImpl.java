@@ -157,7 +157,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
    * {@inheritDoc}
    */
   @Override
-  public DotsAndBoxesResultDto checkGame(GameRoom room, DotsAndBoxesDto message) {
+  public DotsAndBoxesResultDto validateTry(GameRoom room, DotsAndBoxesDto message) {
 
     DotsAndBoxesResultDto resultDto = new DotsAndBoxesResultDto();
     resultDto.setSenderId(message == null ? null : message.getSenderId());
@@ -195,7 +195,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     }
 
     // P1 fix: turn enforcement. The first player starts once the room is
-    // full (assigned in joinGameRoom); completing a box keeps the turn, a
+    // full (assigned in joinRoom); completing a box keeps the turn, a
     // normal move passes it to the opponent. A NULL turn (legacy room)
     // accepts the first move and assigns it there.
     String currentTurn = gameRoom.getCurrentTurnUserId();

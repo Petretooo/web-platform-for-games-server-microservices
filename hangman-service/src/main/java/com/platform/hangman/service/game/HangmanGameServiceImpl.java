@@ -67,11 +67,6 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   static final String WIN_RESULT = "win";
 
   /**
-   * The separator appended after every used letter by {@link #getUsedLetters(String)}.
-   */
-  static final String LETTER_SEPARATOR = ", ";
-
-  /**
    * The service generating the random words of the pool.
    */
   private final WordService wordService;
@@ -113,7 +108,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   }
 
   @Override
-  public HangmanGame enterCharacter(String id, String letter) {
+  public HangmanGame submitLetter(String gameId, String letter) {
 
     // GAME-05: a guess is exactly one letter. Null, empty, multi-character and
     // non-letter guesses are rejected (mapped to 400 by the API advice)
@@ -128,7 +123,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     }
     String normalized = String.valueOf(normalizedLetter);
 
-    HangmanGame game = requireGame(id);
+    HangmanGame game = requireGame(gameId);
 
     // GAME-06: guesses are idempotent. A letter already tried (case-insensitively,
     // after normalization) changes nothing - in particular a repeated wrong
@@ -152,7 +147,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     Symbol character = new Symbol();
     character.setLetter(normalizedLetter);
     game.getCharacters().add(character);
-    alphabetService.saveCharacterWithUsed(game.getId(), character, game.getCharacters());
+    alphabetService.saveCharacterWithUsedLetters(game.getId(), character, game.getCharacters());
 
     checkCharacterInWord(game, normalized);
 
@@ -162,7 +157,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   @Override
   public HangmanGame createGame(User user) {
 
-    HangmanGame game = newGame(wordService.randomWordGenerator().getWordName());
+    HangmanGame game = newGame(wordService.generateRandomWord().getWordName());
 
     return finishGameCreation(game, user);
   }
@@ -176,9 +171,9 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   }
 
   @Override
-  public String resultWord(String id) {
+  public String getResultWord(String gameId) {
 
-    HangmanGame game = requireGame(id);
+    HangmanGame game = requireGame(gameId);
 
     boolean outOfTries = game.getNumberTries() <= 0;
     if (outOfTries) {
@@ -194,21 +189,9 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   }
 
   @Override
-  public String getUsedLetters(String id) {
+  public List<String> getUsedLetters(String gameId) {
 
-    HangmanGame game = requireGame(id);
-
-    String words = "";
-    for (Symbol letter : game.getCharacters()) {
-      words += letter.getLetter() + LETTER_SEPARATOR;
-    }
-    return words;
-  }
-
-  @Override
-  public List<String> getusedLettersArray(String id) {
-
-    HangmanGame game = requireGame(id);
+    HangmanGame game = requireGame(gameId);
 
     return game.getCharacters().stream()
         .filter(distinctByKey(Symbol::getLetter))
@@ -217,44 +200,44 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   }
 
   @Override
-  public List<Character> getUnusedCharacters(String gameId) {
+  public List<Character> getUnusedLetters(String gameId) {
 
     HangmanGame game = requireGame(gameId);
 
-    return this.alphabetService.getUnusedCharacters(gameId, game.getCharacters());
+    return this.alphabetService.getUnusedLetters(gameId, game.getCharacters());
   }
 
   @Override
-  public HangmanGame getGame(String id) {
+  public HangmanGame getGame(String gameId) {
 
-    return requireGame(id);
+    return requireGame(gameId);
   }
 
   /**
    * Loads the game or fails with a 404: the Neo4j DAO returns {@code null} for unknown ids,
    * which used to surface as a 500 (or an empty 200) instead of a not-found.
    *
-   * @param id the id of the game to load
+   * @param gameId the id of the game to load
    * @return the game with the given id
-   * @throws EntityNotFoundException when no game matches the id
+   * @throws EntityNotFoundException when no game matches the gameId
    */
-  private HangmanGame requireGame(String id) {
+  private HangmanGame requireGame(String gameId) {
 
-    HangmanGame game = gameDao.get(id);
+    HangmanGame game = gameDao.get(gameId);
     if (game == null) {
-      throw new EntityNotFoundException("Game not found: " + id);
+      throw new EntityNotFoundException("Game not found: " + gameId);
     }
     return game;
   }
 
   @Override
-  public void deleteGame(String id) {
+  public void deleteGame(String gameId) {
 
-    gameDao.remove(id);
+    gameDao.remove(gameId);
   }
 
   @Override
-  public List<HangmanGame> getRunningGame() {
+  public List<HangmanGame> getRunningGames() {
 
     return gameDao.getRunningGames();
   }
@@ -289,8 +272,8 @@ public class HangmanGameServiceImpl implements HangmanGameService {
 
     String firstLetter = game.getCurrentWord().substring(0, 1);
     String lastLetter = game.getCurrentWord().substring(game.getCurrentWord().length() - 1);
-    enterCharacter(game.getId(), firstLetter);
-    enterCharacter(game.getId(), lastLetter);
+    submitLetter(game.getId(), firstLetter);
+    submitLetter(game.getId(), lastLetter);
 
     return game;
   }

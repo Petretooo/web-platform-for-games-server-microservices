@@ -21,58 +21,50 @@ public interface HangmanGameService {
   /**
    * Returns one game by its database id.
    *
-   * @param id the id of the game to load
+   * @param gameId the id of the game to load
    * @return the game with the given id, or null when no game matches
    */
-  HangmanGame getGame(String id);
+  HangmanGame getGame(String gameId);
 
   /**
    * Deletes one game by its database id.
    *
-   * @param id the id of the game to delete
+   * @param gameId the id of the game to delete
    */
-  void deleteGame(String id);
+  void deleteGame(String gameId);
 
   /**
    * Enters one letter into the game, updating the hidden word and the tries.
    *
-   * @param id the id of the game to enter the letter into
+   * @param gameId the id of the game to enter the letter into
    * @param letter the letter entered into the game
    * @return the game after the letter was entered
    */
-  HangmanGame enterCharacter(String id, String letter);
+  HangmanGame submitLetter(String gameId, String letter);
 
   /**
    * Returns the result of the game: the solved word when the game is won, or the result string
    * when the player ran out of tries.
    *
-   * @param id the id of the game to check
+   * @param gameId the id of the game to check
    * @return the result of the game, or null while the game runs on
    */
-  String resultWord(String id);
-
-  /**
-   * Returns the letters tried in the game as one concatenated string.
-   *
-   * @param id the id of the game to read
-   * @return the tried letters of the game as a string
-   */
-  String getUsedLetters(String id);
+  String getResultWord(String gameId);
 
   /**
    * Returns every game that is still running.
    *
    * @return the list of running games
    */
-  List<HangmanGame> getRunningGame();
+  List<HangmanGame> getRunningGames();
 
   /**
    * Returns the letters tried in the game as a list of single-letter strings.
    *
-   * @param id the id of the game to read
+   * @param gameId the id of the game to read
    * @return the tried letters of the game
    */
-  List<String> getusedLettersArray(String id);
+  List<String> getUsedLetters(String gameId);
 
   /**
    * Creates one game for the user with the given word instead of a random one.
@@ -89,5 +81,5 @@ public interface HangmanGameService {
    * @param gameId the id of the game to read
    * @return the unused letters of the game
    */
-  List<Character> getUnusedCharacters(String gameId);
+  List<Character> getUnusedLetters(String gameId);
 }

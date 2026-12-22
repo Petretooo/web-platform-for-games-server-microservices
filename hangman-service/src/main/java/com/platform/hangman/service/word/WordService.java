@@ -14,16 +14,16 @@ public interface WordService {
    *
    * @return the random word
    */
-  Word randomWordGenerator();
+  Word generateRandomWord();
 
   /**
    * Saves one word into the pool.
    *
    * @param word the name of the word to save
-   * @param levelDif the difficulty level of the word
+   * @param level the difficulty level of the word
    * @return the saved word
    */
-  Word saveWord(String word, int levelDif);
+  Word saveWord(String word, int level);
 
   /**
    * Deletes one word from the pool by its name.
@@ -54,5 +54,5 @@ public interface WordService {
    * @param size the number of words per page
    * @return the number of pages
    */
-  long numberPages(int size);
+  long numberOfPages(int size);
 }

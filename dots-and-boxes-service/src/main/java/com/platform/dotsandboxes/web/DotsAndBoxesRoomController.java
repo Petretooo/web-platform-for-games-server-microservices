@@ -115,7 +115,7 @@ public class DotsAndBoxesRoomController {
   public ResponseEntity<GameResponse.GameRoomResponse> getRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    return ResponseEntity.ok(GameResponse.fromRoom(this.gameRoomService.getGameRoom(roomId)));
+    return ResponseEntity.ok(GameResponse.fromRoom(this.gameRoomService.getRoom(roomId)));
   }
 
   /**
@@ -133,7 +133,7 @@ public class DotsAndBoxesRoomController {
       return ResponseEntity.badRequest().build();
     }
 
-    GameRoom room = this.gameRoomService.createTicTacToeGameRoom(dto.getGameRoomName());
+    GameRoom room = this.gameRoomService.createRoom(dto.getGameRoomName());
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
@@ -151,7 +151,7 @@ public class DotsAndBoxesRoomController {
   public ResponseEntity<Void> deleteRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    this.gameRoomService.deleteGameRoom(roomId);
+    this.gameRoomService.deleteRoom(roomId);
     return ResponseEntity.noContent().build();
   }
 
@@ -165,7 +165,7 @@ public class DotsAndBoxesRoomController {
   public ResponseEntity<GameDetailsDto> getRoomGame(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
 
-    GameRoom room = this.gameRoomService.getGameRoom(roomId);
+    GameRoom room = this.gameRoomService.getRoom(roomId);
 
     GameDetailsDto gameDetails = this.gameRoomService.getGameDetails(room);
 
@@ -187,9 +187,9 @@ public class DotsAndBoxesRoomController {
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(command.userId());
-    this.gameRoomService.joinGameRoom(roomPlayerDto);
+    this.gameRoomService.joinRoom(roomPlayerDto);
 
-    GameRoom room = this.gameRoomService.getGameRoom(roomId);
+    GameRoom room = this.gameRoomService.getRoom(roomId);
 
     return ResponseEntity.ok(GameResponse.fromRoom(room));
   }
@@ -209,9 +209,9 @@ public class DotsAndBoxesRoomController {
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
     roomPlayerDto.setGameRoomId(roomId);
     roomPlayerDto.setUserId(userId);
-    this.gameRoomService.leaveGameRoom(roomPlayerDto);
+    this.gameRoomService.leaveRoom(roomPlayerDto);
 
-    GameRoom room = this.gameRoomService.getGameRoom(roomId);
+    GameRoom room = this.gameRoomService.getRoom(roomId);
 
     return ResponseEntity.ok(GameResponse.fromRoom(room));
   }
@@ -228,7 +228,7 @@ public class DotsAndBoxesRoomController {
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody CloseRoomCommand command) {
 
-    this.gameRoomService.updateGameRoom(roomId, command.winnerUsername());
+    this.gameRoomService.closeRoom(roomId, command.winnerUsername());
     return ResponseEntity.noContent().build();
   }
 
@@ -245,7 +245,7 @@ public class DotsAndBoxesRoomController {
       @Valid @RequestBody DotsAndBoxesTryDto tryDto) {
 
     DotsAndBoxesResultDto dto =
-        this.multiplayerService.checkGame(tryDto.getRoom(), tryDto.getMessage());
+        this.multiplayerService.validateTry(tryDto.getRoom(), tryDto.getMessage());
 
     return ResponseEntity.ok(dto);
   }

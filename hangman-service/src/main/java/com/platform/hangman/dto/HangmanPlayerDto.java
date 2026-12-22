@@ -9,7 +9,7 @@ import lombok.Setter;
  */
 @Setter
 @Getter
-public class GameRoomPlayerDto {
+public class HangmanPlayerDto {
 
   /** The id of the room the player acts on. */
   @NotBlank String gameRoomId;

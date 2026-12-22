@@ -33,5 +33,5 @@ public interface HangmanGameServiceClient {
    * @return the authoritative result of the checked try
    */
   @PostExchange("/{roomId}/validations")
-  GameRoomResultsDto checkGame(@PathVariable String roomId, @RequestBody GameRoomDto gameRoomDto);
+  GameRoomResultsDto validateTry(@PathVariable String roomId, @RequestBody GameRoomDto gameRoomDto);
 }

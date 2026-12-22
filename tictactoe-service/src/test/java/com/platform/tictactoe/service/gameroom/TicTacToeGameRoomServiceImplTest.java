@@ -58,7 +58,7 @@ class TicTacToeGameRoomServiceImplTest {
 
   @Mock private UserServiceClient userServiceClient;
 
-  // P1 fix: leaveGameRoom now deletes the join row explicitly via this repository.
+  // P1 fix: leaveRoom now deletes the join row explicitly via this repository.
   @Mock private TicTacToeGameUserRepository ticTacToeGameUserRepository;
 
   @InjectMocks private TicTacToeGameRoomServiceImpl gameRoomService;
@@ -127,7 +127,7 @@ class TicTacToeGameRoomServiceImplTest {
 
     when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoom);
 
-    TicTacToeGameRoom result = gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    TicTacToeGameRoom result = gameRoomService.getRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     verify(gameRoomRepository).findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
     assertEquals(gameRoom, result);
@@ -153,7 +153,7 @@ class TicTacToeGameRoomServiceImplTest {
     when(gameService.createGame()).thenReturn(firstGame);
     when(gameRoomRepository.save(gameRoomOne)).thenReturn(gameRoomOne);
 
-    TicTacToeGameRoom result = gameRoomService.createTicTacToeGameRoom(ROOM_NAME);
+    TicTacToeGameRoom result = gameRoomService.createRoom(ROOM_NAME);
 
     verify(gameService).createGame();
 
@@ -165,7 +165,7 @@ class TicTacToeGameRoomServiceImplTest {
   @Test
   void shouldDeleteGameRoom() {
 
-    gameRoomService.deleteGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    gameRoomService.deleteRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     verify(gameRoomRepository).deleteById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
   }
@@ -203,9 +203,9 @@ class TicTacToeGameRoomServiceImplTest {
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
     authenticateAs(FIRST_USER);
-    gameRoomService.joinGameRoom(firstUserDto);
+    gameRoomService.joinRoom(firstUserDto);
     authenticateAs(SECOND_USER);
-    gameRoomService.joinGameRoom(secondUserDto);
+    gameRoomService.joinRoom(secondUserDto);
 
     verify(userServiceClient).findById(FIRST_USER_ID);
 
@@ -238,7 +238,7 @@ class TicTacToeGameRoomServiceImplTest {
     when(userServiceClient.findById("third-user-id")).thenReturn(thirdUser);
 
     authenticateAs("Third");
-    gameRoomService.joinGameRoom(thirdUserDto);
+    gameRoomService.joinRoom(thirdUserDto);
 
     assertEquals(0, gameRoomOne.getGame().getUsers().size());
     assertEquals(FIRST_USER_ID, gameRoomOne.getFirstUser());
@@ -291,7 +291,7 @@ class TicTacToeGameRoomServiceImplTest {
     when(ticTacToeGameUserRepository.findById(any())).thenReturn(Optional.of(ticTacToeGameUser));
 
     authenticateAs(FIRST_USER);
-    gameRoomService.leaveGameRoom(firstUserDto);
+    gameRoomService.leaveRoom(firstUserDto);
 
     verify(userServiceClient).findById(FIRST_USER_ID);
     verify(ticTacToeGameUserRepository).delete(ticTacToeGameUser);
@@ -319,7 +319,7 @@ class TicTacToeGameRoomServiceImplTest {
     org.springframework.web.server.ResponseStatusException exception =
         assertThrows(
             org.springframework.web.server.ResponseStatusException.class,
-            () -> gameRoomService.joinGameRoom(firstUserDto));
+            () -> gameRoomService.joinRoom(firstUserDto));
 
     assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
   }
@@ -342,7 +342,7 @@ class TicTacToeGameRoomServiceImplTest {
     org.springframework.web.server.ResponseStatusException exception =
         assertThrows(
             org.springframework.web.server.ResponseStatusException.class,
-            () -> gameRoomService.joinGameRoom(firstUserDto));
+            () -> gameRoomService.joinRoom(firstUserDto));
 
     assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
@@ -368,7 +368,7 @@ class TicTacToeGameRoomServiceImplTest {
         .thenReturn(Optional.of(gameRoomOne));
     when(gameService.getGame(firstGame.getId())).thenReturn(firstGame);
 
-    gameRoomService.updateGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
+    gameRoomService.closeRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
 
     verify(gameRoomRepository).findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 

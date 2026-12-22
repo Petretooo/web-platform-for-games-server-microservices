@@ -118,7 +118,7 @@ class GameRoomServiceImplBoardTest {
     room.setGame(game);
     when(gameRoomRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
 
-    service.updateGameRoom(ROOM_ID, USERNAME);
+    service.closeRoom(ROOM_ID, USERNAME);
 
     // The room and its game are persisted by the single cascading room save.
     verify(gameRoomRepository).save(room);
@@ -131,7 +131,7 @@ class GameRoomServiceImplBoardTest {
 
     when(gameRoomRepository.findById(ROOM_ID)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.updateGameRoom(ROOM_ID, USERNAME))
+    assertThatThrownBy(() -> service.closeRoom(ROOM_ID, USERNAME))
         .isInstanceOf(EntityNotFoundException.class)
         .hasMessage(GAME_ROOM_NOT_FOUND_MESSAGE + ROOM_ID);
   }
@@ -257,7 +257,7 @@ class GameRoomServiceImplBoardTest {
     when(userServiceClient.findById(FIRST_USER_ID))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR_MESSAGE));
 
-    assertThatThrownBy(() -> service.joinGameRoom(roomPlayerDto))
+    assertThatThrownBy(() -> service.joinRoom(roomPlayerDto))
         .isInstanceOf(UserServiceException.class)
         .hasMessage(USER_SERVICE_ERROR_MESSAGE);
   }

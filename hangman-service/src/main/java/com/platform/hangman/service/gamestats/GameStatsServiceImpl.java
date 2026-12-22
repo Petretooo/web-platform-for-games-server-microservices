@@ -95,7 +95,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     gameStat.setGameEnd(LocalDate.now());
     gameStat.setWrongTries(INITIAL_TRIES - game.getNumberTries());
 
-    boolean wordFound = gameService.resultWord(gameId).equals(WIN_RESULT);
+    boolean wordFound = gameService.getResultWord(gameId).equals(WIN_RESULT);
     gameStat.setWordFound(wordFound);
 
     if (wordFound) {
@@ -108,7 +108,7 @@ public class GameStatsServiceImpl implements GameStatsService {
   }
 
   @Override
-  public HangmanGameStats updateGameStatsBuStatus(String gameId, GameStatus status) {
+  public HangmanGameStats updateGameStatsByStatus(String gameId, GameStatus status) {
 
     HangmanGameStats gameStat = gameStatsDao.findByGameId(gameId);
     HangmanGame game = gameService.getGame(gameId);

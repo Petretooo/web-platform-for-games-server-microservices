@@ -24,7 +24,7 @@ public interface AlphabetService {
    * @param gameId the id of the game to read
    * @return the alphabet of the game, or null when none was opened
    */
-  Map<Character, Boolean> getCurrentGameAlphabet(String gameId);
+  Map<Character, Boolean> getAlphabet(String gameId);
 
   /**
    * Records one tried character, saving it and marking its letter as used.
@@ -40,7 +40,7 @@ public interface AlphabetService {
    * @param gameId the id of the game to read
    * @return the unused letters of the game
    */
-  List<Character> getUnusedCharacters(String gameId);
+  List<Character> getUnusedLetters(String gameId);
 
   /**
    * Returns the letters the player has not tried yet in the game, opening the alphabet and marking
@@ -50,7 +50,7 @@ public interface AlphabetService {
    * @param usedLetters the letters already tried in the game
    * @return the unused letters of the game
    */
-  List<Character> getUnusedCharacters(String gameId, Set<Symbol> usedLetters);
+  List<Character> getUnusedLetters(String gameId, Set<Symbol> usedLetters);
 
   /**
    * Records one tried character after priming the alphabet with the letters already used.
@@ -59,5 +59,5 @@ public interface AlphabetService {
    * @param character the tried character to record
    * @param usedLetters the letters already tried in the game
    */
-  void saveCharacterWithUsed(String gameId, Symbol character, Set<Symbol> usedLetters);
+  void saveCharacterWithUsedLetters(String gameId, Symbol character, Set<Symbol> usedLetters);
 }

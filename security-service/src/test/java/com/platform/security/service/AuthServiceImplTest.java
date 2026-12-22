@@ -17,7 +17,7 @@ import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.model.Role;
 import com.platform.security.model.User;
 import com.platform.security.service.jwt.JwtProvider;
-import com.platform.security.service.userdetails.UserPrinciple;
+import com.platform.security.service.userdetails.UserPrincipal;
 import com.platform.security.util.RoleEnum;
 import com.platform.security.util.UserServiceException;
 import java.util.List;
@@ -82,8 +82,8 @@ class AuthServiceImplTest {
     SecurityContextHolder.clearContext();
   }
 
-  private static UserPrinciple principal() {
-    return new UserPrinciple(
+  private static UserPrincipal principal() {
+    return new UserPrincipal(
         USER_ID, USERNAME, EMAIL, HASHED_PASSWORD, List.of(new SimpleGrantedAuthority(ROLE_NAME)));
   }
 
@@ -165,7 +165,7 @@ class AuthServiceImplTest {
     assertThat(signUpOutcome).isEqualTo(SignUpOutcome.SUCCESS);
 
     ArgumentCaptor<User> createdUser = ArgumentCaptor.forClass(User.class);
-    verify(userServiceClient).create(createdUser.capture());
+    verify(userServiceClient).createUser(createdUser.capture());
 
     User newUser = createdUser.getValue();
     assertThat(newUser.getUsername()).isEqualTo(USERNAME);
@@ -182,7 +182,7 @@ class AuthServiceImplTest {
     SignUpOutcome signUpOutcome = authService.registerUser(signUpForm());
 
     assertThat(signUpOutcome).isEqualTo(SignUpOutcome.USERNAME_TAKEN);
-    verify(userServiceClient, never()).create(any(User.class));
+    verify(userServiceClient, never()).createUser(any(User.class));
   }
 
   @Test
@@ -201,7 +201,7 @@ class AuthServiceImplTest {
 
     when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
     when(encoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
-    when(userServiceClient.create(any(User.class)))
+    when(userServiceClient.createUser(any(User.class)))
         .thenThrow(new RestClientException(CONNECTION_FAILURE));
 
     assertThatThrownBy(() -> authService.registerUser(signUpForm()))

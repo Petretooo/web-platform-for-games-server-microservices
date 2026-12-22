@@ -2,7 +2,7 @@ package com.platform.hangman.service.multiplayer;
 
 import com.platform.hangman.client.UserServiceClient;
 import com.platform.hangman.dto.GameRoomInfoDto;
-import com.platform.hangman.dto.GameRoomResultsDto;
+import com.platform.hangman.dto.GameRoomResultDto;
 import com.platform.hangman.dto.GameRoomTryDto;
 import com.platform.hangman.dto.RoomUserDto;
 import com.platform.hangman.dto.User;
@@ -68,7 +68,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
   private final RankService rankService;
 
   @Override
-  public GameRoomResultsDto checkGameRoom(GameRoomInfoDto infoDto, GameRoomTryDto message) {
+  public GameRoomResultDto validateTry(GameRoomInfoDto infoDto, GameRoomTryDto message) {
 
     boolean payloadMissing = infoDto == null || message == null;
     if (payloadMissing) {
@@ -99,15 +99,15 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       return null;
     }
 
-    GameRoomResultsDto resultsDto = resultGame(infoDto.getGameRoomId(), userDto, competitorDto);
+    GameRoomResultDto resultsDto = resultGame(infoDto.getGameRoomId(), userDto, competitorDto);
 
     return resultsDto;
   }
 
   @Override
-  public GameRoomInfoDto makeTry(String gameRoomId, GameRoomTryDto message) {
+  public GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message) {
 
-    GameRoomInfoDto infoDto = this.gameRoomService.getGameRoomInfo(gameRoomId);
+    GameRoomInfoDto infoDto = this.gameRoomService.getRoomInfo(gameRoomId);
 
     // GAME-07: resolve the room and the actor from authoritative state and
     // reject missing/unknown players before dereferencing anything.
@@ -120,7 +120,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     }
 
     // GAME-03: do not apply a try to a closed (terminal) room.
-    HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
+    HangmanGameRoom room = this.gameRoomService.getRoom(gameRoomId);
     boolean roomInactive = room == null || !room.isActive();
     if (roomInactive) {
       return infoDto;
@@ -132,7 +132,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     if (game == null) {
       return infoDto;
     }
-    gameService.enterCharacter(game.getId(), message.getMessage());
+    gameService.submitLetter(game.getId(), message.getMessage());
 
     return infoDto;
   }
@@ -148,17 +148,17 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     return null;
   }
 
-  private GameRoomResultsDto resultGame(
+  private GameRoomResultDto resultGame(
       String gameRoomId, RoomUserDto userDto, RoomUserDto competitorDto) {
 
-    HangmanGameRoom room = this.gameRoomService.getGameRoom(gameRoomId);
+    HangmanGameRoom room = this.gameRoomService.getRoom(gameRoomId);
 
     // GAME-03: a closed room (won, drawn, abandoned or expired) is terminal -
     // never re-save stats or re-decide the outcome for it. The rejection is
     // deterministic: a tryAgain result with no winner/loser/draw, not a silent null.
     boolean roomInactive = room == null || !room.isActive();
     if (roomInactive) {
-      GameRoomResultsDto rejected = new GameRoomResultsDto();
+      GameRoomResultDto rejected = new GameRoomResultDto();
       rejected.setTryAgain(true);
       return rejected;
     }
@@ -178,7 +178,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
         saveMatchResults(userGame, GameStatus.DRAW);
         saveMatchResults(competitorGame, GameStatus.DRAW);
         room.setActive(false);
-        yield new GameRoomResultsDto(true);
+        yield new GameRoomResultDto(true);
       }
       case SENDER_OUT_OF_TRIES -> {
         // The sender ran out of tries: the competitor wins, both players' stats are
@@ -186,7 +186,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
         saveMatchResults(userGame, GameStatus.LOST);
         saveMatchResults(competitorGame, GameStatus.WON);
         room.setActive(false);
-        GameRoomResultsDto outOfTries = new GameRoomResultsDto(userDto.getUserId());
+        GameRoomResultDto outOfTries = new GameRoomResultDto(userDto.getUserId());
         outOfTries.setWinnerId(competitorDto.getUserId());
         outOfTries.setLoserId(userDto.getUserId());
         yield outOfTries;
@@ -195,19 +195,19 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
         saveMatchResults(userGame, GameStatus.WON);
         saveMatchResults(competitorGame, GameStatus.LOST);
         room.setActive(false);
-        yield new GameRoomResultsDto(userDto.getUserId(), competitorDto.getUserId());
+        yield new GameRoomResultDto(userDto.getUserId(), competitorDto.getUserId());
       }
       case COMPETITOR_WORD_SOLVED -> {
         saveMatchResults(userGame, GameStatus.LOST);
         saveMatchResults(competitorGame, GameStatus.WON);
         room.setActive(false);
-        yield new GameRoomResultsDto(competitorDto.getUserId(), userDto.getUserId());
+        yield new GameRoomResultDto(competitorDto.getUserId(), userDto.getUserId());
       }
       case COMPETITOR_OUT_OF_TRIES -> {
         saveMatchResults(userGame, GameStatus.WON);
         saveMatchResults(competitorGame, GameStatus.LOST);
         room.setActive(false);
-        GameRoomResultsDto outOfTries = new GameRoomResultsDto(competitorDto.getUserId());
+        GameRoomResultDto outOfTries = new GameRoomResultDto(competitorDto.getUserId());
         outOfTries.setWinnerId(userDto.getUserId());
         outOfTries.setLoserId(competitorDto.getUserId());
         yield outOfTries;
@@ -273,8 +273,8 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
 
   private void saveMatchResults(HangmanGame game, GameStatus status) {
 
-    HangmanGameStats gameStat = gameStatsService.updateGameStatsBuStatus(game.getId(), status);
-    UserStats stat = userStatsService.update(game);
+    HangmanGameStats gameStat = gameStatsService.updateGameStatsByStatus(game.getId(), status);
+    UserStats stat = userStatsService.updateForGame(game);
     rankService.saveRank(stat, gameStat);
   }
 

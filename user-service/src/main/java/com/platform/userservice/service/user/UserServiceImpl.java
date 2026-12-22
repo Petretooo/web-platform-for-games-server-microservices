@@ -57,7 +57,7 @@ public class UserServiceImpl implements UserService {
    * {@inheritDoc}
    */
   @Override
-  public void remove(String userId) {
+  public void removeUser(String userId) {
     userRepository.deleteById(userId);
   }
 
@@ -81,7 +81,7 @@ public class UserServiceImpl implements UserService {
    * {@inheritDoc}
    */
   @Override
-  public Optional<User> findUserByName(String username) {
+  public Optional<User> findUserByUsername(String username) {
     return userRepository.findByUsername(username);
   }
 }

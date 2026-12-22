@@ -5,14 +5,14 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: aggregation.util.GameRecordDeserializer
+      value-deserializer: com.platform.aggregation.util.GameRecordDeserializer
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: aggregation.util.GameRecordSerializer
+      value-serializer: com.platform.aggregation.util.GameRecordSerializer
     streams:
       properties:
         default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
-        default.value.serde: aggregation.util.GameRecordSerde
+        default.value.serde: com.platform.aggregation.util.GameRecordSerde
         spring.json.trusted.packages: "*"
       state-dir: /tmp/kafka-streams/
   application:

@@ -1,6 +1,6 @@
 // BAS-03 — Full local game journey smoke test.
 //
-// Exercises the running stack through the API gateway (REST + STOMP/SockJS):
+// Exercises the running stack through the API gateway (REST + STOMP):
 // signup, login, room creation, joins, Tic-Tac-Toe / Hangman / Dots and
 // Boxes rooms, chat (JOIN snapshot + MESSAGE deltas), and statistics.
 // Two isolated users are created per run. Every flow records PASS/FAIL with
@@ -8,13 +8,13 @@
 //
 // Usage:  node docs/smoke-test/smoke-test.mjs [gateway-url] [frontend-url]
 // Requires: docker infra up, all 12 services up, frontend serving.
-// STOMP/SockJS come from the client-side node_modules (NODE_PATH or default).
+// @stomp/stompjs comes from the client-side node_modules (NODE_PATH or default).
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
+const { Client } = require("@stomp/stompjs");
 const SockJS = require("sockjs-client");
-const Stomp = require("stompjs");
 
 const GATEWAY = process.argv[2] || "http://localhost:8080";
 const FRONTEND = process.argv[3] || "http://localhost:3000";
@@ -46,11 +46,23 @@ async function api(path, { method = "GET", token, body } = {}) {
 
 function stompConnect(wsPath, token) {
   return new Promise((resolve, reject) => {
-    // Browsers cannot set Authorization headers on SockJS handshakes; the
+    // Browsers cannot set Authorization headers on WebSocket handshakes; the
     // platform JWT rides as ?token= (see JwtHandshakeInterceptor).
     const url = `${GATEWAY}${wsPath}?token=${encodeURIComponent(token || "")}`;
-    const client = Stomp.over(new SockJS(url));
-    client.connect({}, () => resolve(client), (err) => reject(new Error(String(err))));
+    const client = new Client({
+      webSocketFactory: () => new SockJS(url),
+      reconnectDelay: 0,
+      onConnect: () => resolve(adapter),
+      onStompError: (frame) => reject(new Error(String(frame))),
+      onWebSocketError: (event) => reject(new Error(String(event))),
+    });
+    // Adapter matching the legacy Stomp client surface used below.
+    const adapter = {
+      subscribe: (destination, handler) => client.subscribe(destination, handler),
+      send: (destination, _headers, body) => client.publish({ destination, body }),
+      disconnect: () => client.deactivate(),
+    };
+    client.activate();
     setTimeout(() => reject(new Error(`STOMP connect timeout: ${wsPath}`)), 15000);
   });
 }

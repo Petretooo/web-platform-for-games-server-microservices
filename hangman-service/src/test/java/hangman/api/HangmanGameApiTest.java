@@ -194,7 +194,7 @@ class HangmanGameApiTest {
 
     when(gameService.getRunningGame()).thenReturn(List.of(firstGame, secondGame));
 
-    ResponseEntity<List<HangmanGameResponse>> response = hangmanGameApi.getRunningGames();
+    ResponseEntity<List<HangmanGameResponse>> response = hangmanGameApi.getRunningGames(1, 20);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertNotNull(response.getBody());

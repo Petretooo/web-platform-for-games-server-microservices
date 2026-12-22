@@ -190,7 +190,9 @@ class HangmanGameRoomServiceImplTest {
 
     when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(null);
 
-    assertThrows(NullPointerException.class, () -> gameRoomService.getGameRoomInfo(GAME_ROOM_ID));
+    assertThrows(
+        jakarta.persistence.EntityNotFoundException.class,
+        () -> gameRoomService.getGameRoomInfo(GAME_ROOM_ID));
 
     verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
   }

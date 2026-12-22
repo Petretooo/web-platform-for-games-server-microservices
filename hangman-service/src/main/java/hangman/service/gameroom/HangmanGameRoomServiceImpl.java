@@ -16,6 +16,7 @@ import hangman.service.userstats.UserStatsService;
 import hangman.service.word.WordService;
 import hangman.util.GameTitle;
 import hangman.util.UserServiceException;
+import jakarta.persistence.EntityNotFoundException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -28,11 +29,10 @@ import org.springframework.transaction.annotation.Transactional;
  * both players are resolved from the user service, and every player owns one game created from
  * the room's word when the room state is mapped for the wire.
  *
- * <p>Known quirks (preserved on purpose): {@link #getGameRoomInfo(String)} throws a bare
- * {@link NullPointerException} for unknown rooms, {@link #addSecondPlayer(String, String)}
- * unwraps the room lookup with {@link Optional#get()} without checking it, and
+ * <p>Known quirks (preserved on purpose): {@link #addSecondPlayer(String, String)} unwraps the
+ * room lookup with {@link Optional#get()} without checking it, and
  * {@link #mapGameRoomToDto(HangmanGameRoom)} sets the room id twice (an idempotent leftover kept
- * as-is). Fixing any of them would change the error behavior, so they are reported instead.
+ * as-is). Unknown rooms are a 404 via {@link EntityNotFoundException} (API-03).
  */
 @Service
 @Transactional
@@ -83,7 +83,11 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   @Override
   public HangmanGameRoom getGameRoom(String gameRoomId) {
 
-    return gameRoomRepository.findByGameRoomId(gameRoomId);
+    HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (room == null) {
+      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+    }
+    return room;
   }
 
   @Override
@@ -128,7 +132,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
 
     if (room == null) {
-      throw new NullPointerException();
+      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
     }
 
     GameRoomInfoDto roomDto = mapGameRoomToDto(room);

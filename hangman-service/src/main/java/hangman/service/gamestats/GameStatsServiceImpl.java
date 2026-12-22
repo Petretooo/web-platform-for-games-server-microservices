@@ -59,7 +59,11 @@ public class GameStatsServiceImpl implements GameStatsService {
   @Override
   public HangmanGameStats getGameStats(String gameId) {
 
-    return this.gameStatsDao.findByGameId(gameId);
+    HangmanGameStats gameStats = this.gameStatsDao.findByGameId(gameId);
+    if (gameStats == null) {
+      throw new EntityNotFoundException(NOT_FOUND_PREFIX + gameId);
+    }
+    return gameStats;
   }
 
   @Override

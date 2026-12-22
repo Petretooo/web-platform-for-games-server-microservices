@@ -69,16 +69,17 @@ class UserApiTest {
   }
 
   @Test
-  void testGetUserReturnsEmptyBodyWhenNotFound() {
+  void testGetUserThrowsNotFoundWhenMissing() {
 
     Optional<User> noUser = Optional.empty();
     when(userService.findUserByName(USERNAME)).thenReturn(noUser);
 
-    ResponseEntity<UserResponse> response = userApi.getUser(USERNAME);
+    org.springframework.web.server.ResponseStatusException exception =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> userApi.getUser(USERNAME));
 
-    HttpStatusCode responseStatus = response.getStatusCode();
-    assertThat(responseStatus).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isNull();
+    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -100,16 +101,17 @@ class UserApiTest {
   }
 
   @Test
-  void testGetUserByIdReturnsEmptyBodyWhenNotFound() {
+  void testGetUserByIdThrowsNotFoundWhenMissing() {
 
     Optional<User> noUser = Optional.empty();
     when(userService.findUserById(USER_ID)).thenReturn(noUser);
 
-    ResponseEntity<UserResponse> response = userApi.getUserById(USER_ID);
+    org.springframework.web.server.ResponseStatusException exception =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> userApi.getUserById(USER_ID));
 
-    HttpStatusCode responseStatus = response.getStatusCode();
-    assertThat(responseStatus).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isNull();
+    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -138,16 +140,17 @@ class UserApiTest {
   }
 
   @Test
-  void testGetUserCredentialsReturnsEmptyBodyWhenNotFound() {
+  void testGetUserCredentialsThrowsNotFoundWhenMissing() {
 
     Optional<User> noUser = Optional.empty();
     when(userService.findUserByName(USERNAME)).thenReturn(noUser);
 
-    ResponseEntity<UserCredentialsDto> response = userApi.getUserCredentials(USERNAME);
+    org.springframework.web.server.ResponseStatusException exception =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> userApi.getUserCredentials(USERNAME));
 
-    HttpStatusCode responseStatus = response.getStatusCode();
-    assertThat(responseStatus).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isNull();
+    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -169,16 +172,17 @@ class UserApiTest {
   }
 
   @Test
-  void testGetUserCredentialsByIdReturnsEmptyBodyWhenNotFound() {
+  void testGetUserCredentialsByIdThrowsNotFoundWhenMissing() {
 
     Optional<User> noUser = Optional.empty();
     when(userService.findUserById(USER_ID)).thenReturn(noUser);
 
-    ResponseEntity<UserCredentialsDto> response = userApi.getUserCredentialsById(USER_ID);
+    org.springframework.web.server.ResponseStatusException exception =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> userApi.getUserCredentialsById(USER_ID));
 
-    HttpStatusCode responseStatus = response.getStatusCode();
-    assertThat(responseStatus).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody()).isNull();
+    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -188,7 +192,7 @@ class UserApiTest {
     List<User> persistedUsers = List.of(persistedUser);
     when(userService.getAllUsers()).thenReturn(persistedUsers);
 
-    ResponseEntity<List<UserResponse>> response = userApi.getAll();
+    ResponseEntity<List<UserResponse>> response = userApi.getAll(1, 20);
 
     verify(userService).getAllUsers();
     HttpStatusCode responseStatus = response.getStatusCode();
@@ -200,7 +204,7 @@ class UserApiTest {
   }
 
   @Test
-  void testCreateUserRespondsCreatedWithTheCollectionLocation() {
+  void testCreateUserRespondsCreatedWithTheResourceLocation() {
 
     CreateUserCommand command = new CreateUserCommand(USERNAME, EMAIL, PASSWORD);
     User createdUser = newUser();
@@ -219,7 +223,7 @@ class UserApiTest {
     assertThat(responseStatus).isEqualTo(HttpStatus.CREATED);
 
     String basePath = UserApi.USERS_BASE_PATH;
-    URI expectedLocation = URI.create(basePath);
+    URI expectedLocation = URI.create(basePath + "/" + USER_ID);
     URI actualLocation = response.getHeaders().getLocation();
     assertThat(actualLocation).isEqualTo(expectedLocation);
 

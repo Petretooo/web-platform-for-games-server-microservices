@@ -19,8 +19,11 @@ import hangman.service.multiplayer.HangmanMultiplayerService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.api.PageSlice;
 import platform.common.security.AuthenticatedUser;
 
 /**
@@ -98,13 +102,18 @@ public class MultiplayerHangmanApi {
    * @return the list of active rooms
    */
   @GetMapping
-  public ResponseEntity<List<GameRoomInfoDto>> getAllGameRoom() {
+  public ResponseEntity<List<GameRoomInfoDto>> getAllGameRoom(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
     List<HangmanGameRoom> game = this.gameRoomService.getAllRooms();
     List<GameRoomInfoDto> infoDtos =
-        game.stream()
-            .map(room -> this.gameRoomService.mapGameRoomToDto(room))
-            .collect(Collectors.toList());
+        PageSlice.slice(
+            game.stream()
+                .map(room -> this.gameRoomService.mapGameRoomToDto(room))
+                .collect(Collectors.toList()),
+            page,
+            size);
 
     return ResponseEntity.ok(infoDtos);
   }
@@ -145,7 +154,7 @@ public class MultiplayerHangmanApi {
     GameRoomInfoDto info = this.gameRoomService.mapGameRoomToDto(room);
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
-    return new ResponseEntity<>(info, HttpStatus.CREATED);
+    return ResponseEntity.created(URI.create(ENDPOINT + room.getGameRoomId())).body(info);
   }
 
   /**

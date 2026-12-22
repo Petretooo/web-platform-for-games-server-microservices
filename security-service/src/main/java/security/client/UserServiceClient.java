@@ -1,7 +1,9 @@
 package security.client;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -29,11 +31,23 @@ public interface UserServiceClient {
    * Loads one user by username, without the password hash.
    *
    * @param username the username of the user to load
-   * @return the user with the given username, or {@code null} when the service answers an empty
-   *     200
+   * @return the user with the given username
+   * @throws HttpStatusCodeException with 404 when no user matches the username (API-03)
    */
   @GetExchange("/{username}")
   User findByUsername(@PathVariable String username);
+
+  /**
+   * Whether a client failure is a 404 not-found (the user does not exist) rather than an
+   * upstream outage.
+   *
+   * @param exception the failure raised by a user-service call
+   * @return true when the user service answered 404
+   */
+  static boolean isNotFound(HttpStatusCodeException exception) {
+
+    return exception.getStatusCode() == HttpStatus.NOT_FOUND;
+  }
 
   /**
    * Creates one user on the user service.

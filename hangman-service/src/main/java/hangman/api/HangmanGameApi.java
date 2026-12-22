@@ -13,8 +13,11 @@ import hangman.service.rank.RankService;
 import hangman.service.userstats.UserStatsService;
 import hangman.util.GameMode;
 import hangman.util.UserServiceException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.api.PageSlice;
 
 /**
  * The REST surface over the standalone hangman games: a game is created for a user, read by its id,
@@ -155,7 +159,7 @@ public class HangmanGameApi {
       // GAME-08: the creation event is published only for a successfully
       // created game, inside the success flow.
       gameRecordProducerService.sendGameRecord(CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
-      return new ResponseEntity<>(game.getId(), HttpStatus.CREATED);
+      return ResponseEntity.created(URI.create(ENDPOINT + game.getId())).body(game.getId());
     }
 
     // GAME-08: a missing user is a controlled 404, not a null response,
@@ -169,10 +173,15 @@ public class HangmanGameApi {
    * @return the list of running games
    */
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<HangmanGameResponse>> getRunningGames() {
+  public ResponseEntity<List<HangmanGameResponse>> getRunningGames(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
     List<HangmanGameResponse> games =
-        gameService.getRunningGame().stream().map(HangmanGameResponse::from).toList();
+        PageSlice.slice(
+            gameService.getRunningGame().stream().map(HangmanGameResponse::from).toList(),
+            page,
+            size);
     return ResponseEntity.ok(games);
   }
 

@@ -63,7 +63,7 @@ class TicTacToeGameApiTest {
     List<TicTacToeGame> games = List.of(new TicTacToeGame());
     when(gameService.getAllGames()).thenReturn(games);
 
-    ResponseEntity<List<TicTacToeGameResponse>> response = controller.getRunningGames();
+    ResponseEntity<List<TicTacToeGameResponse>> response = controller.getRunningGames(1, 20);
 
     verify(gameService).getAllGames();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

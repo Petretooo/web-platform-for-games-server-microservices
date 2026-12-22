@@ -79,7 +79,11 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   @Override
   public TicTacToeGameRoom getGameRoom(String gameRoomId) {
 
-    return this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    TicTacToeGameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (room == null) {
+      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+    }
+    return room;
   }
 
   /**

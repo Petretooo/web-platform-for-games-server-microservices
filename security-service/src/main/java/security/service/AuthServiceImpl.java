@@ -138,6 +138,10 @@ public class AuthServiceImpl implements AuthService {
     User user;
     try {
       user = userServiceClient.findInternalByUsername(username);
+    } catch (org.springframework.web.client.HttpStatusCodeException exception) {
+      // The user was just authenticated, so a 404 here is an upstream
+      // inconsistency, not a missing user.
+      throw new UserServiceException(exception.getMessage());
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
@@ -149,6 +153,12 @@ public class AuthServiceImpl implements AuthService {
     User existingUser;
     try {
       existingUser = userServiceClient.findByUsername(username);
+    } catch (org.springframework.web.client.HttpStatusCodeException exception) {
+      // API-03: a 404 means the username is free, not an upstream outage.
+      if (UserServiceClient.isNotFound(exception)) {
+        return null;
+      }
+      throw new UserServiceException(exception.getMessage());
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
@@ -159,6 +169,13 @@ public class AuthServiceImpl implements AuthService {
 
     try {
       userServiceClient.create(newUser);
+    } catch (org.springframework.web.client.HttpStatusCodeException exception) {
+      // A duplicate email racing the username lookup is a conflict, not an outage.
+      if (exception.getStatusCode() == org.springframework.http.HttpStatus.CONFLICT) {
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT, "Email is already taken!");
+      }
+      throw new UserServiceException(exception.getMessage());
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

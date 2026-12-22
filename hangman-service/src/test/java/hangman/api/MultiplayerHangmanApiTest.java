@@ -109,7 +109,7 @@ class MultiplayerHangmanApiTest {
     when(gameRoomService.mapGameRoomToDto(firstRoom)).thenReturn(firstInfo);
     when(gameRoomService.mapGameRoomToDto(secondRoom)).thenReturn(secondInfo);
 
-    ResponseEntity<List<GameRoomInfoDto>> response = multiplayerHangmanApi.getAllGameRoom();
+    ResponseEntity<List<GameRoomInfoDto>> response = multiplayerHangmanApi.getAllGameRoom(1, 20);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertNotNull(response.getBody());

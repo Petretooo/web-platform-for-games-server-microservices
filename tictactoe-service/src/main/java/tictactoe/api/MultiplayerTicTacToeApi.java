@@ -1,10 +1,12 @@
 package tictactoe.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -15,7 +17,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.api.PageSlice;
 import tictactoe.dto.GameRoomTicTacToeDto;
 import tictactoe.dto.TicTacToeDto;
 import tictactoe.dto.TicTacToeGameResponse;
@@ -88,10 +92,15 @@ public class MultiplayerTicTacToeApi {
    * @return the list of active rooms
    */
   @GetMapping
-  public ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> getAllGameRoom() {
+  public ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> getAllGameRoom(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
     List<TicTacToeGameResponse.TicTacToeGameRoomResponse> rooms =
-        gameRoomService.getAllRooms().stream().map(TicTacToeGameResponse::fromRoom).toList();
+        PageSlice.slice(
+            gameRoomService.getAllRooms().stream().map(TicTacToeGameResponse::fromRoom).toList(),
+            page,
+            size);
     return ResponseEntity.ok(rooms);
   }
 
@@ -128,7 +137,8 @@ public class MultiplayerTicTacToeApi {
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
-    return new ResponseEntity<>(TicTacToeGameResponse.fromRoom(room), HttpStatus.CREATED);
+    return ResponseEntity.created(URI.create(GAME_ROOMS_ENDPOINT + room.getGameRoomId()))
+        .body(TicTacToeGameResponse.fromRoom(room));
   }
 
   /**
@@ -194,7 +204,7 @@ public class MultiplayerTicTacToeApi {
    * @param roomId the id of the room to close
    * @param username the winner whose username is recorded
    */
-  @GetMapping(
+  @PutMapping(
       value = "/gameroom/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public void updateGameRoom(

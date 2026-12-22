@@ -103,9 +103,29 @@ Every REST service (and the gateway) answers failures with an RFC 7807
 - Word creation: `page` ≥ 1, `level` ≥ 1, word name required.
 - Word pages: `page` ≥ 1.
 
+## HTTP semantics and pagination (API-03)
+
+- **No more null 200s.** A missing user, game room, or game stats row
+  is a 404 `ProblemDetail` (API-02). The user-service internal
+  credential lookups behave the same, and security-service treats a
+  404 from user-service as "no such user" (free username / unknown
+  login), not as an upstream outage.
+- **Read-only GETs.** Closing a room (`/gameroom/{roomId}/username/{username}`)
+  in the tic-tac-toe and dots-and-boxes multiplayer APIs is now `PUT`
+  (was `GET`); no GET endpoint mutates state.
+- **Creates return `Location`.** Every 201 now carries the resource
+  URI (`/api/v1/games/{game}/{id}`, `/api/v1/multiplayer/{game}/{roomId}`,
+  `/api/v1/words/{wordName}`, `/api/v1/users/{userId}`); bodies are
+  unchanged.
+- **Bounded lists.** Every list endpoint accepts `page` (1-based,
+  default 1) and `size` (default 20, max 100) and returns one page;
+  out-of-range pages return an empty list. The hangman word pool keeps
+  its existing `page`-only contract (10 words per page, sorted by
+  name), and the rank lists stay bounded to the top 10, sorted by
+  score.
+
 ## Out of scope
 
 STOMP/WebSocket relay controllers (`chat`, `*-multiplayer-service`)
 are not REST controllers and keep their existing DTOs; their secret
-words are already `@JsonIgnore`-d. API-03 (HTTP semantics / pagination)
-and API-04 (OpenAPI) build on this.
+words are already `@JsonIgnore`-d. API-04 (OpenAPI) builds on this.

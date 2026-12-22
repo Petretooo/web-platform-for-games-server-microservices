@@ -54,7 +54,7 @@ class MultiplayerTicTacToeApiTest {
     when(gameRoomService.getAllRooms()).thenReturn(rooms);
 
     ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> response =
-        controller.getAllGameRoom();
+        controller.getAllGameRoom(1, 20);
 
     verify(gameRoomService).getAllRooms();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

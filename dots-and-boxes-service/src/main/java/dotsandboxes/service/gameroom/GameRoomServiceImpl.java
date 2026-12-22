@@ -164,7 +164,11 @@ public class GameRoomServiceImpl implements GameRoomService {
   @Override
   public GameRoom getGameRoom(String gameRoomId) {
 
-    return this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    GameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (room == null) {
+      throw new jakarta.persistence.EntityNotFoundException("Game room not found: " + gameRoomId);
+    }
+    return room;
   }
 
   /**

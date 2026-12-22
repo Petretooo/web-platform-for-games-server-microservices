@@ -1,9 +1,11 @@
 package tictactoe.api;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -11,7 +13,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.api.PageSlice;
 import tictactoe.dto.TicTacToeGameResponse;
 import tictactoe.model.TicTacToeGame;
 import tictactoe.service.game.TicTacToeGameService;
@@ -64,8 +68,7 @@ public class TicTacToeGameApi {
     TicTacToeGame game = gameService.createGame();
     String gameId = game.getId();
 
-    ResponseEntity<String> created = new ResponseEntity<>(gameId, HttpStatus.CREATED);
-    return created;
+    return ResponseEntity.created(URI.create("/api/v1/games/tictactoe/" + gameId)).body(gameId);
   }
 
   /**
@@ -74,10 +77,15 @@ public class TicTacToeGameApi {
    * @return the list of all games
    */
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<TicTacToeGameResponse>> getRunningGames() {
+  public ResponseEntity<List<TicTacToeGameResponse>> getRunningGames(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
     List<TicTacToeGameResponse> games =
-        gameService.getAllGames().stream().map(TicTacToeGameResponse::from).toList();
+        PageSlice.slice(
+            gameService.getAllGames().stream().map(TicTacToeGameResponse::from).toList(),
+            page,
+            size);
     return ResponseEntity.ok(games);
   }
 }

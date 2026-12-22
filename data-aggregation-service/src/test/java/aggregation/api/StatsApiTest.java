@@ -38,7 +38,7 @@ class StatsApiTest {
     List<StatsDto> statsDtos = List.of(aggregatedStats);
     when(statsService.findAll()).thenReturn(statsDtos);
 
-    ResponseEntity<List<StatsDto>> response = statsApi.getAllStats();
+    ResponseEntity<List<StatsDto>> response = statsApi.getAllStats(1, 20);
 
     verify(statsService).findAll();
     HttpStatusCode responseStatus = response.getStatusCode();
@@ -56,13 +56,13 @@ class StatsApiTest {
     List<StatsDto> statsDtos = List.of(aggregatedStats);
     when(statsService.findAllByGameTitle(GAME_TITLE)).thenReturn(statsDtos);
 
-    ResponseEntity<List<StatsDto>> response = statsApi.getStatsByTitle(GAME_TITLE);
+    ResponseEntity<List<StatsDto>> response = statsApi.getStatsByTitle(GAME_TITLE, 1, 20);
 
     verify(statsService).findAllByGameTitle(GAME_TITLE);
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isEqualTo(HttpStatus.OK);
 
     List<StatsDto> responseBody = response.getBody();
-    assertThat(responseBody).isSameAs(statsDtos);
+    assertThat(responseBody).containsExactlyElementsOf(statsDtos);
   }
 }

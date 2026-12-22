@@ -46,6 +46,13 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     User user;
     try {
       user = userServiceClient.findInternalByUsername(username);
+    } catch (org.springframework.web.client.HttpStatusCodeException exception) {
+      // API-03: a 404 means the user does not exist, not an upstream outage.
+      if (UserServiceClient.isNotFound(exception)) {
+        throw new UsernameNotFoundException(
+            "User Not Found with -> username or email : " + username);
+      }
+      throw new UserServiceException(exception.getMessage());
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }

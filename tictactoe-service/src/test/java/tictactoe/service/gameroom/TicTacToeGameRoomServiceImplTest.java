@@ -198,7 +198,7 @@ class TicTacToeGameRoomServiceImplTest {
         new User(SECOND_USER_ID, SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
 
     when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
-    when(gameRoomService.getGameRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 

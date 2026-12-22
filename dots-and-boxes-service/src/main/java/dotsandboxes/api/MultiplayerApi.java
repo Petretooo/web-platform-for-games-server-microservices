@@ -11,8 +11,11 @@ import dotsandboxes.model.GameRoom;
 import dotsandboxes.service.gameroom.GameRoomService;
 import dotsandboxes.service.multiplayer.DotsAndBoxesMultiplayerService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,7 +28,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import platform.common.api.PageSlice;
 
 /**
  * The REST surface over the dots-and-boxes rooms: rooms are listed, read, created, joined, left,
@@ -85,10 +90,15 @@ public class MultiplayerApi {
    * @return the active rooms
    */
   @GetMapping
-  public ResponseEntity<List<GameResponse.GameRoomResponse>> getAllGameRoom() {
+  public ResponseEntity<List<GameResponse.GameRoomResponse>> getAllGameRoom(
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(PageSlice.MAX_SIZE) int size) {
 
     List<GameResponse.GameRoomResponse> rooms =
-        this.gameRoomService.getAllRooms().stream().map(GameResponse::fromRoom).toList();
+        PageSlice.slice(
+            this.gameRoomService.getAllRooms().stream().map(GameResponse::fromRoom).toList(),
+            page,
+            size);
     return ResponseEntity.ok(rooms);
   }
 
@@ -124,7 +134,8 @@ public class MultiplayerApi {
 
     gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
 
-    return new ResponseEntity<>(GameResponse.fromRoom(room), HttpStatus.CREATED);
+    return ResponseEntity.created(URI.create(GAME_ROOMS_ENDPOINT + room.getGameRoomId()))
+        .body(GameResponse.fromRoom(room));
   }
 
   /**
@@ -193,7 +204,7 @@ public class MultiplayerApi {
    * @param roomId the id of the room to close
    * @param username the username of the winner
    */
-  @GetMapping(
+  @PutMapping(
       value = "/gameroom/{roomId}/username/{username}",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public void updateGameRoom(

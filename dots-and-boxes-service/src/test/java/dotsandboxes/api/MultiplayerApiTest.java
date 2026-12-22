@@ -53,7 +53,7 @@ class MultiplayerApiTest {
     List<GameRoom> rooms = List.of(new GameRoom());
     when(gameRoomService.getAllRooms()).thenReturn(rooms);
 
-    ResponseEntity<List<GameResponse.GameRoomResponse>> response = controller.getAllGameRoom();
+    ResponseEntity<List<GameResponse.GameRoomResponse>> response = controller.getAllGameRoom(1, 20);
 
     verify(gameRoomService).getAllRooms();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

@@ -63,7 +63,7 @@ class DotsAndBoxesApiTest {
     List<Game> games = List.of(new Game());
     when(gameService.getAllGames()).thenReturn(games);
 
-    ResponseEntity<List<GameResponse>> response = controller.getRunningGames();
+    ResponseEntity<List<GameResponse>> response = controller.getRunningGames(1, 20);
 
     verify(gameService).getAllGames();
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

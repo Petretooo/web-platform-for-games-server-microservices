@@ -6,8 +6,8 @@ import hangman.service.word.WordService;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -86,6 +86,7 @@ public class WordApi {
       @RequestParam @Min(1) int level) {
 
     Word word = wordService.saveWord(wordName, level);
-    return new ResponseEntity<>(WordResponse.from(word), HttpStatus.CREATED);
+    return ResponseEntity.created(URI.create("/api/v1/words/" + word.getWordName()))
+        .body(WordResponse.from(word));
   }
 }

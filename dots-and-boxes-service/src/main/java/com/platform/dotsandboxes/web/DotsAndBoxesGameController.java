@@ -4,6 +4,8 @@ import com.platform.common.api.PageSlice;
 import com.platform.dotsandboxes.dto.GameResponse;
 import com.platform.dotsandboxes.model.Game;
 import com.platform.dotsandboxes.service.game.GameService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(DotsAndBoxesGameController.GAMES_BASE_PATH)
+@Tag(name = "Dots and Boxes Games", description = "Standalone dots-and-boxes games")
 public class DotsAndBoxesGameController {
 
   /**
@@ -57,6 +60,7 @@ public class DotsAndBoxesGameController {
    * @param size the page size
    * @return the games of the requested page
    */
+  @Operation(summary = "Returns one bounded page of games")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<GameResponse>> listGames(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -73,6 +77,7 @@ public class DotsAndBoxesGameController {
    *
    * @return the 201 response carrying the id of the created game
    */
+  @Operation(summary = "Creates one game with a fresh board")
   @PostMapping
   public ResponseEntity<String> createGame() {
 
@@ -88,6 +93,7 @@ public class DotsAndBoxesGameController {
    * @param gameId the id of the game to read
    * @return the game with the given id
    */
+  @Operation(summary = "Reads one game by its id")
   @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse> getGame(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {

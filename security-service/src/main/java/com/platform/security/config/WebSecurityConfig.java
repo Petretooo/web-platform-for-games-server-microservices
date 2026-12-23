@@ -38,6 +38,10 @@ public class WebSecurityConfig {
    */
   private static final String[] PUBLIC_URL_PATTERNS = {
     "/api/v1/auth/**",
+    // Published OpenAPI metadata (API-04): public by design, carries no data or credentials.
+    "/v3/api-docs/**",
+    "/swagger-ui/**",
+    "/swagger-ui.html",
     "/ws/**",
     "/chatroom/**",
     "/hangman/**",

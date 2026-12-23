@@ -2,6 +2,8 @@ package com.platform.hangman.web;
 
 import com.platform.hangman.dto.RankingDto;
 import com.platform.hangman.service.rank.RankService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(RankingController.RANKINGS_BASE_PATH)
+@Tag(name = "Hangman Rankings", description = "Hangman leaderboard")
 public class RankingController {
 
   /**
@@ -56,6 +59,7 @@ public class RankingController {
    * @param period {@code all-time} (default) or {@code month}
    * @return the top ten ranking rows of the period
    */
+  @Operation(summary = "Returns the top ten leaderboard entries for the requested period")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<RankingDto>> listRankings(
       @RequestParam(defaultValue = PERIOD_ALL_TIME) String period) {

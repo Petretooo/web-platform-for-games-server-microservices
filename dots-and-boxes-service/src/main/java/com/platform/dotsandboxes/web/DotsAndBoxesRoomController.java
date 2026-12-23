@@ -13,6 +13,8 @@ import com.platform.dotsandboxes.kafka.GameRecordProducerService;
 import com.platform.dotsandboxes.model.GameRoom;
 import com.platform.dotsandboxes.service.gameroom.GameRoomService;
 import com.platform.dotsandboxes.service.multiplayer.DotsAndBoxesMultiplayerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -40,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(DotsAndBoxesRoomController.ROOMS_BASE_PATH)
+@Tag(name = "Dots and Boxes Rooms", description = "Dots-and-boxes multiplayer rooms")
 public class DotsAndBoxesRoomController {
 
   /**
@@ -92,6 +95,7 @@ public class DotsAndBoxesRoomController {
    * @param size the page size
    * @return the rooms of the requested page
    */
+  @Operation(summary = "Reads one bounded page of rooms still accepting moves")
   @GetMapping
   public ResponseEntity<List<GameResponse.GameRoomResponse>> listRooms(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -111,6 +115,7 @@ public class DotsAndBoxesRoomController {
    * @param roomId the id of the room to read
    * @return the room with the given id
    */
+  @Operation(summary = "Reads one room by its id")
   @GetMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> getRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -125,6 +130,9 @@ public class DotsAndBoxesRoomController {
    * @param dto the payload with the room name and the creator
    * @return the 201 response carrying the created room
    */
+  @Operation(
+      summary =
+          "Creates one room with a fresh board and publishes the stats record of the endpoint. A null")
   @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> createRoom(
       @Valid @RequestBody GameRoomDotsAndBoxesDto dto) {
@@ -147,6 +155,7 @@ public class DotsAndBoxesRoomController {
    * @param roomId the id of the room to delete
    * @return the 204 response
    */
+  @Operation(summary = "Deletes the room with the given id")
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -161,6 +170,7 @@ public class DotsAndBoxesRoomController {
    * @param roomId the id of the room whose board is read
    * @return the board state of the room
    */
+  @Operation(summary = "Reads the full board state of one room")
   @GetMapping(value = "/{roomId}/game", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameDetailsDto> getRoomGame(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -179,6 +189,8 @@ public class DotsAndBoxesRoomController {
    * @param command the player joining the room
    * @return the room after the join
    */
+  @Operation(
+      summary = "Adds the player of the command to the room and returns the room after the join")
   @PostMapping(value = "/{roomId}/players", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> addPlayer(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -201,6 +213,9 @@ public class DotsAndBoxesRoomController {
    * @param userId the id of the player leaving the room
    * @return the room after the leave
    */
+  @Operation(
+      summary =
+          "Removes the player with the given id from the room and returns the room after the leave")
   @DeleteMapping(value = "/{roomId}/players/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> removePlayer(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -223,6 +238,7 @@ public class DotsAndBoxesRoomController {
    * @param command the winner whose username is recorded
    * @return the 204 response
    */
+  @Operation(summary = "Closes the room and records the winner of its game")
   @PostMapping(value = "/{roomId}/close", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> closeRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -239,6 +255,7 @@ public class DotsAndBoxesRoomController {
    * @param tryDto the room the move is relayed for and the move message itself
    * @return the outcome of the checked move
    */
+  @Operation(summary = "Checks one edge move against the server-side truth of the room")
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<DotsAndBoxesResultDto> validateMove(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,

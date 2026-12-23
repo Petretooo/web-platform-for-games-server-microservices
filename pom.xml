@@ -34,6 +34,8 @@
 		<spring.cloud-version>2026.0.1</spring.cloud-version>
 		<!-- Lombok 1.18.48: JDK 25-compatible (1.18.36 predates JDK 25) -->
 		<lombok.version>1.18.48</lombok.version>
+		<!-- springdoc 3.0.0: the line supporting Spring Boot 4 / Framework 7 -->
+		<springdoc.version>3.0.0</springdoc.version>
 	</properties>
 
 	<dependencyManagement>
@@ -68,6 +70,13 @@
 				<version>${spring.cloud-version}</version>
 				<type>pom</type>
 				<scope>import</scope>
+			</dependency>
+			<!-- springdoc is not managed by the Boot BOM; pin it here so every
+			     external service declares it without a version. -->
+			<dependency>
+				<groupId>org.springdoc</groupId>
+				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+				<version>${springdoc.version}</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>

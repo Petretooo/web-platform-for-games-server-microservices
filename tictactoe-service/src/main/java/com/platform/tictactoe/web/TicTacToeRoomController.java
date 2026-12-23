@@ -13,6 +13,8 @@ import com.platform.tictactoe.kafka.GameRecordProducerService;
 import com.platform.tictactoe.model.TicTacToeGameRoom;
 import com.platform.tictactoe.service.gameroom.TicTacToeGameRoomService;
 import com.platform.tictactoe.service.multiplayer.TicTacToeMultiplayerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -40,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(TicTacToeRoomController.ROOMS_BASE_PATH)
+@Tag(name = "Tic-Tac-Toe Rooms", description = "Tic-tac-toe multiplayer rooms")
 public class TicTacToeRoomController {
 
   /**
@@ -93,6 +96,7 @@ public class TicTacToeRoomController {
    * @param size the page size
    * @return the rooms of the requested page
    */
+  @Operation(summary = "Returns one bounded page of active game rooms")
   @GetMapping
   public ResponseEntity<List<TicTacToeGameResponse.TicTacToeGameRoomResponse>> listRooms(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -112,6 +116,7 @@ public class TicTacToeRoomController {
    * @param roomId the id of the room to load
    * @return the room with the given id
    */
+  @Operation(summary = "Returns one game room by its id")
   @GetMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> getRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -126,6 +131,9 @@ public class TicTacToeRoomController {
    * @param dto the room creation payload
    * @return the 201 response carrying the created room
    */
+  @Operation(
+      summary =
+          "Creates a new tic-tac-toe game room and records the creation. A null body creates no room,")
   @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> createRoom(
       @Valid @RequestBody GameRoomTicTacToeDto dto) {
@@ -148,6 +156,7 @@ public class TicTacToeRoomController {
    * @param roomId the id of the room to delete
    * @return the 204 response
    */
+  @Operation(summary = "Deletes one game room by its id")
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -162,6 +171,7 @@ public class TicTacToeRoomController {
    * @param roomId the id of the room whose game to load
    * @return the game of the given room
    */
+  @Operation(summary = "Returns the game of one room by the room's id")
   @GetMapping(value = "/{roomId}/game", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse> getRoomGame(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
@@ -177,6 +187,8 @@ public class TicTacToeRoomController {
    * @param command the player joining the room
    * @return the updated room
    */
+  @Operation(
+      summary = "Adds the player of the command to the given room and returns the updated room")
   @PostMapping(value = "/{roomId}/players", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> addPlayer(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -198,6 +210,9 @@ public class TicTacToeRoomController {
    * @param userId the id of the player leaving the room
    * @return the updated room
    */
+  @Operation(
+      summary =
+          "Removes the player with the given id from the given room and returns the updated room")
   @DeleteMapping(value = "/{roomId}/players/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> removePlayer(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -219,6 +234,7 @@ public class TicTacToeRoomController {
    * @param command the winner whose username is recorded
    * @return the 204 response
    */
+  @Operation(summary = "Closes the given room and records the winner's username on its game")
   @PostMapping(value = "/{roomId}/close", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> closeRoom(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
@@ -235,6 +251,9 @@ public class TicTacToeRoomController {
    * @param tryDto the room the move was played in and the move itself
    * @return the result of the checked move
    */
+  @Operation(
+      summary =
+          "Checks one played move against the server-side truth and returns the authoritative result")
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeResultDto> validateMove(
       @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,

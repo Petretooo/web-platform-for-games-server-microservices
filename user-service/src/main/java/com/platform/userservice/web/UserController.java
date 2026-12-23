@@ -5,6 +5,8 @@ import com.platform.userservice.dto.CreateUserCommand;
 import com.platform.userservice.dto.UserResponse;
 import com.platform.userservice.model.User;
 import com.platform.userservice.service.user.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 @RestController
 @RequestMapping(UserController.USERS_BASE_PATH)
+@Tag(name = "Users", description = "User accounts and profiles")
 public class UserController {
 
   /**
@@ -65,6 +68,9 @@ public class UserController {
    * @param size the page size
    * @return the users of the requested page
    */
+  @Operation(
+      summary =
+          "Returns one bounded page of users ({@code page} is 1-based, {@code size} is capped at")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<UserResponse>> listUsers(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -83,6 +89,7 @@ public class UserController {
    * @return the user
    * @throws ResponseStatusException with 404 when no user matches the id
    */
+  @Operation(summary = "Returns the user with the given id, or 404 when no such user exists")
   @GetMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<UserResponse> getUser(
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
@@ -102,6 +109,7 @@ public class UserController {
    * @return the user
    * @throws ResponseStatusException with 404 when no user matches the username
    */
+  @Operation(summary = "Returns the user with the given username, or 404 when no such user exists")
   @GetMapping(value = "/by-username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<UserResponse> getUserByUsername(
       @PathVariable("username") @NotBlank @Size(max = 20) String username) {
@@ -121,6 +129,9 @@ public class UserController {
    * @param command the validated creation command
    * @return the 201 response carrying the created user
    */
+  @Operation(
+      summary =
+          "Creates the user from a validated command and responds 201 with the created user and the")
   @PostMapping
   public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserCommand command) {
 
@@ -136,6 +147,7 @@ public class UserController {
    * @param userId id of the user to delete
    * @return the 204 response
    */
+  @Operation(summary = "Deletes the user with the given id and responds 204")
   @DeleteMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteUser(
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {

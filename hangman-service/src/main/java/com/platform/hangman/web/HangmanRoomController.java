@@ -22,6 +22,8 @@ import com.platform.hangman.service.gameroom.HangmanGameRoomService;
 import com.platform.hangman.service.multiplayer.HangmanMultiplayerService;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.UserServiceException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -62,6 +64,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(HangmanRoomController.ROOMS_BASE_PATH)
 @RequiredArgsConstructor
+@Tag(name = "Hangman Rooms", description = "Hangman multiplayer rooms")
 public class HangmanRoomController {
 
   /**
@@ -107,6 +110,7 @@ public class HangmanRoomController {
    * @param size the page size
    * @return the rooms of the requested page
    */
+  @Operation(summary = "Returns one bounded page of active game rooms with their full state")
   @GetMapping
   public ResponseEntity<List<GameRoomInfoDto>> listRooms(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -130,6 +134,7 @@ public class HangmanRoomController {
    * @param roomId the id of the room to load
    * @return the room with the given id
    */
+  @Operation(summary = "Returns one game room by its id with its full state")
   @GetMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> getRoom(
       @PathVariable @NotBlank @Size(max = 100) String roomId) {
@@ -144,6 +149,9 @@ public class HangmanRoomController {
    * @param dto the room creation payload
    * @return the 201 response carrying the created room state
    */
+  @Operation(
+      summary =
+          "Creates a new hangman room, records the creation and returns the created room state. A null")
   @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> createRoom(@Valid @RequestBody GameRoomHangmanDto dto) {
 
@@ -167,6 +175,7 @@ public class HangmanRoomController {
    * @param roomId the id of the room to delete
    * @return the 204 response
    */
+  @Operation(summary = "Deletes one game room by its id")
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(@PathVariable @NotBlank @Size(max = 100) String roomId) {
 
@@ -181,6 +190,9 @@ public class HangmanRoomController {
    * @param command the player joining the room
    * @return the updated room state
    */
+  @Operation(
+      summary =
+          "Adds the player of the command to the given room and returns the updated room state")
   @PostMapping(value = "/{roomId}/players", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> addPlayer(
       @PathVariable @NotBlank @Size(max = 100) String roomId,
@@ -201,6 +213,9 @@ public class HangmanRoomController {
    * @param userId the id of the player leaving the room
    * @return the updated room state
    */
+  @Operation(
+      summary =
+          "Removes the player with the given id from the given room and returns the updated room state")
   @DeleteMapping(value = "/{roomId}/players/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> removePlayer(
       @PathVariable @NotBlank @Size(max = 100) String roomId,
@@ -221,6 +236,7 @@ public class HangmanRoomController {
    * @param username the username of the player
    * @return the game of the player
    */
+  @Operation(summary = "Returns the game of the player with the given username inside one room")
   @GetMapping(
       value = "/{roomId}/players/{username}/game",
       produces = MediaType.APPLICATION_JSON_VALUE)
@@ -243,6 +259,9 @@ public class HangmanRoomController {
    * @param username the username of the player
    * @return the letters used by the player
    */
+  @Operation(
+      summary =
+          "Returns the letters the player with the given username has already used inside one room")
   @GetMapping(
       value = "/{roomId}/players/{username}/moves",
       produces = MediaType.APPLICATION_JSON_VALUE)
@@ -266,6 +285,8 @@ public class HangmanRoomController {
    * @param command the letter entered into the player's game
    * @return the 204 response
    */
+  @Operation(
+      summary = "Enters one letter on behalf of the player with the given username inside one room")
   @PostMapping(
       value = "/{roomId}/players/{username}/moves",
       produces = MediaType.APPLICATION_JSON_VALUE)
@@ -290,6 +311,9 @@ public class HangmanRoomController {
    * @param username the username of the player
    * @return the unused letters of the player
    */
+  @Operation(
+      summary =
+          "Returns the letters the player with the given username has not used yet inside one room")
   @GetMapping(
       value = "/{roomId}/players/{username}/alphabet",
       produces = MediaType.APPLICATION_JSON_VALUE)
@@ -312,6 +336,8 @@ public class HangmanRoomController {
    * @param gameRoomDto the room state and the try travelling together over the relay
    * @return the match result
    */
+  @Operation(
+      summary = "Checks the relayed room state and try and returns the recorded match result")
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomResultDto> validateMove(
       @PathVariable @NotBlank @Size(max = 100) String roomId,
@@ -333,6 +359,7 @@ public class HangmanRoomController {
    * @param gameRoomTryInfoDto the room and the try made inside it
    * @return the updated room state
    */
+  @Operation(summary = "Records the relayed try inside the room and returns the updated room state")
   @PostMapping(value = "/{roomId}/moves", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameRoomInfoDto> recordMove(
       @PathVariable @NotBlank @Size(max = 100) String roomId,

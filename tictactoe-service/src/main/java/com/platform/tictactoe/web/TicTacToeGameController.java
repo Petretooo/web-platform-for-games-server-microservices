@@ -4,6 +4,8 @@ import com.platform.common.api.PageSlice;
 import com.platform.tictactoe.dto.TicTacToeGameResponse;
 import com.platform.tictactoe.model.TicTacToeGame;
 import com.platform.tictactoe.service.game.TicTacToeGameService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(TicTacToeGameController.GAMES_BASE_PATH)
+@Tag(name = "Tic-Tac-Toe Games", description = "Standalone tic-tac-toe games")
 public class TicTacToeGameController {
 
   /**
@@ -57,6 +60,7 @@ public class TicTacToeGameController {
    * @param size the page size
    * @return the games of the requested page
    */
+  @Operation(summary = "Returns one bounded page of games")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<TicTacToeGameResponse>> listGames(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -75,6 +79,7 @@ public class TicTacToeGameController {
    *
    * @return the 201 response carrying the id of the created game
    */
+  @Operation(summary = "Creates a new empty game")
   @PostMapping
   public ResponseEntity<String> createGame() {
 
@@ -90,6 +95,7 @@ public class TicTacToeGameController {
    * @param gameId the id of the game to load
    * @return the game with the given id
    */
+  @Operation(summary = "Returns one game by its id")
   @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse> getGame(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {

@@ -6,6 +6,9 @@ import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.dto.response.ResponseMessage;
 import com.platform.security.service.AuthService;
 import com.platform.security.service.SignUpOutcome;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -28,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 @CrossOrigin(origins = "*", maxAge = AuthController.CROSS_ORIGIN_MAX_AGE_SECONDS)
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Authentication", description = "Sign-in, sign-up and current identity")
 public class AuthController {
 
   /**
@@ -70,6 +74,8 @@ public class AuthController {
    * @param response the current HTTP response, used to write the session cookie
    * @return the 200 response carrying the JWT response
    */
+  @Operation(summary = "Issues a platform JWT for the login form (sign-in)")
+  @SecurityRequirements
   @PostMapping("/tokens")
   public ResponseEntity<JwtResponse> issueToken(
       @Valid @RequestBody LoginForm loginRequest,
@@ -89,6 +95,10 @@ public class AuthController {
    * @return the 200 response carrying the registration message
    * @throws ResponseStatusException with 409 when the username is already taken
    */
+  @Operation(
+      summary =
+          "Registers the sign-up form through the user service and reports the outcome: a free username")
+  @SecurityRequirements
   @PostMapping("/registrations")
   public ResponseEntity<ResponseMessage> registerUser(
       @Valid @RequestBody SignUpForm signUpRequest) {
@@ -111,6 +121,7 @@ public class AuthController {
    * @return the 200 response carrying the current username
    * @throws ResponseStatusException with 401 when no principal is authenticated
    */
+  @Operation(summary = "Returns the username of the currently authenticated principal")
   @GetMapping("/me")
   public ResponseEntity<String> getCurrentUser() {
 

@@ -16,6 +16,8 @@ import com.platform.hangman.service.rank.RankService;
 import com.platform.hangman.service.userstats.UserStatsService;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.UserServiceException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -51,6 +53,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(HangmanGameController.GAMES_BASE_PATH)
 @RequiredArgsConstructor
+@Tag(name = "Hangman Games", description = "Standalone hangman games")
 public class HangmanGameController {
 
   /**
@@ -101,6 +104,7 @@ public class HangmanGameController {
    * @param size the page size
    * @return the games of the requested page
    */
+  @Operation(summary = "Returns one bounded page of running games")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<HangmanGameResponse>> listGames(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -122,6 +126,9 @@ public class HangmanGameController {
    * @return the 201 response carrying the id of the created game
    * @throws ResponseStatusException with 404 when no user matches the username
    */
+  @Operation(
+      summary =
+          "Creates a game for the player named in the command. The user is resolved through the user")
   @PostMapping
   public ResponseEntity<String> createGame(@Valid @RequestBody CreateHangmanGameCommand command) {
 
@@ -143,6 +150,7 @@ public class HangmanGameController {
    * @param gameId the id of the game to load
    * @return the game with the given id
    */
+  @Operation(summary = "Returns one game by its id")
   @GetMapping(value = "/{gameId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<HangmanGameResponse> getGame(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {
@@ -158,6 +166,9 @@ public class HangmanGameController {
    * @param command the letter entered into the game
    * @return the 204 response
    */
+  @Operation(
+      summary =
+          "Enters one letter into the game; when the word is finished the game stats, the user stats and")
   @PostMapping(value = "/{gameId}/moves", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> submitMove(
       @PathVariable @NotBlank @Size(max = 100) String gameId,
@@ -181,6 +192,7 @@ public class HangmanGameController {
    * @param gameId the id of the game to read the used letters of
    * @return the letters used in the game
    */
+  @Operation(summary = "Returns the letters already used in one game")
   @GetMapping(value = "/{gameId}/moves", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<String>> listMoves(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {
@@ -194,6 +206,7 @@ public class HangmanGameController {
    * @param gameId the id of the game to read the alphabet of
    * @return the unused letters of the game
    */
+  @Operation(summary = "Returns the letters the player has not tried yet in the given game")
   @GetMapping(value = "/{gameId}/alphabet", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<Character>> getAlphabet(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {
@@ -207,6 +220,7 @@ public class HangmanGameController {
    * @param gameId the id of the game to read the stats of
    * @return the stats of the game
    */
+  @Operation(summary = "Returns the stats recorded for one game")
   @GetMapping(value = "/{gameId}/stats", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<HangmanGameResponse.HangmanGameStatsResponse> getGameStats(
       @PathVariable @NotBlank @Size(max = 100) String gameId) {

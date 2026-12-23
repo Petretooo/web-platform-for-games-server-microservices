@@ -3,6 +3,9 @@ package com.platform.userservice.web;
 import com.platform.userservice.dto.UserCredentialsDto;
 import com.platform.userservice.dto.UserResponse;
 import com.platform.userservice.service.user.UserService;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -26,6 +29,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 @RestController
 @RequestMapping(InternalUserController.INTERNAL_USERS_BASE_PATH)
+@Hidden
+@Tag(
+    name = "Internal Users",
+    description = "Service-to-service user surface (hidden from the public spec)")
 public class InternalUserController {
 
   /**
@@ -52,6 +59,8 @@ public class InternalUserController {
    *
    * @return all persisted users
    */
+  @Operation(
+      summary = "Returns every user (service-to-service only; the public collection is paginated)")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<UserResponse>> listAllUsers() {
 
@@ -66,6 +75,7 @@ public class InternalUserController {
    * @return the credentials dto
    * @throws ResponseStatusException with 404 when no user matches the id
    */
+  @Operation(summary = "Returns the user with the given id INCLUDING the password hash")
   @GetMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<UserCredentialsDto> getUserCredentials(
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
@@ -85,6 +95,7 @@ public class InternalUserController {
    * @return the credentials dto
    * @throws ResponseStatusException with 404 when no user matches the username
    */
+  @Operation(summary = "Returns the user with the given username INCLUDING the password hash")
   @GetMapping(value = "/by-username/{username}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<UserCredentialsDto> getUserCredentialsByUsername(
       @PathVariable("username") @NotBlank @Size(max = 20) String username) {

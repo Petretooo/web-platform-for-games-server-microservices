@@ -114,6 +114,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+		</dependency>
 		<!-- RestClient + @HttpExchange declarative clients (RestTemplate deprecated in
 		     Framework 7.1 / Boot 4.2). -->
 		<dependency>
@@ -199,6 +203,12 @@
 		</dependency>
 
 
+		<!-- Boot 4 split MockMvc auto-configuration out of spring-boot-starter-test. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 </project>

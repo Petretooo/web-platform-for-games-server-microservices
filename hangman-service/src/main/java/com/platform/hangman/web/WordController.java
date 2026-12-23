@@ -5,6 +5,8 @@ import com.platform.hangman.dto.CreateWordCommand;
 import com.platform.hangman.dto.WordResponse;
 import com.platform.hangman.model.Word;
 import com.platform.hangman.service.word.WordService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(WordController.WORDS_BASE_PATH)
+@Tag(name = "Hangman Words", description = "Hangman word pool")
 public class WordController {
 
   /**
@@ -61,6 +64,9 @@ public class WordController {
    * @param size the number of words per page
    * @return the words of the page and the page count
    */
+  @Operation(
+      summary =
+          "Returns one page of the word pool, each word with a self-link attached, plus the total number")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<WordResponse.WordPageResponse> listWords(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -78,6 +84,7 @@ public class WordController {
    * @param wordName the name of the word to delete
    * @return an empty no-content response
    */
+  @Operation(summary = "Deletes one word from the pool by its name")
   @DeleteMapping(value = "/{wordName}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteWord(
       @PathVariable("wordName") @NotBlank @Size(max = 100) String wordName) {
@@ -92,6 +99,7 @@ public class WordController {
    * @param command the word name and difficulty level to create
    * @return the 201 response carrying the created word
    */
+  @Operation(summary = "Creates one word in the pool")
   @PostMapping
   public ResponseEntity<WordResponse> createWord(@Valid @RequestBody CreateWordCommand command) {
 

@@ -3,6 +3,9 @@ package com.platform.aggregation.web;
 import com.platform.aggregation.dto.StatsDto;
 import com.platform.aggregation.service.consumer.StatsService;
 import com.platform.common.api.PageSlice;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(StatisticsController.STATISTICS_BASE_PATH)
+@Tag(name = "Statistics", description = "Aggregate game-popularity statistics")
 public class StatisticsController {
 
   /**
@@ -53,6 +57,10 @@ public class StatisticsController {
    * @param size the page size
    * @return the 200 response carrying the aggregated stats
    */
+  @Operation(
+      summary =
+          "Returns one bounded page of aggregated stats, optionally filtered to one game title")
+  @SecurityRequirements
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<StatsDto>> listStatistics(
       @RequestParam(required = false) @Size(max = 100) String gameTitle,

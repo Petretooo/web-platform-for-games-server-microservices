@@ -90,6 +90,11 @@ public class AuthenticationFilterTest {
   private static final String PROTECTED_GAME_PATH = "/api/v1/tictactoe/rooms";
 
   /**
+   * Aggregate statistics path that is public for GET only.
+   */
+  private static final String STATISTICS_PATH = "/api/v1/statistics";
+
+  /**
    * Filter arguments; this filter carries no per-route properties.
    */
   private static final AuthenticationFilter.Config FILTER_CONFIG =
@@ -119,6 +124,35 @@ public class AuthenticationFilterTest {
     ServerHttpResponse response = exchange.getResponse();
     HttpStatusCode responseStatus = response.getStatusCode();
     assertThat(responseStatus).isNull();
+  }
+
+  @Test
+  void testGetStatisticsPassesThroughWithoutToken() {
+
+    MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, STATISTICS_PATH, null);
+    RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
+    GatewayFilter filter = authenticationFilter.apply(FILTER_CONFIG);
+
+    filter.filter(exchange, recordingChain).block();
+
+    boolean chainInvoked = recordingChain.isChainInvoked();
+    assertThat(chainInvoked).isTrue();
+    ServerHttpResponse response = exchange.getResponse();
+    HttpStatusCode responseStatus = response.getStatusCode();
+    assertThat(responseStatus).isNull();
+  }
+
+  @Test
+  void testPostStatisticsIsUnauthorized() {
+
+    MockServerWebExchange exchange = exchangeFor(HttpMethod.POST, STATISTICS_PATH, null);
+    RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
+    GatewayFilter filter = authenticationFilter.apply(FILTER_CONFIG);
+
+    filter.filter(exchange, recordingChain).block();
+
+    assertThat(statusCodeOf(exchange)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(recordingChain.isChainInvoked()).isFalse();
   }
 
   @Test

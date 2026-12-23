@@ -22,8 +22,9 @@ import reactor.core.publisher.Mono;
 /**
  * Gateway filter enforcing JWT authentication on all API routes.
  *
- * <p>Public paths: POST /api/v1/auth/tokens (sign-in) and POST /api/v1/auth/registrations
- * (sign-up) only; every other auth path, including GET /api/v1/auth/me, requires a token
+ * <p>Public paths: POST /api/v1/auth/tokens (sign-in), POST /api/v1/auth/registrations
+ * (sign-up) and GET /api/v1/statistics (aggregate game-popularity counters, no personal data);
+ * every other auth path, including GET /api/v1/auth/me, requires a token
  *
  * <p>Blocked paths: /api/v1/internal/** (service-to-service credentials; those calls go
  * through Eureka directly and never arrive via the gateway), GET /api/v1/users (bulk user
@@ -49,6 +50,12 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
    * Path of the sign-up endpoint; public so a new account can be created without a token.
    */
   private static final String SIGN_UP_PATH = "/api/v1/auth/registrations";
+
+  /**
+   * Path of the aggregate statistics endpoint; public (GET only) so the stats page shows game
+   * popularity to logged-out visitors. The payload is popularity counters only, no personal data.
+   */
+  private static final String STATISTICS_PATH = "/api/v1/statistics";
 
   /**
    * Prefix of the internal credential endpoints that return password hashes; those calls go
@@ -103,6 +110,11 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
           HttpMethod.POST.equals(method)
               && (SIGN_IN_PATH.equals(path) || SIGN_UP_PATH.equals(path));
       if (publicAuthPath) {
+        return chain.filter(exchange);
+      }
+
+      boolean publicStatisticsPath = HttpMethod.GET.equals(method) && STATISTICS_PATH.equals(path);
+      if (publicStatisticsPath) {
         return chain.filter(exchange);
       }
 

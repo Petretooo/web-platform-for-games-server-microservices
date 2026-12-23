@@ -18,7 +18,7 @@ public interface MultiplayerTicTacToeService {
    * @param message the try received from a client
    * @return the result the room should broadcast
    */
-  TicTacToeResultDto processGameTry(String gameRoomId, TicTacToeDto message);
+  TicTacToeResultDto processTry(String gameRoomId, TicTacToeDto message);
 
   /**
    * Assigns the sender to a lobby slot according to the sender status and returns the updated lobby

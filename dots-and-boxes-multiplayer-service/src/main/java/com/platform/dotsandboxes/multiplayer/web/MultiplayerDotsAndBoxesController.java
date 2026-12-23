@@ -61,7 +61,7 @@ public class MultiplayerDotsAndBoxesController {
     message.setSenderId(resolveUserId(requirePrincipalUsername(headers)));
 
     DotsAndBoxesResultDto resultsDto =
-        multiplayerDotsAndBoxesService.processGameTry(gameRoomId, message);
+        multiplayerDotsAndBoxesService.processTry(gameRoomId, message);
     return resultsDto;
   }
 

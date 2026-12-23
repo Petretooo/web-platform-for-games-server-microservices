@@ -43,11 +43,11 @@ class MultiplayerTicTacToeControllerTest {
     message.setSenderId("spoofed-id");
     TicTacToeResultDto serviceResult = new TicTacToeResultDto();
     when(userServiceClient.findByUsername("alice")).thenReturn(new User("user-1", "alice"));
-    when(multiplayerTicTacToeService.processGameTry(ROOM_ID, message)).thenReturn(serviceResult);
+    when(multiplayerTicTacToeService.processTry(ROOM_ID, message)).thenReturn(serviceResult);
 
     TicTacToeResultDto resultsDto = controller.receiveTry(ROOM_ID, message, headersFor("alice"));
 
-    verify(multiplayerTicTacToeService).processGameTry(ROOM_ID, message);
+    verify(multiplayerTicTacToeService).processTry(ROOM_ID, message);
     assertThat(resultsDto).isSameAs(serviceResult);
     assertThat(message.getSenderId()).isEqualTo("user-1");
   }

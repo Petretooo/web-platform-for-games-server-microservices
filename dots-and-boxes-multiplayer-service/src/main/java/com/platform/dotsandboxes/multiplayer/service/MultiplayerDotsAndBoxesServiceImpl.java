@@ -38,7 +38,7 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
    * {@inheritDoc}
    */
   @Override
-  public DotsAndBoxesResultDto processGameTry(String gameRoomId, DotsAndBoxesDto message) {
+  public DotsAndBoxesResultDto processTry(String gameRoomId, DotsAndBoxesDto message) {
     GameRoom room = fetchRoom(gameRoomId);
     return message.getMessage() == null
         ? resultWithoutTry(room)

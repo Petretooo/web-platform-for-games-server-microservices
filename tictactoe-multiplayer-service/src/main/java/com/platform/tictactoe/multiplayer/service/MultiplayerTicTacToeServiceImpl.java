@@ -38,7 +38,7 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
    * {@inheritDoc}
    */
   @Override
-  public TicTacToeResultDto processGameTry(String gameRoomId, TicTacToeDto message) {
+  public TicTacToeResultDto processTry(String gameRoomId, TicTacToeDto message) {
     TicTacToeGameRoom room = fetchRoom(gameRoomId);
     return message.getMessage() == null
         ? resultWithoutTry(room)

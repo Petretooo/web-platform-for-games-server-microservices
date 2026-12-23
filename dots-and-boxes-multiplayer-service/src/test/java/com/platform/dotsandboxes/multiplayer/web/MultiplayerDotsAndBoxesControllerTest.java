@@ -43,11 +43,11 @@ class MultiplayerDotsAndBoxesControllerTest {
     message.setSenderId("spoofed-id");
     DotsAndBoxesResultDto serviceResult = new DotsAndBoxesResultDto();
     when(userServiceClient.findByUsername("alice")).thenReturn(new User("user-1", "alice"));
-    when(multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, message)).thenReturn(serviceResult);
+    when(multiplayerDotsAndBoxesService.processTry(ROOM_ID, message)).thenReturn(serviceResult);
 
     DotsAndBoxesResultDto resultsDto = controller.receiveTry(ROOM_ID, message, headersFor("alice"));
 
-    verify(multiplayerDotsAndBoxesService).processGameTry(ROOM_ID, message);
+    verify(multiplayerDotsAndBoxesService).processTry(ROOM_ID, message);
     assertThat(resultsDto).isSameAs(serviceResult);
     assertThat(message.getSenderId()).isEqualTo("user-1");
   }

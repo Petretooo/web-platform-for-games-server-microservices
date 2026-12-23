@@ -18,7 +18,7 @@ public interface MultiplayerDotsAndBoxesService {
    * @param message the try received from a client
    * @return the result the room should broadcast
    */
-  DotsAndBoxesResultDto processGameTry(String gameRoomId, DotsAndBoxesDto message);
+  DotsAndBoxesResultDto processTry(String gameRoomId, DotsAndBoxesDto message);
 
   /**
    * Assigns the sender to a lobby slot according to the sender status and returns the updated

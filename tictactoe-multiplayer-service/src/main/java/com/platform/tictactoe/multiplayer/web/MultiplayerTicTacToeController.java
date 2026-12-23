@@ -59,7 +59,7 @@ public class MultiplayerTicTacToeController {
     // SEC-02: sender id is derived from the verified handshake principal, never the payload.
     message.setSenderId(resolveUserId(requirePrincipalUsername(headers)));
 
-    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(gameRoomId, message);
+    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processTry(gameRoomId, message);
     return resultsDto;
   }
 

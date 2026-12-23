@@ -71,7 +71,7 @@ class MultiplayerTicTacToeServiceImplTest {
     TicTacToeDto message = tryMessage(null);
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
+    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processTry(ROOM_ID, message);
 
     verify(ticTacToeGameServiceClient).findRoom(ROOM_ID);
     String senderId = resultsDto.getSenderId();
@@ -89,7 +89,7 @@ class MultiplayerTicTacToeServiceImplTest {
     when(ticTacToeGameServiceClient.validateTry(anyString(), any(TicTacToeTryDto.class)))
         .thenReturn(checkResult);
 
-    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processGameTry(ROOM_ID, message);
+    TicTacToeResultDto resultsDto = multiplayerTicTacToeService.processTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
@@ -107,7 +107,7 @@ class MultiplayerTicTacToeServiceImplTest {
     when(ticTacToeGameServiceClient.findRoom(ROOM_ID)).thenThrow(roomLookupFailure);
 
     assertThatThrownBy(
-            () -> multiplayerTicTacToeService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
+            () -> multiplayerTicTacToeService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(TicTacToeServiceException.class)
         .hasMessage(FAILURE_MESSAGE);
   }
@@ -122,7 +122,7 @@ class MultiplayerTicTacToeServiceImplTest {
         .thenThrow(checkFailure);
 
     assertThatThrownBy(
-            () -> multiplayerTicTacToeService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
+            () -> multiplayerTicTacToeService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(TicTacToeServiceException.class)
         .hasMessage(FAILURE_MESSAGE);
   }

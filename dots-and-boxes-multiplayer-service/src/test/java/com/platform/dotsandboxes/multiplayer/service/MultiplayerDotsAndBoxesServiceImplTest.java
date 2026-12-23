@@ -69,8 +69,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     DotsAndBoxesDto message = tryMessage(null);
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    DotsAndBoxesResultDto resultsDto =
-        multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, message);
+    DotsAndBoxesResultDto resultsDto = multiplayerDotsAndBoxesService.processTry(ROOM_ID, message);
 
     verify(dotsAndBoxesGameServiceClient).findRoom(ROOM_ID);
     String senderId = resultsDto.getSenderId();
@@ -88,8 +87,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     when(dotsAndBoxesGameServiceClient.validateTry(anyString(), any(DotsAndBoxesTryDto.class)))
         .thenReturn(checkResult);
 
-    DotsAndBoxesResultDto resultsDto =
-        multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, message);
+    DotsAndBoxesResultDto resultsDto = multiplayerDotsAndBoxesService.processTry(ROOM_ID, message);
 
     assertThat(resultsDto).isSameAs(checkResult);
 
@@ -108,7 +106,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenThrow(roomLookupFailure);
 
     assertThatThrownBy(
-            () -> multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
+            () -> multiplayerDotsAndBoxesService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(DotsAndBoxesServiceException.class)
         .hasMessage(FAILURE_MESSAGE);
   }
@@ -123,7 +121,7 @@ class MultiplayerDotsAndBoxesServiceImplTest {
         .thenThrow(checkFailure);
 
     assertThatThrownBy(
-            () -> multiplayerDotsAndBoxesService.processGameTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
+            () -> multiplayerDotsAndBoxesService.processTry(ROOM_ID, tryMessage(TRY_MESSAGE)))
         .isInstanceOf(DotsAndBoxesServiceException.class)
         .hasMessage(FAILURE_MESSAGE);
   }

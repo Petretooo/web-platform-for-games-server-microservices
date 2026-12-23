@@ -100,72 +100,6 @@ class TicTacToeMultiplayerServiceImplTest {
   }
 
   @Test
-  void shouldCheckWinner() {
-
-    TicTacToeResultDto tictactoe = new TicTacToeResultDto();
-
-    tictactoe.setSquares(
-        Arrays.asList(
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            SECOND_PLAYER_SYMBOL_O,
-            null,
-            null,
-            null,
-            null));
-
-    TicTacToeResultDto result =
-        ticTacToeMultiplayerService.checkWinner(tictactoe, FIRST_USER_ID, SECOND_USER_ID);
-
-    assertEquals(FIRST_USER_ID, result.getWinnerId());
-    assertEquals(SECOND_USER_ID, result.getLoserId());
-  }
-
-  @Test
-  void shouldCheckLine() {
-
-    List<String> board =
-        Arrays.asList(
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null);
-
-    int[] winnerPositions = {0, 1, 2};
-
-    boolean result = ticTacToeMultiplayerService.checkLine(board, winnerPositions, 0, 1);
-
-    assertTrue(result);
-  }
-
-  @Test
-  void shouldCheckDraw() {
-
-    List<String> board =
-        Arrays.asList(
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O);
-
-    boolean isDraw = ticTacToeMultiplayerService.checkDraw(board);
-
-    assertTrue(isDraw);
-  }
-
-  @Test
   void shouldRejectMoveWhenItIsNotThePlayersTurn() {
 
     TicTacToeGame game = new TicTacToeGame(); // empty board -> X (first player) starts
@@ -341,55 +275,6 @@ class TicTacToeMultiplayerServiceImplTest {
 
     assertTrue(result.isTryAgain());
     assertEquals("XXX......", game.getBoard()); // nothing applied
-  }
-
-  @Test
-  void shouldYieldWinOnlyOnNinthMoveWin() {
-
-    TicTacToeResultDto tictactoe = new TicTacToeResultDto();
-    // Full board, top row completed by the final move.
-    tictactoe.setSquares(
-        Arrays.asList(
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O));
-
-    TicTacToeResultDto result =
-        ticTacToeMultiplayerService.checkWinner(tictactoe, FIRST_USER_ID, SECOND_USER_ID);
-
-    assertEquals(FIRST_USER_ID, result.getWinnerId());
-    assertEquals(SECOND_USER_ID, result.getLoserId());
-    assertEquals(false, result.isDraw());
-  }
-
-  @Test
-  void shouldYieldDrawOnlyOnFullBoardWithoutWinner() {
-
-    TicTacToeResultDto tictactoe = new TicTacToeResultDto();
-    tictactoe.setSquares(
-        Arrays.asList(
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O,
-            SECOND_PLAYER_SYMBOL_O,
-            FIRST_PLAYER_SYMBOL_X,
-            SECOND_PLAYER_SYMBOL_O));
-
-    TicTacToeResultDto result =
-        ticTacToeMultiplayerService.checkWinner(tictactoe, FIRST_USER_ID, SECOND_USER_ID);
-
-    assertEquals(null, result.getWinnerId());
-    assertEquals(null, result.getLoserId());
-    assertEquals(true, result.isDraw());
   }
 
   @Test

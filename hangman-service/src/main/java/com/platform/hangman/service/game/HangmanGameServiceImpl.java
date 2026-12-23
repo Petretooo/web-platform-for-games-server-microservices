@@ -7,13 +7,12 @@ import com.platform.hangman.model.HangmanGameUserId;
 import com.platform.hangman.model.Symbol;
 import com.platform.hangman.repository.game.GameRepository;
 import com.platform.hangman.repository.game.HangmanGameDao;
+import com.platform.hangman.rules.HangmanRules;
 import com.platform.hangman.service.alphabet.AlphabetService;
 import com.platform.hangman.service.word.WordService;
-import com.platform.hangman.util.CharacterNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -35,36 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class HangmanGameServiceImpl implements HangmanGameService {
 
-  /**
-   * The number of tries every game starts with. Wire contract of the game rules: must not change.
-   */
-  static final int INITIAL_TRIES = 5;
-
-  /**
-   * The character every uncovered position of the hidden word starts as.
-   */
-  static final char HIDDEN_CHAR = '_';
-
-  /**
-   * The smallest letter of the accepted range. Wire contract of the game rules: must not change.
-   */
-  static final char FIRST_LETTER = 'A';
-
-  /**
-   * The greatest letter of the accepted range. Wire contract of the game rules: must not change.
-   */
-  static final char LAST_LETTER = 'Z';
-
-  /**
-   * The result string returned when the player ran out of tries. Wire contract: must not change.
-   */
-  static final String GAME_OVER_RESULT = "gameover";
-
-  /**
-   * The result string returned when the hidden word was fully uncovered. Wire contract: must not
-   * change.
-   */
-  static final String WIN_RESULT = "win";
+  // The game-rule constants (tries, letter range, result strings) live in HangmanRules.
 
   /**
    * The service generating the random words of the pool.
@@ -113,14 +83,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     // GAME-05: a guess is exactly one letter. Null, empty, multi-character and
     // non-letter guesses are rejected (mapped to 400 by the API advice)
     // instead of crashing on charAt(0) or silently using only the first char.
-    if (letter == null || letter.length() != 1) {
-      throw new IllegalArgumentException("letter must be a single character");
-    }
-    char normalizedLetter = Character.toUpperCase(letter.charAt(0));
-    boolean letterInRange = normalizedLetter >= FIRST_LETTER && normalizedLetter <= LAST_LETTER;
-    if (!letterInRange) {
-      throw new IllegalArgumentException("letter must be between A and Z");
-    }
+    char normalizedLetter = HangmanRules.normalizeLetter(letter);
     String normalized = String.valueOf(normalizedLetter);
 
     HangmanGame game = requireGame(gameId);
@@ -133,10 +96,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
             && game.getCharacters().stream()
                 .anyMatch(tried -> tried.getLetter() == normalizedLetter);
     boolean terminal =
-        game.getNumberTries() <= 0
-            || (game.getCurrentWord() != null
-                && game.getHiddenWord() != null
-                && game.getCurrentWord().contentEquals(new String(game.getHiddenWord())));
+        HangmanRules.isTerminal(game.getNumberTries(), game.getCurrentWord(), game.getHiddenWord());
     if (alreadyTried || terminal) {
       return game;
     }
@@ -175,17 +135,8 @@ public class HangmanGameServiceImpl implements HangmanGameService {
 
     HangmanGame game = requireGame(gameId);
 
-    boolean outOfTries = game.getNumberTries() <= 0;
-    if (outOfTries) {
-      return GAME_OVER_RESULT;
-    }
-
-    boolean wordSolved = game.getCurrentWord().contentEquals(new String(game.getHiddenWord()));
-    if (wordSolved) {
-      return WIN_RESULT;
-    }
-
-    return null;
+    return HangmanRules.resultWord(
+        game.getNumberTries(), game.getCurrentWord(), game.getHiddenWord());
   }
 
   @Override
@@ -246,15 +197,14 @@ public class HangmanGameServiceImpl implements HangmanGameService {
 
     // GAME-05: normalize dictionary/custom words to uppercase A-Z and reject
     // empty or non-letter words before any substring/hidden-word work.
-    String normalizedWord = normalizeWord(word);
+    String normalizedWord = HangmanRules.normalizeWord(word);
 
     HangmanGame game = new HangmanGame();
     game.setCharacters(new HashSet<Symbol>());
-    game.setNumberTries(INITIAL_TRIES);
+    game.setNumberTries(HangmanRules.INITIAL_TRIES);
     game.setCurrentWord(normalizedWord);
 
-    char[] hidden = buildHiddenWord(normalizedWord);
-    game.setHiddenWord(hidden);
+    game.setHiddenWord(HangmanRules.buildHiddenWord(normalizedWord));
     game.setUsers(new HashSet<HangmanGameUser>());
 
     return gameRepository.save(game);
@@ -278,56 +228,14 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     return game;
   }
 
-  private static String normalizeWord(String word) {
-
-    if (word == null || word.isBlank()) {
-      throw new IllegalArgumentException("word must not be empty");
-    }
-    String normalized = word.trim().toUpperCase(Locale.ROOT);
-    boolean lettersAndSpacesOnly =
-        normalized
-            .chars()
-            .allMatch(letter -> letter == ' ' || (letter >= FIRST_LETTER && letter <= LAST_LETTER));
-    boolean hasLetter =
-        normalized.chars().anyMatch(letter -> letter >= FIRST_LETTER && letter <= LAST_LETTER);
-    if (!lettersAndSpacesOnly || !hasLetter) {
-      throw new IllegalArgumentException("word must contain only letters A-Z and spaces");
-    }
-    return normalized;
-  }
-
-  private char[] buildHiddenWord(String word) {
-
-    char[] hidden = new char[word.length()];
-    for (int i = 0; i < hidden.length; i++) {
-      hidden[i] = HIDDEN_CHAR;
-    }
-    return hidden;
-  }
-
   private void checkCharacterInWord(HangmanGame game, String letter) {
 
     boolean letterInWord = game.getCurrentWord().contains(letter);
     if (letterInWord) {
-      int index = game.getCurrentWord().indexOf(letter);
-      char[] hidden = game.getHiddenWord();
-      checkCharacterInRange(index, hidden, game, letter);
-      game.setHiddenWord(hidden);
+      game.setHiddenWord(
+          HangmanRules.revealLetter(game.getCurrentWord(), game.getHiddenWord(), letter.charAt(0)));
     } else {
-      int numberRemaining = game.getNumberTries();
-      game.setNumberTries(--numberRemaining);
-    }
-  }
-
-  private void checkCharacterInRange(int index, char[] hidden, HangmanGame game, String letter) {
-
-    while (index >= 0) {
-      try {
-        hidden[index] = letter.charAt(0);
-      } catch (Exception ex) {
-        throw new CharacterNotFoundException("Character not found");
-      }
-      index = game.getCurrentWord().indexOf(letter, index + 1);
+      game.setNumberTries(game.getNumberTries() - 1);
     }
   }
 

@@ -10,6 +10,8 @@ import com.platform.hangman.model.HangmanGame;
 import com.platform.hangman.model.HangmanGameRoom;
 import com.platform.hangman.model.HangmanGameStats;
 import com.platform.hangman.model.UserStats;
+import com.platform.hangman.rules.HangmanRules;
+import com.platform.hangman.rules.HangmanRules.MatchOutcome;
 import com.platform.hangman.service.game.HangmanGameService;
 import com.platform.hangman.service.gameroom.HangmanGameRoomService;
 import com.platform.hangman.service.gamestats.GameStatsService;
@@ -171,7 +173,12 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       return null;
     }
 
-    MatchOutcome outcome = decideOutcome(userGame, competitorGame);
+    MatchOutcome outcome =
+        HangmanRules.decideOutcome(
+            HangmanRules.isSolved(userGame.getCurrentWord(), userGame.getHiddenWord()),
+            userGame.getNumberTries() <= 0,
+            HangmanRules.isSolved(competitorGame.getCurrentWord(), competitorGame.getHiddenWord()),
+            competitorGame.getNumberTries() <= 0);
 
     return switch (outcome) {
       case DRAW -> {
@@ -214,61 +221,6 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
       }
       case ONGOING -> null;
     };
-  }
-
-  /**
-   * GAME-08 parallel-guessing rules, decided from authoritative state before any stats are
-   * saved. Precedence (first match wins):
-   *
-   * <ol>
-   *   <li>Both players solved their word: DRAW.
-   *   <li>Exactly one player solved their word: that player wins, even if the other player is
-   *       also out of tries (a solved word beats exhaustion).
-   *   <li>Both players are out of tries: DRAW.
-   *   <li>Exactly one player is out of tries: the other player wins.
-   *   <li>Otherwise the match is ONGOING.
-   * </ol>
-   */
-  private static MatchOutcome decideOutcome(HangmanGame userGame, HangmanGame competitorGame) {
-    boolean userSolved = isSolved(userGame);
-    boolean competitorSolved = isSolved(competitorGame);
-    if (userSolved && competitorSolved) {
-      return MatchOutcome.DRAW;
-    }
-    if (userSolved) {
-      return MatchOutcome.WORD_SOLVED;
-    }
-    if (competitorSolved) {
-      return MatchOutcome.COMPETITOR_WORD_SOLVED;
-    }
-    boolean userOutOfTries = userGame.getNumberTries() <= 0;
-    boolean competitorOutOfTries = competitorGame.getNumberTries() <= 0;
-    if (userOutOfTries && competitorOutOfTries) {
-      return MatchOutcome.DRAW;
-    }
-    if (userOutOfTries) {
-      return MatchOutcome.SENDER_OUT_OF_TRIES;
-    }
-    if (competitorOutOfTries) {
-      return MatchOutcome.COMPETITOR_OUT_OF_TRIES;
-    }
-    return MatchOutcome.ONGOING;
-  }
-
-  private static boolean isSolved(HangmanGame game) {
-    return game.getCurrentWord() != null
-        && game.getHiddenWord() != null
-        && game.getCurrentWord().contentEquals(new String(game.getHiddenWord()));
-  }
-
-  /** Terminal outcome of a multiplayer match, decided before any stats are saved. */
-  private enum MatchOutcome {
-    DRAW,
-    SENDER_OUT_OF_TRIES,
-    COMPETITOR_OUT_OF_TRIES,
-    WORD_SOLVED,
-    COMPETITOR_WORD_SOLVED,
-    ONGOING
   }
 
   private void saveMatchResults(HangmanGame game, GameStatus status) {

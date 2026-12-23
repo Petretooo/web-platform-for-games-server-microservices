@@ -8,13 +8,13 @@ import com.platform.dotsandboxes.dto.EdgeDetailsDto;
 import com.platform.dotsandboxes.dto.GameDetailsDto;
 import com.platform.dotsandboxes.dto.User;
 import com.platform.dotsandboxes.model.Box;
-import com.platform.dotsandboxes.model.Dot;
 import com.platform.dotsandboxes.model.Edge;
 import com.platform.dotsandboxes.model.Game;
 import com.platform.dotsandboxes.model.GameRoom;
 import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
+import com.platform.dotsandboxes.rules.DotsAndBoxesRules;
 import com.platform.dotsandboxes.util.UserServiceException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,101 +38,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
    * The user-service endpoint resolving the winner by id. Wire contract: the api-gateway routes
    * this path; it must not change.
    */
-  /**
-   * The size of the board rendered by the clients.
-   */
-  private static final int GAME_SIZE = 7;
-
-  /**
-   * The render color of an undrawn edge.
-   */
-  private static final String EDGE_WHITE_SMOKE_COLOR_DEFAULT = "whitesmoke";
-
-  /**
-   * The render color of an edge drawn by the first player.
-   */
-  private static final String EDGE_RED_COLOR_FIRST_PLAYER = "red";
-
-  /**
-   * The render color of an edge drawn by the second player.
-   */
-  private static final String EDGE_BLUE_COLOR_SECOND_PLAYER = "blue";
-
-  /**
-   * The render color of an unowned box.
-   */
-  private static final String BOX_TRANSPERENT_GREY_DEFAULT_COLOR = "#ffffff46";
-
-  /**
-   * The render color of a box owned by the first player.
-   */
-  private static final String BOX_TRANSPERENT_RED_COLOR_FIRST_PLAYER = "#e74a4a6c";
-
-  /**
-   * The render color of a box owned by the second player.
-   */
-  private static final String BOX_TRANSPERENT_BLUE_COLOR_SECOND_PLAYER = "#4a4de76c";
-
-  /**
-   * The render order of the top edge of a box.
-   */
-  private static final int TOP_EDGE_ORDER = 1;
-
-  /**
-   * The render order of the bottom edge of a box.
-   */
-  private static final int BOTTOM_EDGE_ORDER = 2;
-
-  /**
-   * The render order of the left edge of a box.
-   */
-  private static final int LEFT_EDGE_ORDER = 3;
-
-  /**
-   * The render order of the right edge of a box.
-   */
-  private static final int RIGHT_EDGE_ORDER = 4;
-
-  /**
-   * The number of boxes per board row and column.
-   */
-  private static final int BOARD_SIZE = 6;
-
-  /**
-   * The index of the letter of the from-dot inside an edge position.
-   */
-  private static final int FROM_DOT_LETTER_INDEX = 0;
-
-  /**
-   * The index of the number of the from-dot inside an edge position.
-   */
-  private static final int FROM_DOT_NUMBER_INDEX = 1;
-
-  /**
-   * The index of the separator inside an edge position.
-   */
-  private static final int SEPARATOR_INDEX = 2;
-
-  /**
-   * The index of the letter of the to-dot inside an edge position.
-   */
-  private static final int TO_DOT_LETTER_INDEX = 3;
-
-  /**
-   * The index of the number of the to-dot inside an edge position.
-   */
-  private static final int TO_DOT_NUMBER_INDEX = 4;
-
-  /**
-   * The separator between the two dots of an edge position.
-   */
-  private static final char DOT_SEPARATOR = '-';
-
-  /**
-   * The minimal length of an edge position carrying both dots.
-   */
-  private static final int MIN_EDGE_POSITION_LENGTH = 5;
-
   /**
    * The repository persisting the game rooms.
    */
@@ -186,7 +91,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
             && gameRoom.getSecondUser() != null
             && (isRoomPlayer(gameRoom.getFirstUser(), senderId)
                 || isRoomPlayer(gameRoom.getSecondUser(), senderId))
-            && isValidEdgePosition(message.getMessage());
+            && DotsAndBoxesRules.isValidEdgePosition(message.getMessage());
     if (!roomIsPlayable) {
 
       // Move rejected - nothing applied.
@@ -218,44 +123,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return playerId != null && playerId.equalsIgnoreCase(senderId);
   }
 
-  private boolean isValidEdgePosition(String edgePosition) {
-    // GAME-09: exact "L1-L2" format, in-bounds dots (A-G, 1-7) joined by one
-    // step - diagonals, out-of-bounds and trailing characters are rejected
-    // here instead of slipping through to the graph.
-    if (edgePosition == null || edgePosition.length() != MIN_EDGE_POSITION_LENGTH) {
-      return false;
-    }
-    if (edgePosition.charAt(SEPARATOR_INDEX) != DOT_SEPARATOR) {
-      return false;
-    }
-    char fromLetter = edgePosition.charAt(FROM_DOT_LETTER_INDEX);
-    char fromDigit = edgePosition.charAt(FROM_DOT_NUMBER_INDEX);
-    char toLetter = edgePosition.charAt(TO_DOT_LETTER_INDEX);
-    char toDigit = edgePosition.charAt(TO_DOT_NUMBER_INDEX);
-    boolean inBounds =
-        isDotLetter(fromLetter)
-            && isDotDigit(fromDigit)
-            && isDotLetter(toLetter)
-            && isDotDigit(toDigit);
-    if (!inBounds) {
-      return false;
-    }
-    boolean sameRow = fromLetter == toLetter;
-    boolean sameColumn = fromDigit == toDigit;
-    boolean adjacent =
-        (sameRow && Math.abs(fromDigit - toDigit) == 1)
-            || (sameColumn && Math.abs(fromLetter - toLetter) == 1);
-    return adjacent;
-  }
-
-  private boolean isDotLetter(char letter) {
-    return letter >= 'A' && letter < 'A' + GAME_SIZE;
-  }
-
-  private boolean isDotDigit(char digit) {
-    return digit >= '1' && digit < '1' + GAME_SIZE;
-  }
-
   private GameDetailsDto getGameDetails(
       GameRoom room, DotsAndBoxesDto message, DotsAndBoxesResultDto resultDto) {
 
@@ -276,7 +143,8 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     // move must never claim (or score) anything.
     List<Box> claimedBoxes =
         edgeApplied ? claimCompletedBoxes(boxes, edgesByGame, senderId) : List.of();
-    boolean playAgain = edgeApplied && moveCompletedABox(claimedBoxes, edgesByGame, edgePosition);
+    boolean playAgain =
+        edgeApplied && DotsAndBoxesRules.moveCompletedABox(claimedBoxes, edgesByGame, edgePosition);
 
     boolean allBoxesUsed = boxes.stream().allMatch(box -> !box.isBoxAvailable());
 
@@ -297,7 +165,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     gameDetailsDto.setWinnerUsername(game.getWinnerUsername());
     gameDetailsDto.setBoxDetails(boxDetailsDtos);
     gameDetailsDto.setEdges(mappedEdges);
-    gameDetailsDto.setGameSize(GAME_SIZE);
+    gameDetailsDto.setGameSize(DotsAndBoxesRules.GAME_SIZE);
 
     // P0 fix: tryAgain now also signals "move rejected" (edge already drawn or
     // not part of this game) so the client knows to retry.
@@ -324,8 +192,8 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
       GameDetailsDto gameDetailsDto,
       DotsAndBoxesResultDto resultDto) {
 
-    long firstUserScore = countBoxesOwnedBy(boxes, room.getFirstUser());
-    long secondUserScore = countBoxesOwnedBy(boxes, room.getSecondUser());
+    long firstUserScore = DotsAndBoxesRules.countBoxesOwnedBy(boxes, room.getFirstUser());
+    long secondUserScore = DotsAndBoxesRules.countBoxesOwnedBy(boxes, room.getSecondUser());
 
     room.setFirstUserScore((int) firstUserScore);
     room.setSecondUserScore((int) secondUserScore);
@@ -333,16 +201,16 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     String winnerId = null;
     String loserId = null;
 
-    switch (Long.compare(firstUserScore, secondUserScore)) {
-      case 1 -> {
+    switch (DotsAndBoxesRules.decideWinner(firstUserScore, secondUserScore)) {
+      case FIRST_PLAYER_WINS -> {
         winnerId = room.getFirstUser();
         loserId = room.getSecondUser();
       }
-      case -1 -> {
+      case SECOND_PLAYER_WINS -> {
         winnerId = room.getSecondUser();
         loserId = room.getFirstUser();
       }
-      default -> resultDto.setDraw(true);
+      case DRAW -> resultDto.setDraw(true);
     }
 
     if (winnerId != null) {
@@ -361,27 +229,14 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     room.setActive(false);
   }
 
-  private long countBoxesOwnedBy(List<Box> boxes, String playerId) {
-
-    // GAME-10: unclaimed boxes have a null owner - count null-safely.
-    return boxes.stream()
-        .filter(box -> box.getUserId() != null && box.getUserId().equalsIgnoreCase(playerId))
-        .count();
-  }
-
   private void advanceTurn(GameRoom room, String senderId, boolean edgeApplied, boolean playAgain) {
-    if (!edgeApplied) {
-      return;
-    }
 
-    if (playAgain) {
-      room.setCurrentTurnUserId(senderId);
-      return;
+    String nextTurnUserId =
+        DotsAndBoxesRules.nextTurnUserId(
+            room.getFirstUser(), room.getSecondUser(), senderId, edgeApplied, playAgain);
+    if (nextTurnUserId != null) {
+      room.setCurrentTurnUserId(nextTurnUserId);
     }
-
-    String competitorId =
-        senderId.equalsIgnoreCase(room.getFirstUser()) ? room.getSecondUser() : room.getFirstUser();
-    room.setCurrentTurnUserId(competitorId);
   }
 
   private List<Box> claimCompletedBoxes(List<Box> boxes, List<Edge> edgesByGame, String senderId) {
@@ -394,7 +249,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         continue;
       }
 
-      List<Edge> boxEdges = edgesOfBox(edgesByGame, box);
+      List<Edge> boxEdges = DotsAndBoxesRules.edgesOfBox(edgesByGame, box);
 
       // GAME-10: a box with no boundary edges in the graph is malformed -
       // allMatch on an empty list would otherwise claim it for free.
@@ -413,36 +268,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     return claimedBoxes;
   }
 
-  private boolean moveCompletedABox(
-      List<Box> claimedBoxes, List<Edge> edgesByGame, String edgePosition) {
-
-    return claimedBoxes.stream()
-        .anyMatch(box -> completesBoxWithMove(edgesOfBox(edgesByGame, box), edgePosition));
-  }
-
-  private List<Edge> edgesOfBox(List<Edge> edgesByGame, Box box) {
-
-    return edgesByGame.stream()
-        .filter(edge -> edge.getBox() != null && edge.getBox().getBoxId().equals(box.getBoxId()))
-        .toList();
-  }
-
-  private boolean completesBoxWithMove(List<Edge> edges, String edgePosition) {
-
-    for (Edge edge : edges) {
-      boolean isMovedEdge = isCorrectEdge(edgePosition, edge.getFromDot(), edge.getToDot());
-      if (isMovedEdge) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   private List<Edge> drawEdges(List<Edge> edgesByGame, String senderId, String edgePosition) {
 
     List<Edge> matchingEdges =
         edgesByGame.stream()
-            .filter(edge -> isCorrectEdge(edgePosition, edge.getFromDot(), edge.getToDot()))
+            .filter(edge ->
+                DotsAndBoxesRules.isCorrectEdge(edgePosition, edge.getFromDot(), edge.getToDot()))
             .toList();
 
     boolean moveTargetsKnownEdge = !matchingEdges.isEmpty();
@@ -465,32 +296,6 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     }
 
     return matchingEdges;
-  }
-
-  private boolean isCorrectEdge(String edgePosition, Dot fromDot, Dot toDot) {
-
-    if (fromDot == null || toDot == null) {
-      return false;
-    }
-    String fromDotXAxis = String.valueOf(edgePosition.charAt(FROM_DOT_LETTER_INDEX));
-    String fromDotYAxis = String.valueOf(edgePosition.charAt(FROM_DOT_NUMBER_INDEX));
-
-    String toDotXAxis = String.valueOf(edgePosition.charAt(TO_DOT_LETTER_INDEX));
-    String toDotYAxis = String.valueOf(edgePosition.charAt(TO_DOT_NUMBER_INDEX));
-    boolean forward =
-        fromDot.getXAxis().equalsIgnoreCase(fromDotXAxis)
-            && fromDot.getYAxis().equalsIgnoreCase(fromDotYAxis)
-            && toDot.getXAxis().equalsIgnoreCase(toDotXAxis)
-            && toDot.getYAxis().equalsIgnoreCase(toDotYAxis);
-    // GAME-09: canonicalize endpoint orientation - "A2-A1" is the same edge
-    // as the stored "A1-A2".
-    boolean reverse =
-        fromDot.getXAxis().equalsIgnoreCase(toDotXAxis)
-            && fromDot.getYAxis().equalsIgnoreCase(toDotYAxis)
-            && toDot.getXAxis().equalsIgnoreCase(fromDotXAxis)
-            && toDot.getYAxis().equalsIgnoreCase(fromDotYAxis);
-
-    return forward || reverse;
   }
 
   private User fetchUser(String userId) {
@@ -516,8 +321,8 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
     List<Edge> lastLines = new ArrayList<>();
 
-    for (int i = 1; i <= BOARD_SIZE; i++) {
-      for (int j = 1; j <= BOARD_SIZE; j++) {
+    for (int i = 1; i <= DotsAndBoxesRules.BOARD_SIZE; i++) {
+      for (int j = 1; j <= DotsAndBoxesRules.BOARD_SIZE; j++) {
 
         final int order = orderBox;
 
@@ -543,12 +348,12 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
         Edge topEdge =
             boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == TOP_EDGE_ORDER)
+                .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.TOP_EDGE_ORDER)
                 .findFirst()
                 .orElse(null);
         Edge leftEdge =
             boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == LEFT_EDGE_ORDER)
+                .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.LEFT_EDGE_ORDER)
                 .findFirst()
                 .orElse(null);
 
@@ -557,20 +362,20 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         edges.add(mapToEdgeDetailsDto(leftEdge, orderEdge, firstPlayerId, secondPlayerId));
         orderEdge++;
 
-        if (j == BOARD_SIZE) {
+        if (j == DotsAndBoxesRules.BOARD_SIZE) {
           Edge rightEdge =
               boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == RIGHT_EDGE_ORDER)
+                  .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.RIGHT_EDGE_ORDER)
                   .findFirst()
                   .orElse(null);
           edges.add(mapToEdgeDetailsDto(rightEdge, orderEdge, firstPlayerId, secondPlayerId));
           orderEdge++;
         }
 
-        if (i == BOARD_SIZE) {
+        if (i == DotsAndBoxesRules.BOARD_SIZE) {
           Edge bottomEdge =
               boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == BOTTOM_EDGE_ORDER)
+                  .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.BOTTOM_EDGE_ORDER)
                   .findFirst()
                   .orElse(null);
           lastLines.add(bottomEdge);
@@ -579,7 +384,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
         orderBox++;
       }
 
-      if (i == BOARD_SIZE) {
+      if (i == DotsAndBoxesRules.BOARD_SIZE) {
         for (Edge bottomEdge : lastLines) {
           edges.add(mapToEdgeDetailsDto(bottomEdge, orderEdge, firstPlayerId, secondPlayerId));
 
@@ -604,7 +409,9 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     edgeDetailsDto.setUserId(edge.getUserId());
     edgeDetailsDto.setOrderEdge(orderEdge);
 
-    String edgeColor = resolveEdgeColor(edgeDetailsDto.getUserId(), firstPlayerId, secondPlayerId);
+    String edgeColor =
+        DotsAndBoxesRules.resolveEdgeColor(
+            edgeDetailsDto.getUserId(), firstPlayerId, secondPlayerId);
     edgeDetailsDto.setEdgeColor(edgeColor);
 
     return edgeDetailsDto;
@@ -617,31 +424,10 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
     boxDetailsDto.setOrderBox(box.getOrderBox());
     boxDetailsDto.setUserId(box.getUserId());
-    String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
+    String boxColor =
+        DotsAndBoxesRules.resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
     boxDetailsDto.setBoxColor(boxColor);
 
     return boxDetailsDto;
-  }
-
-  private String resolveEdgeColor(String userId, String firstPlayerId, String secondPlayerId) {
-
-    if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
-      return EDGE_RED_COLOR_FIRST_PLAYER;
-    }
-    if (userId != null && userId.equalsIgnoreCase(secondPlayerId)) {
-      return EDGE_BLUE_COLOR_SECOND_PLAYER;
-    }
-    return EDGE_WHITE_SMOKE_COLOR_DEFAULT;
-  }
-
-  private String resolveBoxColor(String userId, String firstPlayerId, String secondPlayerId) {
-
-    if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
-      return BOX_TRANSPERENT_RED_COLOR_FIRST_PLAYER;
-    }
-    if (userId != null && userId.equalsIgnoreCase(secondPlayerId)) {
-      return BOX_TRANSPERENT_BLUE_COLOR_SECOND_PLAYER;
-    }
-    return BOX_TRANSPERENT_GREY_DEFAULT_COLOR;
   }
 }

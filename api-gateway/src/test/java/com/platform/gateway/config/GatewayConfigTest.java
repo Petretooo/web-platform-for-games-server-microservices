@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.platform.gateway.GatewayTestSettings;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,9 +16,10 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 
 /**
  * Tests for {@link GatewayConfig}: the route table must declare every platform route with the
- * right destination, and the REST routes must carry the authentication filter while the
- * WebSocket routes must not. The configuration is exercised through the booted application
- * context, so the assertions run against the real beans the gateway serves its routes from.
+ * right load-balanced destination and path predicate, REST routes must carry the authentication
+ * filter while WebSocket routes must not, and no two routes may claim the same id. The
+ * configuration is exercised through the booted application context, so the assertions run
+ * against the real beans the gateway serves its routes from.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -29,86 +31,104 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 public class GatewayConfigTest {
 
   /**
-   * Route id of the tictactoe REST service.
+   * Expected route table: route id → load-balanced destination URI. Every REST route is JWT
+   * enforced; every WebSocket route is unfiltered (browsers cannot set Authorization headers on
+   * SockJS handshakes).
    */
-  private static final String TICTACTOE_ROUTE_ID = "tictactoe-service";
+  private static final Map<String, URI> EXPECTED_ROUTES =
+      Map.ofEntries(
+          Map.entry("tictactoe-service", URI.create("lb://tictactoe-service")),
+          Map.entry("hangman-service", URI.create("lb://hangman-service")),
+          Map.entry("user-service", URI.create("lb://user-service")),
+          Map.entry("security-service", URI.create("lb://security-service")),
+          Map.entry("data-aggregation-service", URI.create("lb://data-aggregation-service")),
+          Map.entry("dots-and-boxes-service", URI.create("lb://dots-and-boxes-service")),
+          Map.entry(
+              "tictactoe-service-multiplayer", URI.create("lb://tictactoe-multiplayer-service")),
+          Map.entry("hangman-service-multiplayer", URI.create("lb://hangman-multiplayer-service")),
+          Map.entry("chat-service", URI.create("lb://chat-service")),
+          Map.entry(
+              "dots-and-boxes-service-multiplayer",
+              URI.create("lb://dots-and-boxes-multiplayer-service")));
 
   /**
-   * Expected load-balanced destination of the tictactoe route.
+   * Expected path predicates per route id. The WebSocket paths must match the SockJS endpoint
+   * constants of the owning services (and the frontend's {@code wsPathFor} derivation).
    */
-  private static final URI TICTACTOE_ROUTE_URI = URI.create("lb://tictactoe-service");
+  private static final Map<String, List<String>> EXPECTED_PATHS =
+      Map.ofEntries(
+          Map.entry("tictactoe-service", List.of("/api/v1/tictactoe/**")),
+          Map.entry("hangman-service", List.of("/api/v1/hangman/**")),
+          Map.entry("user-service", List.of("/api/v1/users/**", "/api/v1/internal/**")),
+          Map.entry("security-service", List.of("/api/v1/auth/**")),
+          Map.entry("data-aggregation-service", List.of("/api/v1/statistics/**")),
+          Map.entry("dots-and-boxes-service", List.of("/api/v1/dots-and-boxes/**")),
+          Map.entry("tictactoe-service-multiplayer", List.of("/tictactoe-ws/**")),
+          Map.entry("hangman-service-multiplayer", List.of("/hangman-ws/**")),
+          Map.entry("chat-service", List.of("/chat-ws/**")),
+          Map.entry("dots-and-boxes-service-multiplayer", List.of("/dotsandboxes-ws/**")));
 
   /**
-   * Route id of the tictactoe multiplayer WebSocket route.
+   * Route ids whose routes are WebSocket routes and therefore unfiltered.
    */
-  private static final String TICTACTOE_WS_ROUTE_ID = "tictactoe-service-multiplayer";
-
-  /**
-   * Expected load-balanced destination of the tictactoe WebSocket route.
-   */
-  private static final URI TICTACTOE_WS_ROUTE_URI =
-      URI.create("lb://tictactoe-multiplayer-service");
-
-  /**
-   * Number of routes the platform route table declares.
-   */
-  private static final int EXPECTED_ROUTE_COUNT = 10;
+  private static final List<String> WEBSOCKET_ROUTE_IDS =
+      List.of(
+          "tictactoe-service-multiplayer",
+          "hangman-service-multiplayer",
+          "chat-service",
+          "dots-and-boxes-service-multiplayer");
 
   @Autowired private GatewayConfig gatewayConfig;
 
   @Autowired private RouteLocatorBuilder routeLocatorBuilder;
 
   @Test
-  void testRouteTableDeclaresEveryPlatformRoute() {
+  void testRouteTableDeclaresEveryPlatformRouteExactlyOnce() {
 
     List<Route> routes = platformRoutes();
 
-    int routeCount = routes.size();
-    assertThat(routeCount).isEqualTo(EXPECTED_ROUTE_COUNT);
+    assertThat(routes).hasSize(EXPECTED_ROUTES.size());
+    assertThat(routes.stream().map(Route::getId).toList())
+        .containsExactlyInAnyOrderElementsOf(EXPECTED_ROUTES.keySet());
   }
 
   @Test
-  void testRestRouteIsLoadBalancedAndAuthenticated() {
+  void testEveryRouteIsLoadBalancedToItsEurekaServiceName() {
 
-    List<Route> routes = platformRoutes();
-    Route tictactoeRoute = routeWithId(routes, TICTACTOE_ROUTE_ID);
-
-    URI routeUri = tictactoeRoute.getUri();
-    assertThat(routeUri).isEqualTo(TICTACTOE_ROUTE_URI);
-
-    List<GatewayFilter> routeFilters = tictactoeRoute.getFilters();
-    boolean authenticationFilterApplied = !routeFilters.isEmpty();
-    assertThat(authenticationFilterApplied).isTrue();
+    for (Route route : platformRoutes()) {
+      URI expectedUri = EXPECTED_ROUTES.get(route.getId());
+      assertThat(route.getUri()).as("destination of %s", route.getId()).isEqualTo(expectedUri);
+      assertThat(route.getUri().getScheme()).as("scheme of %s", route.getId()).isEqualTo("lb");
+    }
   }
 
   @Test
-  void testWebSocketRouteIsDirectAndUnfiltered() {
+  void testEveryRouteClaimsItsExpectedPathPredicates() {
 
-    List<Route> routes = platformRoutes();
-    Route wsRoute = routeWithId(routes, TICTACTOE_WS_ROUTE_ID);
+    for (Route route : platformRoutes()) {
+      String predicate = route.getPredicate().toString();
+      for (String expectedPath : EXPECTED_PATHS.get(route.getId())) {
+        assertThat(predicate).as("predicate of %s", route.getId()).contains(expectedPath);
+      }
+    }
+  }
 
-    URI routeUri = wsRoute.getUri();
-    assertThat(routeUri).isEqualTo(TICTACTOE_WS_ROUTE_URI);
+  @Test
+  void testRestRoutesAreAuthenticatedAndWebSocketRoutesAreUnfiltered() {
 
-    List<GatewayFilter> routeFilters = wsRoute.getFilters();
-    boolean authenticationFilterApplied = !routeFilters.isEmpty();
-    assertThat(authenticationFilterApplied).isFalse();
+    for (Route route : platformRoutes()) {
+      List<GatewayFilter> filters = route.getFilters();
+      if (WEBSOCKET_ROUTE_IDS.contains(route.getId())) {
+        assertThat(filters).as("filters of WebSocket route %s", route.getId()).isEmpty();
+      } else {
+        assertThat(filters).as("filters of REST route %s", route.getId()).isNotEmpty();
+      }
+    }
   }
 
   private List<Route> platformRoutes() {
 
     RouteLocator routeLocator = gatewayConfig.customRouteLocator(routeLocatorBuilder);
-    List<Route> routes = routeLocator.getRoutes().collectList().block();
-    return routes;
-  }
-
-  private static Route routeWithId(List<Route> routes, String routeId) {
-
-    Route route =
-        routes.stream()
-            .filter(candidate -> routeId.equals(candidate.getId()))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("No route with id: " + routeId));
-    return route;
+    return routeLocator.getRoutes().collectList().block();
   }
 }

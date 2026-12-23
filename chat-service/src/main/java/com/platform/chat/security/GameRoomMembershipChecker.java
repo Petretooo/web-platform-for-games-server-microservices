@@ -13,6 +13,7 @@ import com.platform.common.security.RoomMembershipChecker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Chat room membership (CHAT-02): a chat room is a game room, so the principal's user id must
@@ -52,7 +53,7 @@ public class GameRoomMembershipChecker implements RoomMembershipChecker {
         return false;
       }
       userId = user.getUserId();
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       logger.debug("User lookup failed for {}: {}", username, exception.getMessage());
       return false;
     }
@@ -66,7 +67,7 @@ public class GameRoomMembershipChecker implements RoomMembershipChecker {
       TicTacToeGameRoom room = ticTacToeGameServiceClient.findRoom(roomId);
       return room != null
           && (userId.equals(room.getFirstUser()) || userId.equals(room.getSecondUser()));
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       return false;
     }
   }
@@ -77,7 +78,7 @@ public class GameRoomMembershipChecker implements RoomMembershipChecker {
       return room != null
           && (occupiesSlot(room.getFirstUser(), userId)
               || occupiesSlot(room.getSecondUser(), userId));
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       return false;
     }
   }
@@ -87,7 +88,7 @@ public class GameRoomMembershipChecker implements RoomMembershipChecker {
       GameRoom room = dotsAndBoxesGameServiceClient.findRoom(roomId);
       return room != null
           && (userId.equals(room.getFirstUser()) || userId.equals(room.getSecondUser()));
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       return false;
     }
   }

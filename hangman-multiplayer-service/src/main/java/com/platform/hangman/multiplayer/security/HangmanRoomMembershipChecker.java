@@ -9,6 +9,7 @@ import com.platform.hangman.multiplayer.dto.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Room membership for hangman: the principal's user id must occupy one of the room's two
@@ -42,7 +43,7 @@ public class HangmanRoomMembershipChecker implements RoomMembershipChecker {
       }
       return occupiesSlot(room.getFirstUser(), user.getUserId())
           || occupiesSlot(room.getSecondUser(), user.getUserId());
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       logger.debug(
           "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
       return false;

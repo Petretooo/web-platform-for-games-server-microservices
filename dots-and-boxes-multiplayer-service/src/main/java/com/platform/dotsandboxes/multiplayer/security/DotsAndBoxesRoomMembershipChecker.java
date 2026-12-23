@@ -8,6 +8,7 @@ import com.platform.dotsandboxes.multiplayer.model.GameRoom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Room membership for dots and boxes: the principal's user id must occupy one of the room's two
@@ -40,7 +41,7 @@ public class DotsAndBoxesRoomMembershipChecker implements RoomMembershipChecker 
       return room != null
           && (user.getUserId().equals(room.getFirstUser())
               || user.getUserId().equals(room.getSecondUser()));
-    } catch (RuntimeException exception) {
+    } catch (RestClientException exception) {
       logger.debug(
           "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
       return false;

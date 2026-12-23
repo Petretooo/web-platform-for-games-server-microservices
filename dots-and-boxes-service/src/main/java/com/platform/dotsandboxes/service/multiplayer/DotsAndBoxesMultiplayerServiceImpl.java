@@ -22,6 +22,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer game check, enforced against the server-side truth: the room is re-read from
@@ -300,8 +301,8 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
     try {
       return userServiceClient.findById(userId);
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
   }
 }

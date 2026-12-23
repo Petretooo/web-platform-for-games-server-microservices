@@ -9,6 +9,7 @@ import com.platform.tictactoe.multiplayer.model.TicTacToeGameRoom;
 import com.platform.tictactoe.multiplayer.util.TicTacToeServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the tictactoe game service,
@@ -64,8 +65,8 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   private TicTacToeGameRoom fetchRoom(String gameRoomId) {
     try {
       return ticTacToeGameServiceClient.findRoom(gameRoomId);
-    } catch (Exception exception) {
-      throw new TicTacToeServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new TicTacToeServiceException(exception.getMessage(), exception);
     }
   }
 
@@ -85,8 +86,8 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
 
     try {
       return ticTacToeGameServiceClient.validateTry(gameRoomId, tryDto);
-    } catch (Exception exception) {
-      throw new TicTacToeServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new TicTacToeServiceException(exception.getMessage(), exception);
     }
   }
 

@@ -13,6 +13,7 @@ import com.platform.tictactoe.util.UserServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer game check, enforced against the server-side truth: the room and its board are
@@ -144,8 +145,8 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
 
       try {
         winnerUser = userServiceClient.findById(senderId);
-      } catch (Exception exception) {
-        throw new UserServiceException(exception.getMessage());
+      } catch (RestClientException exception) {
+        throw new UserServiceException(exception.getMessage(), exception);
       }
 
       // P0 fix: null-guard - user-service returns an empty 200 for unknown ids.

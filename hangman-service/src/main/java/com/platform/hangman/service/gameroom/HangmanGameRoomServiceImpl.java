@@ -22,6 +22,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The logic of the multiplayer hangman rooms: rooms are opened with a random word from the pool,
@@ -254,8 +255,8 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     try {
       return userServiceClient.findById(userId);
-    } catch (Exception e) {
-      throw new UserServiceException(e.getMessage());
+    } catch (RestClientException e) {
+      throw new UserServiceException(e.getMessage(), e);
     }
   }
 

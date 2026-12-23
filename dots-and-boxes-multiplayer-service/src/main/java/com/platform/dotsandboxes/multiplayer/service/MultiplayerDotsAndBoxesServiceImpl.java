@@ -9,6 +9,7 @@ import com.platform.dotsandboxes.multiplayer.model.GameRoom;
 import com.platform.dotsandboxes.multiplayer.util.DotsAndBoxesServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the dots-and-boxes game
@@ -64,8 +65,8 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   private GameRoom fetchRoom(String gameRoomId) {
     try {
       return dotsAndBoxesGameServiceClient.findRoom(gameRoomId);
-    } catch (Exception exception) {
-      throw new DotsAndBoxesServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
     }
   }
 
@@ -85,8 +86,8 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
 
     try {
       return dotsAndBoxesGameServiceClient.validateTry(gameRoomId, tryDto);
-    } catch (Exception exception) {
-      throw new DotsAndBoxesServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
     }
   }
 

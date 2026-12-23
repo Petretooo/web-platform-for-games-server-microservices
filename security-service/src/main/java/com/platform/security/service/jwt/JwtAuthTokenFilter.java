@@ -1,5 +1,7 @@
 package com.platform.security.service.jwt;
 
+import com.platform.security.util.UserServiceException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +13,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -73,7 +76,12 @@ public class JwtAuthTokenFilter extends OncePerRequestFilter {
 
     try {
       authenticateRequest(request);
-    } catch (Exception exception) {
+    } catch (JwtException
+        | UserServiceException
+        | UsernameNotFoundException
+        | IllegalArgumentException exception) {
+      // A bad token or an unreachable user service must not break the chain: the
+      // request continues unauthenticated and the entry point answers 401.
       logger.error("Can NOT set user authentication -> Message: {}", exception);
     }
 

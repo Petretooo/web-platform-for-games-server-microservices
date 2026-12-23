@@ -13,4 +13,14 @@ public class HangmanServiceException extends RuntimeException {
   public HangmanServiceException(String message) {
     super(message);
   }
+
+  /**
+   * Constructs the exception carrying the failure message and the underlying cause.
+   *
+   * @param message the message describing why the upstream call failed
+   * @param cause the underlying failure
+   */
+  public HangmanServiceException(String message, Throwable cause) {
+    super(message, cause);
+  }
 }

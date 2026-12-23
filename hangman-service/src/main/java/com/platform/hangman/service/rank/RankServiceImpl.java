@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The hangman leaderboard: one row per finished game records the player, the score, the word and
@@ -126,8 +127,8 @@ public class RankServiceImpl implements RankService {
   private List<User> fetchUsers() {
     try {
       return userServiceClient.findAll();
-    } catch (Exception e) {
-      throw new UserServiceException(e.getMessage());
+    } catch (RestClientException e) {
+      throw new UserServiceException(e.getMessage(), e);
     }
   }
 

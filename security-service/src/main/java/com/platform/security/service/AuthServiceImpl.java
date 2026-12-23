@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The authentication and registration operations over the user service: sign-in authenticates
@@ -142,8 +143,8 @@ public class AuthServiceImpl implements AuthService {
       // The user was just authenticated, so a 404 here is an upstream
       // inconsistency, not a missing user.
       throw new UserServiceException(exception.getMessage());
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
     return user;
   }
@@ -159,8 +160,8 @@ public class AuthServiceImpl implements AuthService {
         return null;
       }
       throw new UserServiceException(exception.getMessage());
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
     return existingUser;
   }
@@ -176,8 +177,8 @@ public class AuthServiceImpl implements AuthService {
             org.springframework.http.HttpStatus.CONFLICT, "Email is already taken!");
       }
       throw new UserServiceException(exception.getMessage());
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
   }
 }

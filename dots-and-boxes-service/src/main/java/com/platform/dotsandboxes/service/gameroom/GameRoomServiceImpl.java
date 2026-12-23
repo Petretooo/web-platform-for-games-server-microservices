@@ -28,6 +28,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The operations on the dots-and-boxes rooms. Joining a room fills its slots and starts the turn
@@ -338,8 +339,8 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     try {
       return userServiceClient.findById(userId);
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
   }
 

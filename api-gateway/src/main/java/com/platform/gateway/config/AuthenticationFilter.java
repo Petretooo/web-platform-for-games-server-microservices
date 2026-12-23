@@ -1,6 +1,7 @@
 package com.platform.gateway.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -167,7 +168,7 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
     try {
       tokenParser.parseClaimsJws(bearerToken);
       return true;
-    } catch (Exception tokenValidationFailure) {
+    } catch (JwtException | IllegalArgumentException tokenValidationFailure) {
       // Signature mismatch, expired, malformed, empty - all mean "not authenticated".
       return false;
     }

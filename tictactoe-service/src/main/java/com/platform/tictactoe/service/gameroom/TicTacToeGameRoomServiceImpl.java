@@ -19,6 +19,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The persistence operations on the tic-tac-toe game rooms: the rooms and their join rows live in
@@ -183,8 +184,8 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     User user;
     try {
       user = userServiceClient.findById(roomPlayerDto.getUserId());
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
 
     // SEC-01: the body userId must belong to the verified principal.

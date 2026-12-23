@@ -143,7 +143,9 @@ class RankServiceImplTest {
   @Test
   void shouldThrowUserServiceExceptionWhenFetchUsersFails() {
 
-    when(userServiceClient.findAll()).thenThrow(new RuntimeException(USER_SERVICE_FAILURE));
+    when(userServiceClient.findAll())
+        .thenThrow(
+            new org.springframework.web.client.ResourceAccessException(USER_SERVICE_FAILURE));
 
     UserServiceException exception =
         assertThrows(UserServiceException.class, () -> rankService.getAllTimeRankings());

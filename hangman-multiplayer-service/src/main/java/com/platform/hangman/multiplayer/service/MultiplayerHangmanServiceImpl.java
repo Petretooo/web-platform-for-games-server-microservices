@@ -9,6 +9,7 @@ import com.platform.hangman.multiplayer.dto.LobbyDto;
 import com.platform.hangman.multiplayer.util.HangmanServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the hangman game service,
@@ -65,8 +66,8 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
   private GameRoomInfoDto fetchRoom(String gameRoomId) {
     try {
       return hangmanGameServiceClient.findRoom(gameRoomId);
-    } catch (Exception exception) {
-      throw new HangmanServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new HangmanServiceException(exception.getMessage(), exception);
     }
   }
 
@@ -79,8 +80,8 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
 
     try {
       return hangmanGameServiceClient.validateTry(gameRoomId, gameRoomDto);
-    } catch (Exception exception) {
-      throw new HangmanServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new HangmanServiceException(exception.getMessage(), exception);
     }
   }
 

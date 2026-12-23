@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The user details service of the platform: it loads the user behind a username from the user
@@ -53,8 +54,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             "User Not Found with -> username or email : " + username);
       }
       throw new UserServiceException(exception.getMessage());
-    } catch (Exception exception) {
-      throw new UserServiceException(exception.getMessage());
+    } catch (RestClientException exception) {
+      throw new UserServiceException(exception.getMessage(), exception);
     }
     return user;
   }

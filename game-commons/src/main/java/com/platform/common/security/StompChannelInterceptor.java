@@ -33,6 +33,13 @@ public class StompChannelInterceptor implements ChannelInterceptor {
 
   private static final String BEARER_PREFIX = "Bearer ";
 
+  /**
+   * Maximum STOMP SEND payload in bytes (SEC-13): game moves and chat messages are small; a
+   * larger frame is abuse and is rejected before any handler sees it. Chat text is additionally
+   * capped at 500 characters by the chat service (CHAT-05).
+   */
+  public static final int MAX_SEND_PAYLOAD_BYTES = 16_384;
+
   private final String[] brokerDestinations;
 
   private final RoomMembershipChecker membershipChecker;
@@ -60,7 +67,10 @@ public class StompChannelInterceptor implements ChannelInterceptor {
         return authenticateConnect(message, accessor);
       }
       case SUBSCRIBE -> authorizeSubscribe(accessor);
-      case MESSAGE -> authorizeSend(accessor);
+      case MESSAGE -> {
+        rejectOversizedSend(message);
+        authorizeSend(accessor);
+      }
       default -> {
         // DISCONNECT and other frames carry no destination to authorize.
       }
@@ -112,6 +122,22 @@ public class StompChannelInterceptor implements ChannelInterceptor {
       throw new MessagingException("SUBSCRIBE to a non-broker destination: " + destination);
     }
     requireMembership(accessor, destination);
+  }
+
+  private void rejectOversizedSend(Message<?> message) {
+    Object payload = message.getPayload();
+    int size =
+        switch (payload) {
+          case byte[] bytes -> bytes.length;
+          case String text -> text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+          case null -> 0;
+          default -> -1;
+        };
+    if (size > MAX_SEND_PAYLOAD_BYTES) {
+      logger.warn("Rejected oversized STOMP SEND payload: {} bytes", size);
+      throw new MessagingException(
+          "STOMP SEND payload exceeds the maximum of " + MAX_SEND_PAYLOAD_BYTES + " bytes");
+    }
   }
 
   private void authorizeSend(SimpMessageHeaderAccessor accessor) {

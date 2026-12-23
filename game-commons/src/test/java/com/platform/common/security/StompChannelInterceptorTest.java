@@ -147,10 +147,51 @@ class StompChannelInterceptorTest {
   }
 
   private Message<?> sendMessage(String destination, String username) {
+    return sendMessage(destination, username, new byte[0]);
+  }
+
+  private Message<?> sendMessage(String destination, String username, byte[] payload) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
     accessor.setSessionAttributes(
         Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
     accessor.setNativeHeader("destination", destination);
-    return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    return MessageBuilder.createMessage(payload, accessor.getMessageHeaders());
+  }
+
+  @Test
+  void oversizedSendPayloadIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    MessagingException exception =
+        assertThrows(
+            MessagingException.class,
+            () ->
+                interceptor.preSend(
+                    sendMessage(
+                        "/app/message/tictactoe/room-1",
+                        "alice",
+                        new byte[StompChannelInterceptor.MAX_SEND_PAYLOAD_BYTES + 1]),
+                    channel));
+
+    assertEquals(
+        "STOMP SEND payload exceeds the maximum of "
+            + StompChannelInterceptor.MAX_SEND_PAYLOAD_BYTES
+            + " bytes",
+        exception.getMessage());
+  }
+
+  @Test
+  void sendPayloadAtTheLimitPasses() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertDoesNotThrow(() ->
+        interceptor.preSend(
+            sendMessage(
+                "/app/message/tictactoe/room-1",
+                "alice",
+                new byte[StompChannelInterceptor.MAX_SEND_PAYLOAD_BYTES]),
+            channel));
   }
 }

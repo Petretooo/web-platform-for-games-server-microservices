@@ -50,3 +50,10 @@ platform:
     # Signing secret shared with security-service (it issues the tokens this gateway validates).
     # Override with the JWT_SECRET environment variable in any real deployment.
     jwtSecret: ${JWT_SECRET}
+    # SEC-13: per-IP fixed-window (one minute) quotas enforced by RateLimitGlobalFilter.
+    # Auth throttling is additionally enforced per IP in security-service (SEC-11).
+    rate-limit:
+      auth-per-minute: ${PLATFORM_RATE_LIMIT_AUTH_PER_MINUTE:30}
+      room-creation-per-minute: ${PLATFORM_RATE_LIMIT_ROOM_CREATION_PER_MINUTE:20}
+      websocket-per-minute: ${PLATFORM_RATE_LIMIT_WEBSOCKET_PER_MINUTE:60}
+      general-per-minute: ${PLATFORM_RATE_LIMIT_GENERAL_PER_MINUTE:300}

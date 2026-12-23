@@ -44,15 +44,31 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     String bearerToken = extractBearerToken(request);
     if (bearerToken != null) {
-      Optional<String> username = tokenValidator.validate(bearerToken);
-      if (username.isEmpty()) {
+      Optional<io.jsonwebtoken.Claims> claims = tokenValidator.parseClaims(bearerToken);
+      if (claims.isEmpty() || claims.get().getSubject() == null) {
         logger.warn("Rejected REST request: invalid JWT");
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         return;
       }
+      // SEC-12: restore the roles claim as authorities so method security
+      // (@PreAuthorize) can enforce them. Tokens issued before SEC-12
+      // carry no claim and bind with no authorities.
+      java.util.List<?> roleNames = claims.get().get("roles", java.util.List.class);
+      List<org.springframework.security.core.GrantedAuthority> authorities =
+          roleNames == null
+              ? List.<org.springframework.security.core.GrantedAuthority>of()
+              : roleNames.stream()
+                  .filter(value -> value instanceof String)
+                  .map(value -> (String) value)
+                  .map(name ->
+                      (org.springframework.security.core.GrantedAuthority)
+                          new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                              name))
+                  .toList();
       SecurityContextHolder.getContext()
           .setAuthentication(
-              new UsernamePasswordAuthenticationToken(username.get(), null, List.of()));
+              new UsernamePasswordAuthenticationToken(
+                  claims.get().getSubject(), null, authorities));
     }
 
     try {

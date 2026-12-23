@@ -2,6 +2,7 @@ package com.platform.security.web;
 
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
+import com.platform.security.dto.response.CurrentUserResponse;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.dto.response.ResponseMessage;
 import com.platform.security.service.AuthRateLimiter;
@@ -120,19 +121,20 @@ public class AuthController {
   }
 
   /**
-   * Returns the username of the currently authenticated principal.
+   * Returns the minimal current-user representation (id, username, authorities) of the currently
+   * authenticated principal (SEC-12).
    *
-   * @return the 200 response carrying the current username
+   * @return the 200 response carrying the current user
    * @throws ResponseStatusException with 401 when no principal is authenticated
    */
-  @Operation(summary = "Returns the username of the currently authenticated principal")
+  @Operation(summary = "Returns the minimal current-user representation")
   @GetMapping("/me")
-  public ResponseEntity<String> getCurrentUser() {
+  public ResponseEntity<CurrentUserResponse> getCurrentUser() {
 
-    String username = authService.getCurrentUsername();
-    if (username == null) {
+    CurrentUserResponse currentUser = authService.getCurrentUser();
+    if (currentUser == null) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No authenticated user");
     }
-    return ResponseEntity.ok(username);
+    return ResponseEntity.ok(currentUser);
   }
 }

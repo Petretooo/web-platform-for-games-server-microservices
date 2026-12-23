@@ -58,6 +58,33 @@ class JwtProviderTest {
   }
 
   @Test
+  void generatedTokenCarriesTheRolesClaim() {
+    UserPrincipal principal =
+        new UserPrincipal(
+            "user-id-1",
+            USERNAME,
+            USERNAME + "@example.com",
+            "hashed-password",
+            List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "ROLE_ADMIN")));
+    String token =
+        jwtProvider.generateJwtToken(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                principal, null, principal.getAuthorities()));
+
+    Claims claims =
+        Jwts.parser()
+            .verifyWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .build()
+            .parseClaimsJws(token)
+            .getPayload();
+
+    assertEquals(List.of("ROLE_ADMIN"), claims.get("roles", java.util.List.class));
+  }
+
+  @Test
   void tokenLifetimeMatchesConfiguredExpiration() {
     String token = jwtProvider.generateJwtToken(authentication(USERNAME));
 

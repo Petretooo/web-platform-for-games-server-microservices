@@ -3,10 +3,12 @@ package com.platform.security.service;
 import com.platform.security.client.UserServiceClient;
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
+import com.platform.security.dto.response.CurrentUserResponse;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.model.Role;
 import com.platform.security.model.User;
 import com.platform.security.service.jwt.JwtProvider;
+import com.platform.security.service.userdetails.UserPrincipal;
 import com.platform.security.util.RoleEnum;
 import com.platform.security.util.UserServiceException;
 import java.util.HashSet;
@@ -112,18 +114,21 @@ public class AuthServiceImpl implements AuthService {
    * {@inheritDoc}
    */
   @Override
-  public String getCurrentUsername() {
+  public CurrentUserResponse getCurrentUser() {
 
     Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 
-    String username;
     try {
-      UserDetails userDetails = (UserDetails) principal;
-      username = userDetails.getUsername();
+      UserPrincipal userPrincipal = (UserPrincipal) principal;
+      return new CurrentUserResponse(
+          userPrincipal.getId(),
+          userPrincipal.getUsername(),
+          userPrincipal.getAuthorities().stream()
+              .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+              .toList());
     } catch (ClassCastException exception) {
-      username = null;
+      return null;
     }
-    return username;
   }
 
   private User fetchInternalUser(String username) {

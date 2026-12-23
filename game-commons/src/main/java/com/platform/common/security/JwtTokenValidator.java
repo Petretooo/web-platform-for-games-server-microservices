@@ -82,6 +82,21 @@ public class JwtTokenValidator {
    */
   public Optional<String> validate(String token) {
 
+    return parseClaims(token)
+        .map(Claims::getSubject)
+        .filter(subject -> subject != null && !subject.isBlank());
+  }
+
+  /**
+   * Validates the token's signature, issuer, audience and expiry and returns its claims, so
+   * callers can read the {@code roles} claim (SEC-12) without re-parsing.
+   *
+   * @param token raw JWT; may be {@code null} or blank
+   * @return the claims, or empty when the token is missing, blank, malformed, expired, signed
+   *     with a different secret, or issued in the future
+   */
+  public Optional<Claims> parseClaims(String token) {
+
     boolean tokenPresent = token != null && !token.isBlank();
     if (!tokenPresent) {
       return Optional.empty();
@@ -104,8 +119,7 @@ public class JwtTokenValidator {
               > System.currentTimeMillis() + CLOCK_SKEW_SECONDS * 1000L) {
         return Optional.empty();
       }
-      String subject = claims.getSubject();
-      return Optional.ofNullable(subject);
+      return Optional.of(claims);
     } catch (JwtException | IllegalArgumentException e) {
       // expired, bad signature, malformed - all mean "not authenticated";
       // the handshake interceptor logs the rejection at WARN level.

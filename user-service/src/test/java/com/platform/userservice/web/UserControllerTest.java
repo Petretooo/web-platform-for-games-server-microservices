@@ -178,14 +178,8 @@ class UserControllerTest {
     assertThat(response.getBody()).isNull();
   }
 
-  @Test
-  void testDeleteUserRequiresAuthentication() {
-
-    org.junit.jupiter.api.Assertions.assertThrows(
-        org.springframework.web.server.ResponseStatusException.class,
-        () -> userController.deleteUser(USER_ID));
-    verify(userService, org.mockito.Mockito.never()).removeUser(USER_ID);
-  }
+  // The admin guard on deleteUser is method security (@PreAuthorize),
+  // exercised through MockMvc in UserControllerRoleMatrixTest.
 
   private static User newUser() {
     User user = new User(USERNAME, EMAIL, PASSWORD);

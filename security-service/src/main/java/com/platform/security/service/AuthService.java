@@ -2,6 +2,7 @@ package com.platform.security.service;
 
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
+import com.platform.security.dto.response.CurrentUserResponse;
 import com.platform.security.dto.response.JwtResponse;
 
 /**
@@ -30,10 +31,10 @@ public interface AuthService {
   SignUpOutcome registerUser(SignUpForm signUpRequest);
 
   /**
-   * Returns the username of the currently authenticated principal, or null when the principal is
-   * not user details (e.g. an anonymous or remember-me token).
+   * Returns the minimal current-user representation of the authenticated principal (SEC-12), or
+   * null when the principal is not user details (e.g. an anonymous or remember-me token).
    *
-   * @return the current username, or null when no user details are bound to the request
+   * @return the current user, or null when no user details are bound to the request
    */
-  String getCurrentUsername();
+  CurrentUserResponse getCurrentUser();
 }

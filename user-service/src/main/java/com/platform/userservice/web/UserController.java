@@ -17,6 +17,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -71,6 +72,7 @@ public class UserController {
   @Operation(
       summary =
           "Returns one bounded page of users ({@code page} is 1-based, {@code size} is capped at")
+  @PreAuthorize("hasRole('ADMIN')")
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<UserResponse>> listUsers(
       @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -148,13 +150,14 @@ public class UserController {
    * @return the 204 response
    */
   @Operation(summary = "Deletes the user with the given id and responds 204")
+  @PreAuthorize("hasRole('ADMIN')")
   @DeleteMapping(value = "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteUser(
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
 
-    // SEC-01 (defense in depth behind the gateway, which already forbids external DELETEs):
-    // deletion is an admin mutation and requires a verified principal bound by JwtAuthFilter.
-    com.platform.common.security.AuthenticatedUser.requireUsername();
+    // SEC-12: admin-only mutation, enforced by the roles claim bound by
+    // JwtAuthFilter (defense in depth behind the gateway, which already
+    // forbids external DELETEs).
     userService.removeUser(userId);
     return ResponseEntity.noContent().build();
   }

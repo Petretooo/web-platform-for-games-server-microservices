@@ -74,6 +74,26 @@ class JwtAuthFilterTest {
   }
 
   @Test
+  void validTokenBindsRolesClaimAsAuthorities() throws Exception {
+    when(request.getHeader("Authorization")).thenReturn("Bearer " + validTokenWithRoles(ALICE));
+    doAnswer(
+            invocation -> {
+              assertEquals(
+                  java.util.List.of("ROLE_ADMIN"),
+                  SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                      .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                      .toList());
+              return null;
+            })
+        .when(filterChain)
+        .doFilter(any(), any());
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(filterChain).doFilter(request, response);
+  }
+
+  @Test
   void invalidTokenIsRejectedWith401() throws Exception {
     when(request.getHeader("Authorization")).thenReturn("Bearer not-a-jwt");
 
@@ -94,11 +114,20 @@ class JwtAuthFilterTest {
   }
 
   private String validToken(String subject) {
+    return token(subject, java.util.List.of());
+  }
+
+  private String validTokenWithRoles(String subject) {
+    return token(subject, java.util.List.of("ROLE_ADMIN"));
+  }
+
+  private String token(String subject, java.util.List<String> roles) {
     SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
     return Jwts.builder()
         .subject(subject)
         .issuer(JwtTokenValidator.ISSUER)
         .claim("aud", JwtTokenValidator.AUDIENCE)
+        .claim("roles", roles)
         .issuedAt(new Date())
         .expiration(new Date(System.currentTimeMillis() + 3600_000L))
         .signWith(key)

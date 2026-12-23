@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
+import com.platform.security.dto.response.CurrentUserResponse;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.dto.response.ResponseMessage;
 import com.platform.security.service.AuthRateLimiter;
@@ -110,26 +111,28 @@ class AuthControllerTest {
   }
 
   @Test
-  void testGetCurrentUserReturnsTheUsernameFromTheService() {
+  void testGetCurrentUserReturnsTheCurrentUserFromTheService() {
 
-    when(authService.getCurrentUsername()).thenReturn(USERNAME);
+    CurrentUserResponse currentUser =
+        new CurrentUserResponse(USER_ID, USERNAME, List.of("ROLE_USER"));
+    when(authService.getCurrentUser()).thenReturn(currentUser);
 
-    ResponseEntity<String> entity = authController.getCurrentUser();
+    ResponseEntity<CurrentUserResponse> entity = authController.getCurrentUser();
 
-    verify(authService).getCurrentUsername();
+    verify(authService).getCurrentUser();
     assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(entity.getBody()).isEqualTo(USERNAME);
+    assertThat(entity.getBody()).isSameAs(currentUser);
   }
 
   @Test
-  void testGetCurrentUserThrowsUnauthorizedWhenTheServiceFindsNoUsername() {
+  void testGetCurrentUserThrowsUnauthorizedWhenTheServiceFindsNoUser() {
 
-    when(authService.getCurrentUsername()).thenReturn(null);
+    when(authService.getCurrentUser()).thenReturn(null);
 
     ResponseStatusException exception =
         assertThrows(ResponseStatusException.class, () -> authController.getCurrentUser());
 
-    verify(authService).getCurrentUsername();
+    verify(authService).getCurrentUser();
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
   }
 }

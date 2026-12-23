@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.platform.security.client.UserServiceClient;
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
+import com.platform.security.dto.response.CurrentUserResponse;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.model.Role;
 import com.platform.security.model.User;
@@ -216,26 +217,26 @@ class AuthServiceImplTest {
   }
 
   @Test
-  void testGetCurrentUsernameReadsTheUserDetailsPrincipal() {
+  void testGetCurrentUserReadsTheUserDetailsPrincipal() {
 
     SecurityContextHolder.getContext()
         .setAuthentication(
             new UsernamePasswordAuthenticationToken(
                 principal(), null, principal().getAuthorities()));
 
-    String username = authService.getCurrentUsername();
+    CurrentUserResponse currentUser = authService.getCurrentUser();
 
-    assertThat(username).isEqualTo(USERNAME);
+    assertThat(currentUser.userId()).isEqualTo(USER_ID);
+    assertThat(currentUser.username()).isEqualTo(USERNAME);
+    assertThat(currentUser.authorities()).containsExactly(ROLE_NAME);
   }
 
   @Test
-  void testGetCurrentUsernameYieldsNullForAPrincipalWithoutUserDetails() {
+  void testGetCurrentUserYieldsNullForAPrincipalWithoutUserDetails() {
 
     SecurityContextHolder.getContext()
         .setAuthentication(new UsernamePasswordAuthenticationToken("anonymousUser", null));
 
-    String username = authService.getCurrentUsername();
-
-    assertThat(username).isNull();
+    assertThat(authService.getCurrentUser()).isNull();
   }
 }

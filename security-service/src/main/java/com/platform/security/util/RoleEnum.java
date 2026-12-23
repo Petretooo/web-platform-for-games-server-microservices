@@ -11,12 +11,12 @@ public enum RoleEnum {
   ROLE_USER,
 
   /**
-   * The project manager role.
+   * Moderator role: read + edit permissions (SEC-12).
    */
   ROLE_PM,
 
   /**
-   * The administrator role.
+   * Administrator role: read, create, edit and delete permissions (SEC-12).
    */
   ROLE_ADMIN
 }

@@ -107,14 +107,14 @@
 		</dependency>
 
 
-<!-- 
-<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-security</artifactId>
+<!-- Method security only (SEC-12): @EnableMethodSecurity / @PreAuthorize.
+		 The full security starter stays out so no auto-configured filter chain
+		 interferes with the JwtAuthFilter registered by game-commons. -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-config</artifactId>
 		</dependency>
 
-
--->
 		
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -171,14 +171,11 @@
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
 		</dependency>
-<!--
-
-<dependency>
+		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
--->
 		
 
 

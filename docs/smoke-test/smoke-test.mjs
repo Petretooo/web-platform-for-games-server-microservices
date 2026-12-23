@@ -99,9 +99,9 @@ async function main() {
   record("login user B", loginB.status === 200 && !!tokenB, `HTTP ${loginB.status}, userId=${loginB.data?.userId}`);
   if (!tokenA || !tokenB) throw new Error("cannot continue without tokens");
 
-  // 3. Authenticated context
+  // 3. Authenticated context (SEC-12: minimal current-user representation)
   const ctx = await api("/api/v1/auth/me", { token: tokenA });
-  record("authenticated context", ctx.status === 200 && ctx.data === userA.username, `HTTP ${ctx.status}, body=${JSON.stringify(ctx.data)}`);
+  record("authenticated context", ctx.status === 200 && ctx.data?.username === userA.username && Array.isArray(ctx.data?.authorities) && ctx.data.authorities.includes("ROLE_USER"), `HTTP ${ctx.status}, body=${JSON.stringify(ctx.data)}`);
 
   // 4. Tic-Tac-Toe room: create + join + fetch
   const tttCreate = await api("/api/v1/tictactoe/rooms", { method: "POST", token: tokenA, body: { gameRoomName: `smoke-ttt-${suffix}`, firstUserId: loginA.data.userId } });

@@ -81,7 +81,9 @@ public class JwtProvider {
 
   /**
    * Issues a token for the authenticated principal: subject = username, issued now, expiring after
-   * the configured lifetime, carrying the platform issuer and audience.
+   * the configured lifetime, carrying the platform issuer and audience and the principal's
+   * authorities as the {@code roles} claim (SEC-12). The claim is a snapshot at sign-in: a role
+   * change takes effect at the next sign-in, never mid-session.
    *
    * @param authentication the authentication whose principal carries the username
    * @return the signed platform JWT
@@ -90,6 +92,14 @@ public class JwtProvider {
 
     UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
 
+    // Only role authorities belong in the claim; Spring Security also
+    // adds internal markers such as FACTOR_PASSWORD.
+    java.util.List<String> roles =
+        authentication.getAuthorities().stream()
+            .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+            .filter(authority -> authority.startsWith("ROLE_"))
+            .toList();
+
     Date issuedAt = new Date();
     Date expiration = new Date(System.currentTimeMillis() + jwtExpiration);
 
@@ -97,6 +107,7 @@ public class JwtProvider {
         .subject(userPrincipal.getUsername())
         .issuer(ISSUER)
         .claim("aud", AUDIENCE)
+        .claim("roles", roles)
         .issuedAt(issuedAt)
         .expiration(expiration)
         .signWith(signingKey, Jwts.SIG.HS512)

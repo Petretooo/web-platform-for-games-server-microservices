@@ -3,8 +3,11 @@ package com.platform.tictactoe.multiplayer.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.platform.tictactoe.multiplayer.client.TicTacToeGameServiceClient;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -19,7 +22,8 @@ class TicTacToeGameServiceClientConfigTest {
   void testLoadBalancedBuilderAppliesBootCustomizations() {
 
     RestClient.Builder builder =
-        config.loadBalancedRestClientBuilder(new RestClientBuilderConfigurer());
+        config.loadBalancedRestClientBuilder(
+            new RestClientBuilderConfigurer(), Duration.ofSeconds(2), Duration.ofSeconds(5));
 
     assertThat(builder).isNotNull();
   }
@@ -31,5 +35,14 @@ class TicTacToeGameServiceClientConfigTest {
         config.ticTacToeGameServiceClient(RestClient.builder(), "test-secret");
 
     assertThat(client).isNotNull();
+  }
+
+  @Test
+  void testTimeoutRequestFactoryIsBounded() {
+    ClientHttpRequestFactory factory =
+        TicTacToeGameServiceClientConfig.timeoutRequestFactory(
+            Duration.ofSeconds(2), Duration.ofSeconds(5));
+
+    assertThat(factory).isInstanceOf(SimpleClientHttpRequestFactory.class);
   }
 }

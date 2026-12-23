@@ -66,7 +66,9 @@ public class UserServiceImpl implements UserService {
                 new IllegalStateException("Default role " + RoleEnum.ROLE_USER + " is not seeded"));
     user.setRoles(Set.of(defaultRole));
     try {
-      return userRepository.save(user);
+      // Flush inside the transaction: with @Transactional the plain save()
+      // would defer the unique-index violation to commit, past this catch.
+      return userRepository.saveAndFlush(user);
     } catch (org.springframework.dao.DataIntegrityViolationException exception) {
       // SEC-11: the unique indexes on username/email are the arbiter for
       // concurrent sign-ups; the loser gets a stable 409, not a 500.

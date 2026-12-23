@@ -217,19 +217,31 @@ class ChatServiceImplTest {
   void testGetLatestMessagesAddressesTheLastPage() {
 
     com.platform.chat.model.Message storedMessage = persistedMessage(TIMESTAMP);
-    Page<com.platform.chat.model.Message> storedPage =
-        new PageImpl<>(List.of(storedMessage), PageRequest.of(2, PAGE_SIZE), 61);
     when(messageRepository.countByRoomId(ROOM_ID)).thenReturn(61L);
-    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(storedPage);
+    // Page 3 holds the single last message; page 2 is full. The latest
+    // PAGE_SIZE messages span both pages (CHAT-04 top-up).
+    when(messageRepository.findAllByRoomId(any(), any()))
+        .thenAnswer(invocation -> {
+          org.springframework.data.domain.Pageable pageable = invocation.getArgument(1);
+          int pageNumber = pageable.getPageNumber();
+          List<com.platform.chat.model.Message> content =
+              pageNumber == 3
+                  ? List.of(storedMessage)
+                  : java.util.Collections.nCopies(PAGE_SIZE, storedMessage);
+          return new PageImpl<>(content, PageRequest.of(pageNumber, PAGE_SIZE), 61);
+        });
 
     List<Message> resultMessages = chatService.getLatestMessages(ROOM_ID, PAGE_SIZE);
 
     ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
         ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
-    verify(messageRepository).findAllByRoomId(any(), pageableCaptor.capture());
-    assertThat(pageableCaptor.getValue().getPageNumber()).isEqualTo(3);
+    verify(messageRepository, org.mockito.Mockito.atLeastOnce())
+        .findAllByRoomId(any(), pageableCaptor.capture());
+    assertThat(pageableCaptor.getAllValues())
+        .extracting(org.springframework.data.domain.Pageable::getPageNumber)
+        .containsExactly(3, 2);
 
-    assertThat(resultMessages).hasSize(SINGLE_MESSAGE_COUNT);
+    assertThat(resultMessages).hasSize(PAGE_SIZE);
   }
 
   @Test

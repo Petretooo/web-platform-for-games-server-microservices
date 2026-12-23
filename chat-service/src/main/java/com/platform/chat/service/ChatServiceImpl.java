@@ -5,6 +5,7 @@ import com.platform.chat.dto.MessageDiscussion;
 import com.platform.chat.repository.MessageRepository;
 import com.platform.chat.util.GameRoomStatus;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -94,8 +95,21 @@ public class ChatServiceImpl implements ChatService {
       return List.of();
     }
     int lastPage = (int) ((totalMessages - 1) / boundedSize);
-    Page<Message> latestPage = getMessagesPage(roomId, lastPage, boundedSize);
-    return latestPage.getContent();
+    List<Message> latest =
+        new ArrayList<>(getMessagesPage(roomId, lastPage, boundedSize).getContent());
+    // The last page may be short (total not a multiple of the page size);
+    // top it up from the tail of the previous page so callers always get
+    // the most recent `boundedSize` messages, not just the last page.
+    while (latest.size() < boundedSize && lastPage > 0) {
+      lastPage--;
+      List<Message> previousPage = getMessagesPage(roomId, lastPage, boundedSize).getContent();
+      if (previousPage.isEmpty()) {
+        break;
+      }
+      int needed = Math.min(boundedSize - latest.size(), previousPage.size());
+      latest.addAll(0, previousPage.subList(previousPage.size() - needed, previousPage.size()));
+    }
+    return latest;
   }
 
   /**

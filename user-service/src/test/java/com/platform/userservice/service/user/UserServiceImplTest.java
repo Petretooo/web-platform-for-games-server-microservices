@@ -56,12 +56,12 @@ class UserServiceImplTest {
     Role seededRole = new Role(DEFAULT_ROLE);
     when(roleRepository.findFirstByRole(DEFAULT_ROLE)).thenReturn(Optional.of(seededRole));
     User incomingUser = newUser(USERNAME);
-    when(userRepository.save(incomingUser)).thenReturn(incomingUser);
+    when(userRepository.saveAndFlush(incomingUser)).thenReturn(incomingUser);
 
     User createdUser = userService.createUser(incomingUser);
 
     ArgumentCaptor<User> savedUserCaptor = ArgumentCaptor.forClass(User.class);
-    verify(userRepository).save(savedUserCaptor.capture());
+    verify(userRepository).saveAndFlush(savedUserCaptor.capture());
 
     User savedUser = savedUserCaptor.getValue();
     Set<Role> assignedRoles = savedUser.getRoles();
@@ -82,7 +82,7 @@ class UserServiceImplTest {
     org.junit.jupiter.api.Assertions.assertThrows(
         IllegalStateException.class, () -> userService.createUser(incomingUser));
 
-    verify(userRepository, org.mockito.Mockito.never()).save(any());
+    verify(userRepository, org.mockito.Mockito.never()).saveAndFlush(any());
   }
 
   @Test
@@ -92,12 +92,12 @@ class UserServiceImplTest {
         .thenReturn(Optional.of(new Role(DEFAULT_ROLE)));
     User incomingUser = newUser(USERNAME);
     incomingUser.setUserId("client-chosen-id");
-    when(userRepository.save(incomingUser)).thenReturn(incomingUser);
+    when(userRepository.saveAndFlush(incomingUser)).thenReturn(incomingUser);
 
     userService.createUser(incomingUser);
 
     ArgumentCaptor<User> savedUserCaptor = ArgumentCaptor.forClass(User.class);
-    verify(userRepository).save(savedUserCaptor.capture());
+    verify(userRepository).saveAndFlush(savedUserCaptor.capture());
     assertThat(savedUserCaptor.getValue().getUserId()).isNull();
   }
 
@@ -110,7 +110,7 @@ class UserServiceImplTest {
     org.junit.jupiter.api.Assertions.assertThrows(
         IllegalArgumentException.class, () -> userService.createUser(incomingUser));
 
-    verify(userRepository, org.mockito.Mockito.never()).save(any());
+    verify(userRepository, org.mockito.Mockito.never()).saveAndFlush(any());
   }
 
   @Test

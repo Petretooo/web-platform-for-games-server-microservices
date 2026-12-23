@@ -21,4 +21,4 @@ public record SignUpForm(
     @NotBlank @Size(max = 20) String username,
     @NotBlank @Size(max = 50) @Email String email,
     Set<String> role,
-    @NotBlank @Size(min = 8, max = 100) String password) {}
+    @NotBlank @Size(min = 10, max = 100) String password) {}

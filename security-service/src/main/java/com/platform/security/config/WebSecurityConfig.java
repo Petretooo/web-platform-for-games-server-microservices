@@ -112,7 +112,8 @@ public class WebSecurityConfig {
   @Bean
   public PasswordEncoder passwordEncoder() {
 
-    PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    // SEC-11: cost 12 (default is 10) for new hashes.
+    PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(12);
     return passwordEncoder;
   }
 

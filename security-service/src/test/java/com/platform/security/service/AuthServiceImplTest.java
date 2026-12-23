@@ -162,6 +162,25 @@ class AuthServiceImplTest {
   }
 
   @Test
+  void testRegisterUserNormalizesUsernameAndEmail() {
+
+    when(userServiceClient.findByUsername(USERNAME)).thenReturn(null);
+    when(encoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
+
+    SignUpOutcome signUpOutcome =
+        authService.registerUser(
+            new SignUpForm(
+                "  " + USERNAME + " ", "  " + EMAIL.toUpperCase() + " ", Set.of(), PASSWORD));
+
+    assertThat(signUpOutcome).isEqualTo(SignUpOutcome.SUCCESS);
+
+    ArgumentCaptor<User> createdUser = ArgumentCaptor.forClass(User.class);
+    verify(userServiceClient).createUser(createdUser.capture());
+    assertThat(createdUser.getValue().getUsername()).isEqualTo(USERNAME);
+    assertThat(createdUser.getValue().getEmail()).isEqualTo(EMAIL);
+  }
+
+  @Test
   void testRegisterUserRefusesATakenUsernameWithoutCreating() {
 
     when(userServiceClient.findByUsername(USERNAME)).thenReturn(wireUser());

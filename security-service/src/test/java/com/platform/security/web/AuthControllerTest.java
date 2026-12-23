@@ -2,6 +2,7 @@ package com.platform.security.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -9,6 +10,7 @@ import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.dto.response.ResponseMessage;
+import com.platform.security.service.AuthRateLimiter;
 import com.platform.security.service.AuthService;
 import com.platform.security.service.SignUpOutcome;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -46,6 +49,8 @@ class AuthControllerTest {
 
   @Mock private AuthService authService;
 
+  @Mock private AuthRateLimiter rateLimiter;
+
   @InjectMocks private AuthController authController;
 
   @Test
@@ -56,9 +61,11 @@ class AuthControllerTest {
     JwtResponse jwtResponse =
         new JwtResponse(JWT, USER_ID, USERNAME, List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
+    when(rateLimiter.tryLogin(anyString())).thenReturn(true);
     when(authService.authenticateUser(loginRequest)).thenReturn(jwtResponse);
 
-    ResponseEntity<JwtResponse> entity = authController.issueToken(loginRequest);
+    ResponseEntity<JwtResponse> entity =
+        authController.issueToken(loginRequest, new MockHttpServletRequest());
 
     verify(authService).authenticateUser(loginRequest);
     assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -70,9 +77,11 @@ class AuthControllerTest {
 
     SignUpForm signUpForm = new SignUpForm(USERNAME, "petar@example.com", Set.of(), PASSWORD);
 
+    when(rateLimiter.trySignup(anyString())).thenReturn(true);
     when(authService.registerUser(signUpForm)).thenReturn(SignUpOutcome.SUCCESS);
 
-    ResponseEntity<ResponseMessage> entity = authController.registerUser(signUpForm);
+    ResponseEntity<ResponseMessage> entity =
+        authController.registerUser(signUpForm, new MockHttpServletRequest());
 
     verify(authService).registerUser(signUpForm);
     assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -87,10 +96,13 @@ class AuthControllerTest {
 
     SignUpForm signUpForm = new SignUpForm(USERNAME, "petar@example.com", Set.of(), PASSWORD);
 
+    when(rateLimiter.trySignup(anyString())).thenReturn(true);
     when(authService.registerUser(signUpForm)).thenReturn(SignUpOutcome.USERNAME_TAKEN);
 
     ResponseStatusException exception =
-        assertThrows(ResponseStatusException.class, () -> authController.registerUser(signUpForm));
+        assertThrows(
+            ResponseStatusException.class,
+            () -> authController.registerUser(signUpForm, new MockHttpServletRequest()));
 
     verify(authService).registerUser(signUpForm);
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);

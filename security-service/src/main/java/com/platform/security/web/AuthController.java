@@ -4,11 +4,13 @@ import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
 import com.platform.security.dto.response.JwtResponse;
 import com.platform.security.dto.response.ResponseMessage;
+import com.platform.security.service.AuthRateLimiter;
 import com.platform.security.service.AuthService;
 import com.platform.security.service.SignUpOutcome;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,12 +50,19 @@ public class AuthController {
   private final AuthService authService;
 
   /**
+   * The per-IP rate limiter throttling sign-in and sign-up attempts (SEC-11).
+   */
+  private final AuthRateLimiter rateLimiter;
+
+  /**
    * Constructs the controller over the authentication service.
    *
    * @param authService the service authenticating, registering and reading the context
+   * @param rateLimiter the per-IP rate limiter for the credential endpoints
    */
-  public AuthController(AuthService authService) {
+  public AuthController(AuthService authService, AuthRateLimiter rateLimiter) {
     this.authService = authService;
+    this.rateLimiter = rateLimiter;
   }
 
   /**
@@ -66,8 +75,13 @@ public class AuthController {
   @Operation(summary = "Issues a platform JWT for the login form (sign-in)")
   @SecurityRequirements
   @PostMapping("/tokens")
-  public ResponseEntity<JwtResponse> issueToken(@Valid @RequestBody LoginForm loginRequest) {
+  public ResponseEntity<JwtResponse> issueToken(
+      @Valid @RequestBody LoginForm loginRequest, HttpServletRequest request) {
 
+    if (!rateLimiter.tryLogin(request.getRemoteAddr())) {
+      throw new ResponseStatusException(
+          HttpStatus.TOO_MANY_REQUESTS, "Too many sign-in attempts. Try again later.");
+    }
     JwtResponse jwtResponse = authService.authenticateUser(loginRequest);
     return ResponseEntity.ok(jwtResponse);
   }
@@ -87,8 +101,12 @@ public class AuthController {
   @SecurityRequirements
   @PostMapping("/registrations")
   public ResponseEntity<ResponseMessage> registerUser(
-      @Valid @RequestBody SignUpForm signUpRequest) {
+      @Valid @RequestBody SignUpForm signUpRequest, HttpServletRequest request) {
 
+    if (!rateLimiter.trySignup(request.getRemoteAddr())) {
+      throw new ResponseStatusException(
+          HttpStatus.TOO_MANY_REQUESTS, "Too many sign-up attempts. Try again later.");
+    }
     SignUpOutcome signUpOutcome = authService.registerUser(signUpRequest);
 
     boolean usernameTaken = signUpOutcome == SignUpOutcome.USERNAME_TAKEN;

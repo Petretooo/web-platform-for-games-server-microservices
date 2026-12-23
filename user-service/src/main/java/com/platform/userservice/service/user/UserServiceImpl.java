@@ -65,7 +65,14 @@ public class UserServiceImpl implements UserService {
             .orElseThrow(() ->
                 new IllegalStateException("Default role " + RoleEnum.ROLE_USER + " is not seeded"));
     user.setRoles(Set.of(defaultRole));
-    return userRepository.save(user);
+    try {
+      return userRepository.save(user);
+    } catch (org.springframework.dao.DataIntegrityViolationException exception) {
+      // SEC-11: the unique indexes on username/email are the arbiter for
+      // concurrent sign-ups; the loser gets a stable 409, not a 500.
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.CONFLICT, "Username or email is already taken");
+    }
   }
 
   /**

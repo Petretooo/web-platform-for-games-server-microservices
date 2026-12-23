@@ -83,18 +83,20 @@ public class AuthServiceImpl implements AuthService {
   @Override
   public SignUpOutcome registerUser(SignUpForm signUpRequest) {
 
-    User existingUser = lookupUser(signUpRequest.username());
+    // SEC-11: deliberate normalization - usernames are trimmed and stay
+    // case-sensitive; emails are trimmed and lower-cased so the same
+    // mailbox cannot be registered twice under different casing.
+    String username = signUpRequest.username().trim();
+    String email = signUpRequest.email().trim().toLowerCase(java.util.Locale.ROOT);
+
+    User existingUser = lookupUser(username);
 
     boolean usernameFree = existingUser == null;
     if (!usernameFree) {
       return SignUpOutcome.USERNAME_TAKEN;
     }
 
-    User newUser =
-        new User(
-            signUpRequest.username(),
-            signUpRequest.email(),
-            encoder.encode(signUpRequest.password()));
+    User newUser = new User(username, email, encoder.encode(signUpRequest.password()));
 
     Set<Role> roles = new HashSet<>();
     Role defaultRole = new Role(RoleEnum.ROLE_USER);
@@ -161,10 +163,12 @@ public class AuthServiceImpl implements AuthService {
     try {
       userServiceClient.createUser(newUser);
     } catch (org.springframework.web.client.HttpStatusCodeException exception) {
-      // A duplicate email racing the username lookup is a conflict, not an outage.
+      // A duplicate username/email racing the lookup is a conflict, not an
+      // outage. The message does not say which field collided (SEC-11:
+      // no enumeration of registered identifiers).
       if (exception.getStatusCode() == org.springframework.http.HttpStatus.CONFLICT) {
         throw new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.CONFLICT, "Email is already taken!");
+            org.springframework.http.HttpStatus.CONFLICT, "Username or email is already taken!");
       }
       throw new UserServiceException(exception.getMessage());
     } catch (RestClientException exception) {

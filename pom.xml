@@ -40,6 +40,9 @@
 		     against real containerized databases/broker (QA-03) and skip
 		     gracefully when Docker is unavailable. -->
 		<testcontainers.version>1.21.4</testcontainers.version>
+		<!-- Pact 4.7.7: consumer-driven contract testing (QA-04). No BOM is
+		     published; modules pin the consumer/provider artifacts directly. -->
+		<pact.version>4.7.7</pact.version>
 	</properties>
 
 	<dependencyManagement>

@@ -1,0 +1,421 @@
+{
+  "consumer": {
+    "name": "security-service"
+  },
+  "interactions": [
+    {
+      "description": "a public request for alice by username",
+      "key": "a1e68c33",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a user alice exists"
+        }
+      ],
+      "request": {
+        "headers": {
+          "X-Internal-Service": [
+            "test-internal-secret"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/v1/users/by-username/alice"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "email": "alice@example.com",
+            "roles": [
+              {
+                "role": "ROLE_USER",
+                "roleId": "role-1"
+              }
+            ],
+            "userId": "user-123",
+            "username": "alice"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].role": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].roleId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.userId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.username": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for alice's credentials by username",
+      "key": "35d398de",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a user alice exists"
+        }
+      ],
+      "request": {
+        "headers": {
+          "X-Internal-Service": [
+            "test-internal-secret"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/v1/internal/users/by-username/alice"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "email": "alice@example.com",
+            "password": "$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUV",
+            "roles": [
+              {
+                "permissions": [
+                  {
+                    "permission": "READ",
+                    "permissionId": "perm-1"
+                  }
+                ],
+                "role": "ROLE_USER",
+                "roleId": "role-1"
+              }
+            ],
+            "userId": "user-123",
+            "username": "alice"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.password": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].permissions[0].permission": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].permissions[0].permissionId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].role": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].roleId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.userId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.username": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to create user bob",
+      "key": "fff33978",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no user bob exists"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "email": "bob@example.com",
+            "password": "$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUV",
+            "rank": null,
+            "roles": [
+
+            ],
+            "userId": null,
+            "userStats": null,
+            "username": "bob"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "X-Internal-Service": [
+            "test-internal-secret"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/v1/users"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "email": "bob@example.com",
+            "roles": [
+              {
+                "role": "ROLE_USER",
+                "roleId": "role-1"
+              }
+            ],
+            "userId": "user-456",
+            "username": "bob"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].role": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.roles[0].roleId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.userId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.username": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for nobody's credentials by username",
+      "key": "498fe388",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no user nobody exists"
+        }
+      ],
+      "request": {
+        "headers": {
+          "X-Internal-Service": [
+            "test-internal-secret"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/v1/internal/users/by-username/nobody"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "detail": "User not found: nobody",
+            "instance": "/api/v1/internal/users/by-username/nobody",
+            "requestId": "req-1",
+            "status": 404,
+            "title": "Not Found",
+            "type": "/errors/not-found"
+          },
+          "contentType": "application/problem+json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/problem+json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.detail": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.instance": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.requestId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.title": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 404
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "user-service"
+  }
+}

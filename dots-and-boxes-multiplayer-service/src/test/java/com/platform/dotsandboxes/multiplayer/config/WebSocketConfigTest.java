@@ -41,7 +41,9 @@ class WebSocketConfigTest {
 
   @BeforeEach
   void setUp() {
-    webSocketConfig = new WebSocketConfig(tokenValidator, mock(ObjectProvider.class));
+    webSocketConfig =
+        new WebSocketConfig(
+            tokenValidator, mock(ObjectProvider.class), new String[] {"http://localhost:3000"});
   }
 
   @Test
@@ -49,11 +51,13 @@ class WebSocketConfigTest {
 
     when(stompEndpointRegistry.addEndpoint(STOMP_ENDPOINT))
         .thenReturn(stompWebSocketEndpointRegistration);
-    when(stompWebSocketEndpointRegistration.setAllowedOriginPatterns("*"))
+    when(stompWebSocketEndpointRegistration.setAllowedOriginPatterns(
+            new String[] {"http://localhost:3000"}))
         .thenReturn(stompWebSocketEndpointRegistration);
 
     webSocketConfig.registerStompEndpoints(stompEndpointRegistry);
-    verify(stompWebSocketEndpointRegistration).setAllowedOriginPatterns("*");
+    verify(stompWebSocketEndpointRegistration)
+        .setAllowedOriginPatterns(new String[] {"http://localhost:3000"});
     verify(stompWebSocketEndpointRegistration).withSockJS();
   }
 

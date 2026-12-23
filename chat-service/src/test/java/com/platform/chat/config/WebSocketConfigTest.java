@@ -24,8 +24,6 @@ class WebSocketConfigTest {
 
   private static final String CHAT_ENDPOINT = "/chat-ws";
 
-  private static final String ALLOWED_ORIGIN_PATTERN = "*";
-
   private static final String APPLICATION_DESTINATION_PREFIX = "/app";
 
   private static final String CHATROOM_BROKER_DESTINATION = "/chatroom";
@@ -44,7 +42,9 @@ class WebSocketConfigTest {
 
   @BeforeEach
   void setUp() {
-    webSocketConfig = new WebSocketConfig(tokenValidator, mock(ObjectProvider.class));
+    webSocketConfig =
+        new WebSocketConfig(
+            tokenValidator, mock(ObjectProvider.class), new String[] {"http://localhost:3000"});
   }
 
   @Test
@@ -54,7 +54,7 @@ class WebSocketConfigTest {
     StompWebSocketEndpointRegistration endpointRegistration =
         mock(StompWebSocketEndpointRegistration.class);
     when(endpointRegistry.addEndpoint(CHAT_ENDPOINT)).thenReturn(endpointRegistration);
-    when(endpointRegistration.setAllowedOriginPatterns(ALLOWED_ORIGIN_PATTERN))
+    when(endpointRegistration.setAllowedOriginPatterns(new String[] {"http://localhost:3000"}))
         .thenReturn(endpointRegistration);
 
     webSocketConfig.registerStompEndpoints(endpointRegistry);

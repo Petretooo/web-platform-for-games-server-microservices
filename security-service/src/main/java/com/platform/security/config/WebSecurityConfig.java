@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
  * The security wiring of the platform: the JWT filter authenticates requests carrying a platform
@@ -68,19 +69,27 @@ public class WebSecurityConfig {
   private final UserDetailsService userDetailsService;
 
   /**
+   * The explicit CORS configuration for the auth surface.
+   */
+  private final CorsConfigurationSource corsConfigurationSource;
+
+  /**
    * Constructs the security wiring over its collaborators.
    *
    * @param unauthorizedHandler the entry point answering unauthenticated requests
    * @param jwtProvider the provider validating the platform JWTs
    * @param userDetailsService the service loading the user behind a validated token
+   * @param corsConfigurationSource the explicit CORS configuration for the auth surface
    */
   public WebSecurityConfig(
       JwtAuthEntryPoint unauthorizedHandler,
       JwtProvider jwtProvider,
-      UserDetailsService userDetailsService) {
+      UserDetailsService userDetailsService,
+      CorsConfigurationSource corsConfigurationSource) {
     this.unauthorizedHandler = unauthorizedHandler;
     this.jwtProvider = jwtProvider;
     this.userDetailsService = userDetailsService;
+    this.corsConfigurationSource = corsConfigurationSource;
   }
 
   /**
@@ -123,10 +132,10 @@ public class WebSecurityConfig {
   }
 
   /**
-   * Builds the filter chain: CORS and CSRF off, the public endpoints open, every other request
-   * authenticated, and the JWT filter running before the username/password filter. Stateless
-   * (SEC-08): no HttpSession is ever created - the Bearer token is the only credential, matching
-   * the gateway and every other service.
+   * Builds the filter chain: explicit CORS, CSRF off, the public endpoints open, every other
+   * request authenticated, and the JWT filter running before the username/password filter.
+   * Stateless (SEC-08): no HttpSession is ever created - the Bearer token is the only credential,
+   * matching the gateway and every other service.
    *
    * @param http the security configuration of the application
    * @return the filter chain applied to every request
@@ -135,7 +144,7 @@ public class WebSecurityConfig {
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
-    http.cors(cors -> {})
+    http.cors(cors -> cors.configurationSource(corsConfigurationSource))
         .csrf(csrf -> csrf.disable())
         .authorizeHttpRequests(auth ->
             auth.requestMatchers(PUBLIC_URL_PATTERNS).permitAll().anyRequest().authenticated())

@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,17 +25,10 @@ import org.springframework.web.server.ResponseStatusException;
  * stay thin — the authentication service performs the authentication, the registration and the
  * context lookup.
  */
-@CrossOrigin(origins = "*", maxAge = AuthController.CROSS_ORIGIN_MAX_AGE_SECONDS)
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "Authentication", description = "Sign-in, sign-up and current identity")
 public class AuthController {
-
-  /**
-   * The CORS preflight cache duration in seconds for the auth endpoints. Wire contract: the browser
-   * clients cache the preflight for this long; must not change.
-   */
-  static final long CROSS_ORIGIN_MAX_AGE_SECONDS = 3600L;
 
   /**
    * The message template reporting a successful registration; the username fills the placeholder.

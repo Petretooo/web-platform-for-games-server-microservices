@@ -1,0 +1,12 @@
+# Production profile (SEC-10): no default origin - PLATFORM_ALLOWED_ORIGINS
+# must be set explicitly or startup fails. HTTPS/WSS termination is the
+# reverse proxy's job (INF-04); the gateway adds HSTS once TLS is on.
+platform:
+  app:
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
+
+spring:
+  cloud:
+    gateway:
+      default-filters:
+        - AddResponseHeader=Strict-Transport-Security, max-age=31536000; includeSubDomains

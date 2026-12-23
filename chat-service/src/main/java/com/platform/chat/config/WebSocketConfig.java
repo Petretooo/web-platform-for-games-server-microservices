@@ -4,6 +4,7 @@ import com.platform.common.security.JwtTokenValidator;
 import com.platform.common.security.RoomMembershipChecker;
 import com.platform.common.security.StompChannelInterceptor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -23,11 +24,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    * STOMP endpoint clients open their WebSocket connection on.
    */
   static final String CHAT_ENDPOINT = "/chat-ws";
-
-  /**
-   * Origin pattern the chat endpoint accepts; the JWT handshake check is the real gate.
-   */
-  static final String ALLOWED_ORIGIN_PATTERN = "*";
 
   /**
    * Prefix of the destinations clients send chat messages to.
@@ -51,6 +47,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   private final ObjectProvider<RoomMembershipChecker> membershipCheckerProvider;
 
   /**
+   * Browser origins allowed to open this endpoint (SEC-10), from
+   * {@code platform.app.allowed-origins}; never a wildcard.
+   */
+  private final String[] allowedOrigins;
+
+  /**
    * Constructs the WebSocket configuration over the shared JWT validator.
    *
    * @param tokenValidator validates the Bearer token on STOMP CONNECT frames
@@ -58,8 +60,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    */
   public WebSocketConfig(
       JwtTokenValidator tokenValidator,
-      ObjectProvider<RoomMembershipChecker> membershipCheckerProvider) {
+      ObjectProvider<RoomMembershipChecker> membershipCheckerProvider,
+      @Value("${platform.app.allowed-origins:http://localhost:3000}") String[] allowedOrigins) {
     this.tokenValidator = tokenValidator;
+    this.allowedOrigins = allowedOrigins;
     this.membershipCheckerProvider = membershipCheckerProvider;
   }
 
@@ -72,10 +76,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   @Override
   public void registerStompEndpoints(StompEndpointRegistry registry) {
 
-    registry
-        .addEndpoint(CHAT_ENDPOINT)
-        .setAllowedOriginPatterns(ALLOWED_ORIGIN_PATTERN)
-        .withSockJS();
+    registry.addEndpoint(CHAT_ENDPOINT).setAllowedOriginPatterns(allowedOrigins).withSockJS();
   }
 
   /**

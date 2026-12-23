@@ -9,10 +9,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cloud.gateway.config.GlobalCorsProperties;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.web.cors.CorsConfiguration;
 
 /**
  * Tests for {@link GatewayConfig}: the route table must declare every platform route with the
@@ -81,6 +83,24 @@ public class GatewayConfigTest {
   @Autowired private GatewayConfig gatewayConfig;
 
   @Autowired private RouteLocatorBuilder routeLocatorBuilder;
+
+  @Autowired private GlobalCorsProperties corsProperties;
+
+  @Test
+  void testGlobalCorsRestrictsOriginsAndDisallowsCredentials() {
+
+    // SEC-10: explicit origins only (no wildcard), stateless Bearer auth.
+    assertThat(corsProperties.getCorsConfigurations()).hasSize(1);
+    CorsConfiguration config =
+        corsProperties.getCorsConfigurations().values().stream().findFirst().orElseThrow();
+    assertThat(config).isNotNull();
+    assertThat(config.getAllowedOrigins()).containsExactly("http://localhost:3000");
+    assertThat(config.getAllowedOrigins()).doesNotContain("*");
+    assertThat(config.getAllowedMethods()).containsExactly("GET", "POST", "DELETE", "OPTIONS");
+    assertThat(config.getAllowedHeaders()).containsExactly("Authorization", "Content-Type");
+    assertThat(config.getAllowCredentials()).isFalse();
+    assertThat(config.getMaxAge()).isEqualTo(3600L);
+  }
 
   @Test
   void testRouteTableDeclaresEveryPlatformRouteExactlyOnce() {

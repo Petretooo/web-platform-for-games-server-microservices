@@ -26,11 +26,27 @@ spring:
           # AuthenticationFilter and would expose every service unfiltered.
           enabled: false
           lower-case-service-id: true
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                # SEC-10: explicit origins only (no wildcard), stateless Bearer
+                # auth so credentials are never allowed.
+                allowed-origins: ${platform.app.allowed-origins}
+                allowed-methods: GET, POST, DELETE, OPTIONS
+                allowed-headers: Authorization, Content-Type
+                allow-credentials: false
+                max-age: 3600
 
 platform:
   app:
     # SEC-05: production enables the fail-closed secret guard; local is the default.
     env: ${APP_ENV:local}
+    # SEC-10: explicit browser origins allowed to call this service
+    # (comma-separated). Local default is the Vite dev origin; production
+    # sets PLATFORM_ALLOWED_ORIGINS and has no default (fail closed).
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
     # Signing secret shared with security-service (it issues the tokens this gateway validates).
     # Override with the JWT_SECRET environment variable in any real deployment.
     jwtSecret: ${JWT_SECRET}

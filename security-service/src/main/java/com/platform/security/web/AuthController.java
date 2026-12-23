@@ -9,8 +9,6 @@ import com.platform.security.service.SignUpOutcome;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,22 +65,18 @@ public class AuthController {
   }
 
   /**
-   * Issues a platform JWT for the login form (sign-in).
+   * Issues a platform JWT for the login form (sign-in). Stateless (SEC-08): the response carries
+   * the token and nothing else - no session cookie is set.
    *
    * @param loginRequest the username and password pair sent by the client
-   * @param request the current HTTP request, used to locate the session
-   * @param response the current HTTP response, used to write the session cookie
    * @return the 200 response carrying the JWT response
    */
   @Operation(summary = "Issues a platform JWT for the login form (sign-in)")
   @SecurityRequirements
   @PostMapping("/tokens")
-  public ResponseEntity<JwtResponse> issueToken(
-      @Valid @RequestBody LoginForm loginRequest,
-      HttpServletRequest request,
-      HttpServletResponse response) {
+  public ResponseEntity<JwtResponse> issueToken(@Valid @RequestBody LoginForm loginRequest) {
 
-    JwtResponse jwtResponse = authService.authenticateUser(loginRequest, request, response);
+    JwtResponse jwtResponse = authService.authenticateUser(loginRequest);
     return ResponseEntity.ok(jwtResponse);
   }
 

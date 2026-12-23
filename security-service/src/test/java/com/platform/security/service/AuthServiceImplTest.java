@@ -4,13 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.platform.security.client.UserServiceClient;
-import com.platform.security.config.SessionSecurityContextRepository;
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
 import com.platform.security.dto.response.JwtResponse;
@@ -29,8 +27,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -72,8 +68,6 @@ class AuthServiceImplTest {
   @Mock private PasswordEncoder encoder;
 
   @Mock private JwtProvider jwtProvider;
-
-  @Mock private SessionSecurityContextRepository securityContextRepository;
 
   @InjectMocks private AuthServiceImpl authService;
 
@@ -118,10 +112,7 @@ class AuthServiceImplTest {
     when(jwtProvider.generateJwtToken(authentication)).thenReturn(JWT);
     when(userServiceClient.findInternalByUsername(USERNAME)).thenReturn(wireUser());
 
-    MockHttpServletRequest request = new MockHttpServletRequest();
-    MockHttpServletResponse response = new MockHttpServletResponse();
-
-    JwtResponse jwtResponse = authService.authenticateUser(loginForm(), request, response);
+    JwtResponse jwtResponse = authService.authenticateUser(loginForm());
 
     assertThat(jwtResponse.accessToken()).isEqualTo(JWT);
     assertThat(jwtResponse.userId()).isEqualTo(USER_ID);
@@ -130,7 +121,6 @@ class AuthServiceImplTest {
         .containsExactly(ROLE_NAME);
 
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(authentication);
-    verify(securityContextRepository).saveContext(any(), eq(request), eq(response));
   }
 
   @Test
@@ -146,10 +136,7 @@ class AuthServiceImplTest {
     when(userServiceClient.findInternalByUsername(anyString()))
         .thenThrow(new RestClientException(CONNECTION_FAILURE));
 
-    MockHttpServletRequest request = new MockHttpServletRequest();
-    MockHttpServletResponse response = new MockHttpServletResponse();
-
-    assertThatThrownBy(() -> authService.authenticateUser(loginForm(), request, response))
+    assertThatThrownBy(() -> authService.authenticateUser(loginForm()))
         .isInstanceOf(UserServiceException.class)
         .hasMessageContaining(CONNECTION_FAILURE);
   }

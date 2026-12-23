@@ -1,7 +1,6 @@
 package com.platform.security.service;
 
 import com.platform.security.client.UserServiceClient;
-import com.platform.security.config.SessionSecurityContextRepository;
 import com.platform.security.dto.request.LoginForm;
 import com.platform.security.dto.request.SignUpForm;
 import com.platform.security.dto.response.JwtResponse;
@@ -10,8 +9,6 @@ import com.platform.security.model.User;
 import com.platform.security.service.jwt.JwtProvider;
 import com.platform.security.util.RoleEnum;
 import com.platform.security.util.UserServiceException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +25,8 @@ import org.springframework.web.client.RestClientException;
 /**
  * The authentication and registration operations over the user service: sign-in authenticates
  * against the local user details service and issues the platform JWT, sign-up creates the user
- * through the user service, and the current identity is read from the security context.
+ * through the user service, and the current identity is read from the security context. Stateless
+ * (SEC-08): sign-in never writes a session - the JWT is the only credential.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,16 +53,10 @@ public class AuthServiceImpl implements AuthService {
   private final JwtProvider jwtProvider;
 
   /**
-   * The repository persisting the security context into the session.
-   */
-  private final SessionSecurityContextRepository securityContextRepository;
-
-  /**
    * {@inheritDoc}
    */
   @Override
-  public JwtResponse authenticateUser(
-      LoginForm loginRequest, HttpServletRequest request, HttpServletResponse response) {
+  public JwtResponse authenticateUser(LoginForm loginRequest) {
 
     Authentication authentication =
         authenticationManager.authenticate(
@@ -73,8 +65,6 @@ public class AuthServiceImpl implements AuthService {
 
     SecurityContext context = SecurityContextHolder.getContext();
     context.setAuthentication(authentication);
-
-    securityContextRepository.saveContext(context, request, response);
 
     String jwt = jwtProvider.generateJwtToken(authentication);
     UserDetails userDetails = (UserDetails) authentication.getPrincipal();

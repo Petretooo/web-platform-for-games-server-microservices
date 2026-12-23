@@ -20,8 +20,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -58,14 +56,11 @@ class AuthControllerTest {
     JwtResponse jwtResponse =
         new JwtResponse(JWT, USER_ID, USERNAME, List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
-    MockHttpServletRequest request = new MockHttpServletRequest();
-    MockHttpServletResponse response = new MockHttpServletResponse();
+    when(authService.authenticateUser(loginRequest)).thenReturn(jwtResponse);
 
-    when(authService.authenticateUser(loginRequest, request, response)).thenReturn(jwtResponse);
+    ResponseEntity<JwtResponse> entity = authController.issueToken(loginRequest);
 
-    ResponseEntity<JwtResponse> entity = authController.issueToken(loginRequest, request, response);
-
-    verify(authService).authenticateUser(loginRequest, request, response);
+    verify(authService).authenticateUser(loginRequest);
     assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(entity.getBody()).isSameAs(jwtResponse);
   }

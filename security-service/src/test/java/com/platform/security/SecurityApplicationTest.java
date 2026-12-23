@@ -51,8 +51,7 @@ class SecurityApplicationTest {
       "userServiceClientConfig",
       "jwtProvider",
       "jwtAuthEntryPoint",
-      "userDetailsServiceImpl",
-      "sessionSecurityContextRepository"
+      "userDetailsServiceImpl"
     };
 
     for (String beanName : expectedBeanNames) {

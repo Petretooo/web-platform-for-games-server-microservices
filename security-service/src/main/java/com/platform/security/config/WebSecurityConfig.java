@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,11 +58,6 @@ public class WebSecurityConfig {
   private final JwtAuthEntryPoint unauthorizedHandler;
 
   /**
-   * The repository persisting the security context into the session.
-   */
-  private final SessionSecurityContextRepository securityContextRepository;
-
-  /**
    * The provider validating the platform JWTs carried by the requests.
    */
   private final JwtProvider jwtProvider;
@@ -75,17 +71,14 @@ public class WebSecurityConfig {
    * Constructs the security wiring over its collaborators.
    *
    * @param unauthorizedHandler the entry point answering unauthenticated requests
-   * @param securityContextRepository the repository persisting contexts into sessions
    * @param jwtProvider the provider validating the platform JWTs
    * @param userDetailsService the service loading the user behind a validated token
    */
   public WebSecurityConfig(
       JwtAuthEntryPoint unauthorizedHandler,
-      SessionSecurityContextRepository securityContextRepository,
       JwtProvider jwtProvider,
       UserDetailsService userDetailsService) {
     this.unauthorizedHandler = unauthorizedHandler;
-    this.securityContextRepository = securityContextRepository;
     this.jwtProvider = jwtProvider;
     this.userDetailsService = userDetailsService;
   }
@@ -131,8 +124,9 @@ public class WebSecurityConfig {
 
   /**
    * Builds the filter chain: CORS and CSRF off, the public endpoints open, every other request
-   * authenticated, the session repository persisting the context and the JWT filter running before
-   * the username/password filter.
+   * authenticated, and the JWT filter running before the username/password filter. Stateless
+   * (SEC-08): no HttpSession is ever created - the Bearer token is the only credential, matching
+   * the gateway and every other service.
    *
    * @param http the security configuration of the application
    * @return the filter chain applied to every request
@@ -146,7 +140,7 @@ public class WebSecurityConfig {
         .authorizeHttpRequests(auth ->
             auth.requestMatchers(PUBLIC_URL_PATTERNS).permitAll().anyRequest().authenticated())
         .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
-        .securityContext(sc -> sc.securityContextRepository(securityContextRepository));
+        .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
     JwtAuthTokenFilter jwtAuthTokenFilter = authenticationJwtTokenFilter();
     http.addFilterBefore(jwtAuthTokenFilter, UsernamePasswordAuthenticationFilter.class);

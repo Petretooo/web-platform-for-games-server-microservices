@@ -1,7 +1,8 @@
 package com.platform.chat.repository;
 
 import com.platform.chat.model.Message;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 /**
@@ -10,13 +11,23 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 public interface MessageRepository extends MongoRepository<Message, String> {
 
   /**
-   * Returns the persisted messages of the room, oldest first, for deterministic history
-   * catch-up.
+   * Returns one page of the room's persisted messages. Callers sort by timestamp ascending with
+   * the document id as the deterministic tie-break (CHAT-04): messages sharing a timestamp keep
+   * their insertion order, since MongoDB ObjectIds are time-ordered.
    *
    * @param roomId id of the game room
-   * @return the room's messages ordered by timestamp ascending
+   * @param pageable the page request, carrying the timestamp/id sort
+   * @return the requested page of the room's messages
    */
-  List<Message> findAllByRoomIdOrderByTimestampAsc(String roomId);
+  Page<Message> findAllByRoomId(String roomId, Pageable pageable);
+
+  /**
+   * Counts the persisted messages of the room, so callers can address the last page.
+   *
+   * @param roomId id of the game room
+   * @return the number of persisted messages of the room
+   */
+  long countByRoomId(String roomId);
 
   /**
    * Deletes the persisted history of the room. Explicit room-closure / retention cleanup only;

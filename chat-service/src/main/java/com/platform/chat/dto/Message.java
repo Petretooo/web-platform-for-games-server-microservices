@@ -6,11 +6,19 @@ import lombok.Setter;
 
 /**
  * A chat message as it travels between client and server: the sender and receiver usernames, the
- * message text, the send time as a string, and the chat room status event it carries.
+ * message text, the send time as a string, and the chat room status event it carries. The
+ * {@code id} is the persisted MongoDB document id (CHAT-04): it gives every message a stable
+ * identity for ordering, pagination and client-side de-duplication, and is null on messages the
+ * client has not sent yet.
  */
 @Getter
 @Setter
 public class Message {
+
+  /**
+   * Persisted MongoDB document id; null for messages the client has not sent yet.
+   */
+  private String id;
 
   /**
    * Username of the client that sent the message.

@@ -1,6 +1,7 @@
 package com.platform.chat.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -17,10 +18,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 /**
  * Unit tests for {@link ChatServiceImpl}: the status-event dispatch, the persisted-history
- * operations and the entity-to-dto mapping, all against a mocked repository.
+ * operations (paged, oldest first, id tie-break — CHAT-04) and the entity-to-dto mapping, all
+ * against a mocked repository.
  */
 @ExtendWith(MockitoExtension.class)
 class ChatServiceImplTest {
@@ -33,6 +39,8 @@ class ChatServiceImplTest {
 
   private static final String ROOM_ID = "roomId";
 
+  private static final String MESSAGE_ID = "64b64c2f9f1b2a3c4d5e6f70";
+
   private static final Instant TIMESTAMP = Instant.parse("2026-01-01T00:00:00Z");
 
   private static final String TIMESTAMP_STRING = "2026-01-01T00:00:00Z";
@@ -43,6 +51,10 @@ class ChatServiceImplTest {
 
   private static final int FIRST_MESSAGE_INDEX = 0;
 
+  private static final int FIRST_PAGE = 0;
+
+  private static final int PAGE_SIZE = 20;
+
   @Mock private MessageRepository messageRepository;
 
   @InjectMocks private ChatServiceImpl chatService;
@@ -50,6 +62,7 @@ class ChatServiceImplTest {
   @Test
   void testHandleChatMessagePersistsAndReturnsTheNewMessage() {
 
+    stubSaveReturnsThePersistedEntity();
     Message incomingMessage = incomingMessage(GameRoomStatus.MESSAGE);
 
     MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, incomingMessage);
@@ -75,11 +88,13 @@ class ChatServiceImplTest {
   }
 
   @Test
-  void testHandleChatMessageJoinReturnsTheRoomHistory() {
+  void testHandleChatMessageJoinReturnsTheLatestBoundedHistoryPage() {
 
     com.platform.chat.model.Message storedMessage = persistedMessage(TIMESTAMP);
-    List<com.platform.chat.model.Message> storedMessages = List.of(storedMessage);
-    when(messageRepository.findAllByRoomIdOrderByTimestampAsc(ROOM_ID)).thenReturn(storedMessages);
+    Page<com.platform.chat.model.Message> storedPage =
+        new PageImpl<>(List.of(storedMessage), PageRequest.of(FIRST_PAGE, PAGE_SIZE), 1);
+    when(messageRepository.countByRoomId(ROOM_ID)).thenReturn(1L);
+    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(storedPage);
 
     Message incomingMessage = incomingMessage(GameRoomStatus.JOIN);
 
@@ -94,6 +109,19 @@ class ChatServiceImplTest {
 
     Message historyMessage = discussionMessages.get(FIRST_MESSAGE_INDEX);
     assertThat(historyMessage.getDate()).isEqualTo(TIMESTAMP_STRING);
+    assertThat(historyMessage.getId()).isEqualTo(MESSAGE_ID);
+  }
+
+  @Test
+  void testHandleChatMessageJoinWithEmptyHistoryBroadcastsNoMessages() {
+
+    when(messageRepository.countByRoomId(ROOM_ID)).thenReturn(0L);
+
+    MessageDiscussion discussion =
+        chatService.handleMessage(ROOM_ID, incomingMessage(GameRoomStatus.JOIN));
+
+    assertThat(discussion.getStatus()).isEqualTo(GameRoomStatus.JOIN);
+    assertThat(discussion.getMessages()).isEmpty();
   }
 
   @Test
@@ -126,16 +154,23 @@ class ChatServiceImplTest {
   }
 
   @Test
-  void testGetMessagesByGameRoomReturnsHistoryOldestFirst() {
+  void testGetMessagesPageReturnsHistoryOldestFirstWithIdTieBreak() {
 
     com.platform.chat.model.Message storedMessage = persistedMessage(TIMESTAMP);
-    List<com.platform.chat.model.Message> storedMessages = List.of(storedMessage);
-    when(messageRepository.findAllByRoomIdOrderByTimestampAsc(ROOM_ID)).thenReturn(storedMessages);
+    Page<com.platform.chat.model.Message> storedPage =
+        new PageImpl<>(List.of(storedMessage), PageRequest.of(FIRST_PAGE, PAGE_SIZE), 1);
+    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(storedPage);
 
-    List<Message> resultMessages = chatService.getMessagesByRoomId(ROOM_ID);
+    Page<Message> resultPage = chatService.getMessagesPage(ROOM_ID, FIRST_PAGE, PAGE_SIZE);
 
-    verify(messageRepository).findAllByRoomIdOrderByTimestampAsc(ROOM_ID);
+    ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
+        ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+    verify(messageRepository).findAllByRoomId(any(), pageableCaptor.capture());
+    Sort sort = pageableCaptor.getValue().getSort();
+    assertThat(sort.getOrderFor("timestamp")).isNotNull();
+    assertThat(sort.getOrderFor("id")).isNotNull();
 
+    List<Message> resultMessages = resultPage.getContent();
     int messageCount = resultMessages.size();
     assertThat(messageCount).isEqualTo(SINGLE_MESSAGE_COUNT);
 
@@ -144,27 +179,62 @@ class ChatServiceImplTest {
     assertThat(resultMessage.getReceiverName()).isEqualTo(RECIPIENT);
     assertThat(resultMessage.getSenderName()).isEqualTo(SENDER);
     assertThat(resultMessage.getDate()).isEqualTo(TIMESTAMP_STRING);
+    assertThat(resultMessage.getId()).isEqualTo(MESSAGE_ID);
+  }
+
+  @Test
+  void testGetMessagesPageClampsOutOfRangePageAndSize() {
+
+    Page<com.platform.chat.model.Message> emptyPage =
+        new PageImpl<>(List.of(), PageRequest.of(FIRST_PAGE, 1), 0);
+    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(emptyPage);
+
+    chatService.getMessagesPage(ROOM_ID, -1, 10_000);
+
+    ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
+        ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+    verify(messageRepository).findAllByRoomId(any(), pageableCaptor.capture());
+    assertThat(pageableCaptor.getValue().getPageNumber()).isZero();
+    assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(ChatServiceImpl.MAX_PAGE_SIZE);
   }
 
   @Test
   void testGetMessagesHandlesLegacyMessagesWithoutTimestamp() {
 
     com.platform.chat.model.Message legacyMessage = persistedMessage(null);
-    List<com.platform.chat.model.Message> storedMessages = List.of(legacyMessage);
-    when(messageRepository.findAllByRoomIdOrderByTimestampAsc(ROOM_ID)).thenReturn(storedMessages);
+    Page<com.platform.chat.model.Message> storedPage =
+        new PageImpl<>(List.of(legacyMessage), PageRequest.of(FIRST_PAGE, PAGE_SIZE), 1);
+    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(storedPage);
 
-    List<Message> resultMessages = chatService.getMessagesByRoomId(ROOM_ID);
+    Page<Message> resultPage = chatService.getMessagesPage(ROOM_ID, FIRST_PAGE, PAGE_SIZE);
 
-    int messageCount = resultMessages.size();
-    assertThat(messageCount).isEqualTo(SINGLE_MESSAGE_COUNT);
-
-    Message resultMessage = resultMessages.get(FIRST_MESSAGE_INDEX);
+    Message resultMessage = resultPage.getContent().get(FIRST_MESSAGE_INDEX);
     assertThat(resultMessage.getDate()).isNull();
+  }
+
+  @Test
+  void testGetLatestMessagesAddressesTheLastPage() {
+
+    com.platform.chat.model.Message storedMessage = persistedMessage(TIMESTAMP);
+    Page<com.platform.chat.model.Message> storedPage =
+        new PageImpl<>(List.of(storedMessage), PageRequest.of(2, PAGE_SIZE), 61);
+    when(messageRepository.countByRoomId(ROOM_ID)).thenReturn(61L);
+    when(messageRepository.findAllByRoomId(any(), any())).thenReturn(storedPage);
+
+    List<Message> resultMessages = chatService.getLatestMessages(ROOM_ID, PAGE_SIZE);
+
+    ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
+        ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+    verify(messageRepository).findAllByRoomId(any(), pageableCaptor.capture());
+    assertThat(pageableCaptor.getValue().getPageNumber()).isEqualTo(3);
+
+    assertThat(resultMessages).hasSize(SINGLE_MESSAGE_COUNT);
   }
 
   @Test
   void testAddMessageToGameRoomChatPersistsAndReturnsTheStoredMessage() {
 
+    stubSaveReturnsThePersistedEntity();
     Message incomingMessage = incomingMessage(GameRoomStatus.MESSAGE);
 
     Message savedMessage = chatService.addMessage(ROOM_ID, incomingMessage);
@@ -197,6 +267,13 @@ class ChatServiceImplTest {
     verify(messageRepository).deleteByRoomId(ROOM_ID);
   }
 
+  private void stubSaveReturnsThePersistedEntity() {
+
+    // MongoDB assigns the document id on save; mirror that so the dto carries the id.
+    when(messageRepository.save(any(com.platform.chat.model.Message.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+  }
+
   private static Message incomingMessage(GameRoomStatus status) {
 
     Message message = new Message();
@@ -210,6 +287,7 @@ class ChatServiceImplTest {
   private static com.platform.chat.model.Message persistedMessage(Instant timestamp) {
 
     com.platform.chat.model.Message storedMessage = new com.platform.chat.model.Message();
+    storedMessage.setId(MESSAGE_ID);
     storedMessage.setRoomId(ROOM_ID);
     storedMessage.setSender(SENDER);
     storedMessage.setRecipient(RECIPIENT);

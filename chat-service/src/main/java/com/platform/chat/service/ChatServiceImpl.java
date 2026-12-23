@@ -6,6 +6,9 @@ import com.platform.chat.repository.MessageRepository;
 import com.platform.chat.util.GameRoomStatus;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 /**
@@ -14,6 +17,17 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ChatServiceImpl implements ChatService {
+
+  /**
+   * Maximum number of messages one history page may carry (CHAT-04).
+   */
+  static final int MAX_PAGE_SIZE = 100;
+
+  /**
+   * Number of messages a JOIN catch-up broadcasts: the latest page of history, bounded so a
+   * long-lived room never ships its entire history on every join (CHAT-04).
+   */
+  static final int JOIN_HISTORY_SIZE = 50;
 
   /**
    * Repository persisting and deleting the room chat histories.
@@ -50,13 +64,32 @@ public class ChatServiceImpl implements ChatService {
    * {@inheritDoc}
    */
   @Override
-  public List<Message> getMessagesByRoomId(String roomId) {
+  public Page<Message> getMessagesPage(String roomId, int page, int size) {
 
-    List<com.platform.chat.model.Message> storedMessages =
-        messageRepository.findAllByRoomIdOrderByTimestampAsc(roomId);
-    List<Message> responseMessages =
-        storedMessages.stream().map(this::mapToResponseMessage).toList();
-    return responseMessages;
+    int boundedPage = Math.max(page, 0);
+    int boundedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    PageRequest pageRequest =
+        PageRequest.of(boundedPage, boundedSize, Sort.by("timestamp", "id").ascending());
+    Page<com.platform.chat.model.Message> storedPage =
+        messageRepository.findAllByRoomId(roomId, pageRequest);
+    Page<Message> responsePage = storedPage.map(this::mapToResponseMessage);
+    return responsePage;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public List<Message> getLatestMessages(String roomId, int size) {
+
+    int boundedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+    long totalMessages = messageRepository.countByRoomId(roomId);
+    if (totalMessages == 0) {
+      return List.of();
+    }
+    int lastPage = (int) ((totalMessages - 1) / boundedSize);
+    Page<Message> latestPage = getMessagesPage(roomId, lastPage, boundedSize);
+    return latestPage.getContent();
   }
 
   /**
@@ -73,8 +106,9 @@ public class ChatServiceImpl implements ChatService {
     Instant sendTime = Instant.now();
     storedMessage.setTimestamp(sendTime);
 
-    messageRepository.save(storedMessage);
-    Message savedMessage = mapToResponseMessage(storedMessage);
+    com.platform.chat.model.Message persistedMessage = messageRepository.save(storedMessage);
+    Message savedMessage =
+        mapToResponseMessage(persistedMessage != null ? persistedMessage : storedMessage);
     return savedMessage;
   }
 
@@ -96,7 +130,7 @@ public class ChatServiceImpl implements ChatService {
 
   private MessageDiscussion messageDiscussionForRoomHistory(String roomId) {
 
-    List<Message> roomHistory = getMessagesByRoomId(roomId);
+    List<Message> roomHistory = getLatestMessages(roomId, JOIN_HISTORY_SIZE);
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.JOIN, roomHistory);
     return discussion;
   }
@@ -124,6 +158,7 @@ public class ChatServiceImpl implements ChatService {
     String date = toDateString(timestamp);
 
     Message responseMessage = new Message();
+    responseMessage.setId(storedMessage.getId());
     responseMessage.setMessage(storedMessage.getMessage());
     responseMessage.setSenderName(storedMessage.getSender());
     responseMessage.setReceiverName(storedMessage.getRecipient());

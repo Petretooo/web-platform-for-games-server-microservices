@@ -79,7 +79,22 @@ public class JwtTokenValidatorTest {
 
     return Jwts.builder()
         .subject(subject)
+        .issuer(JwtTokenValidator.ISSUER)
+        .claim("aud", JwtTokenValidator.AUDIENCE)
         .issuedAt(issuedAt)
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
+        .compact();
+  }
+
+  private String tokenWithClaims(String subject, String issuer, String audience) {
+
+    Date expiration = new Date(System.currentTimeMillis() + TOKEN_TTL_MILLIS);
+    SecretKey signingKey = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    return Jwts.builder()
+        .subject(subject)
+        .issuer(issuer)
+        .claim("aud", audience)
         .expiration(expiration)
         .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
@@ -169,6 +184,33 @@ public class JwtTokenValidatorTest {
     boolean resultIsEmpty = username.isEmpty();
 
     assertTrue(resultIsEmpty);
+  }
+
+  @Test
+  void testTokenWithWrongIssuerOrAudienceYieldsEmpty() {
+
+    Optional<String> wrongIssuer =
+        validator.validate(tokenWithClaims(ALICE, "someone-else", JwtTokenValidator.AUDIENCE));
+    Optional<String> wrongAudience =
+        validator.validate(tokenWithClaims(ALICE, JwtTokenValidator.ISSUER, "someone-else"));
+
+    assertTrue(wrongIssuer.isEmpty());
+    assertTrue(wrongAudience.isEmpty());
+  }
+
+  @Test
+  void testTokenWithoutIssuerOrAudienceYieldsEmpty() {
+
+    Date expiration = new Date(System.currentTimeMillis() + TOKEN_TTL_MILLIS);
+    SecretKey signingKey = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    String bareToken =
+        Jwts.builder()
+            .subject(ALICE)
+            .expiration(expiration)
+            .signWith(signingKey, Jwts.SIG.HS512)
+            .compact();
+
+    assertTrue(validator.validate(bareToken).isEmpty());
   }
 
   @Test

@@ -97,6 +97,8 @@ class JwtAuthFilterTest {
     SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
     return Jwts.builder()
         .subject(subject)
+        .issuer(JwtTokenValidator.ISSUER)
+        .claim("aud", JwtTokenValidator.AUDIENCE)
         .issuedAt(new Date())
         .expiration(new Date(System.currentTimeMillis() + 3600_000L))
         .signWith(key)

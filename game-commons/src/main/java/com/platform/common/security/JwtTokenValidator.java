@@ -26,6 +26,23 @@ import org.slf4j.LoggerFactory;
  */
 public class JwtTokenValidator {
 
+  /**
+   * The issuer claim every platform token must carry (SEC-07). Wire contract: must match
+   * {@code JwtProvider.ISSUER} in security-service and the api-gateway filter.
+   */
+  public static final String ISSUER = "web-platform-for-games";
+
+  /**
+   * The audience claim every platform token must carry (SEC-07). Wire contract: must match
+   * {@code JwtProvider.AUDIENCE} in security-service and the api-gateway filter.
+   */
+  public static final String AUDIENCE = "web-platform-for-games-api";
+
+  /**
+   * Seconds of clock drift tolerated when checking expiry and issued-at.
+   */
+  public static final long CLOCK_SKEW_SECONDS = 30L;
+
   private static final Logger logger = LoggerFactory.getLogger(JwtTokenValidator.class);
 
   /**
@@ -71,9 +88,22 @@ public class JwtTokenValidator {
     }
 
     try {
-      JwtParser jwtParser = Jwts.parser().verifyWith(signingKey).build();
+      JwtParser jwtParser =
+          Jwts.parser()
+              .verifyWith(signingKey)
+              .requireIssuer(ISSUER)
+              .requireAudience(AUDIENCE)
+              .clockSkewSeconds(CLOCK_SKEW_SECONDS)
+              .build();
       Jws<Claims> signedJwt = jwtParser.parseClaimsJws(token);
       Claims claims = signedJwt.getPayload();
+      // JJWT does not reject tokens issued in the future; enforce it here
+      // (beyond the clock-skew allowance).
+      if (claims.getIssuedAt() != null
+          && claims.getIssuedAt().getTime()
+              > System.currentTimeMillis() + CLOCK_SKEW_SECONDS * 1000L) {
+        return Optional.empty();
+      }
       String subject = claims.getSubject();
       return Optional.ofNullable(subject);
     } catch (JwtException | IllegalArgumentException e) {

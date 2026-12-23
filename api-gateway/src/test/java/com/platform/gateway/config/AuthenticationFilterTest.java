@@ -280,6 +280,20 @@ public class AuthenticationFilterTest {
   }
 
   @Test
+  void testTokenWithoutIssuerOrAudienceIsRejected() {
+
+    String bearerHeader = BEARER_PREFIX + tokenWithoutClaims();
+    MockServerWebExchange exchange = exchangeFor(HttpMethod.GET, PROTECTED_GAME_PATH, bearerHeader);
+    RecordingGatewayFilterChain recordingChain = new RecordingGatewayFilterChain();
+    GatewayFilter filter = authenticationFilter.apply(FILTER_CONFIG);
+
+    filter.filter(exchange, recordingChain).block();
+
+    assertThat(statusCodeOf(exchange)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(recordingChain.isChainInvoked()).isFalse();
+  }
+
+  @Test
   void testValidBearerTokenPassesThrough() {
 
     String validToken = validToken();
@@ -314,6 +328,8 @@ public class AuthenticationFilterTest {
 
     return Jwts.builder()
         .subject(TEST_USERNAME)
+        .issuer("web-platform-for-games")
+        .claim("aud", "web-platform-for-games-api")
         .expiration(expiration)
         .signWith(signingKey, Jwts.SIG.HS512)
         .compact();
@@ -323,6 +339,22 @@ public class AuthenticationFilterTest {
 
     long expiredMillis = System.currentTimeMillis() - TOKEN_TTL_MILLIS;
     Date expiration = new Date(expiredMillis);
+    byte[] secretBytes = TEST_JWT_SECRET.getBytes(StandardCharsets.UTF_8);
+    SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
+
+    return Jwts.builder()
+        .subject(TEST_USERNAME)
+        .issuer("web-platform-for-games")
+        .claim("aud", "web-platform-for-games-api")
+        .expiration(expiration)
+        .signWith(signingKey, Jwts.SIG.HS512)
+        .compact();
+  }
+
+  private static String tokenWithoutClaims() {
+
+    long expirationMillis = System.currentTimeMillis() + TOKEN_TTL_MILLIS;
+    Date expiration = new Date(expirationMillis);
     byte[] secretBytes = TEST_JWT_SECRET.getBytes(StandardCharsets.UTF_8);
     SecretKey signingKey = Keys.hmacShaKeyFor(secretBytes);
 

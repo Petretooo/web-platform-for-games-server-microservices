@@ -96,6 +96,8 @@ public class JwtHandshakeInterceptorTest {
 
     return Jwts.builder()
         .subject(subject)
+        .issuer(JwtTokenValidator.ISSUER)
+        .claim("aud", JwtTokenValidator.AUDIENCE)
         .issuedAt(issuedAt)
         .expiration(expiration)
         .signWith(signingKey, Jwts.SIG.HS512)

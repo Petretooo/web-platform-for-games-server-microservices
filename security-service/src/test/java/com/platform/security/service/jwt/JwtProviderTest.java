@@ -39,6 +39,7 @@ class JwtProviderTest {
     jwtProvider = new JwtProvider();
     ReflectionTestUtils.setField(jwtProvider, "jwtSecret", SECRET);
     ReflectionTestUtils.setField(jwtProvider, "jwtExpiration", HOUR_MS);
+    jwtProvider.initializeSigningKey();
   }
 
   private Authentication authentication(String username) {
@@ -76,7 +77,8 @@ class JwtProviderTest {
 
   @Test
   void expiredTokenIsRejected() {
-    ReflectionTestUtils.setField(jwtProvider, "jwtExpiration", -1000L);
+    // Beyond the 30s clock-skew allowance, so the token is truly expired.
+    ReflectionTestUtils.setField(jwtProvider, "jwtExpiration", -60_000L);
     String token = jwtProvider.generateJwtToken(authentication(USERNAME));
 
     assertFalse(jwtProvider.validateJwtToken(token));
@@ -108,6 +110,8 @@ class JwtProviderTest {
     String foreignToken =
         Jwts.builder()
             .subject(USERNAME)
+            .issuer(JwtProvider.ISSUER)
+            .claim("aud", JwtProvider.AUDIENCE)
             .signWith(
                 Keys.hmacShaKeyFor(OTHER_SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 Jwts.SIG.HS512)
@@ -115,6 +119,94 @@ class JwtProviderTest {
 
     assertFalse(jwtProvider.validateJwtToken(foreignToken));
     assertThrows(SignatureException.class, () -> jwtProvider.getUserNameFromJwtToken(foreignToken));
+  }
+
+  @Test
+  void generatedTokenCarriesIssuerAndAudienceClaims() {
+    String token = jwtProvider.generateJwtToken(authentication(USERNAME));
+
+    Claims claims =
+        Jwts.parser()
+            .verifyWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .build()
+            .parseClaimsJws(token)
+            .getPayload();
+
+    assertEquals(JwtProvider.ISSUER, claims.getIssuer());
+    assertTrue(claims.getAudience().contains(JwtProvider.AUDIENCE));
+  }
+
+  @Test
+  void tokenWithWrongIssuerOrAudienceIsRejected() {
+    String wrongIssuer =
+        Jwts.builder()
+            .subject(USERNAME)
+            .issuer("someone-else")
+            .claim("aud", JwtProvider.AUDIENCE)
+            .signWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                Jwts.SIG.HS512)
+            .compact();
+    String wrongAudience =
+        Jwts.builder()
+            .subject(USERNAME)
+            .issuer(JwtProvider.ISSUER)
+            .claim("aud", "someone-else")
+            .signWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                Jwts.SIG.HS512)
+            .compact();
+
+    assertFalse(jwtProvider.validateJwtToken(wrongIssuer));
+    assertFalse(jwtProvider.validateJwtToken(wrongAudience));
+  }
+
+  @Test
+  void tokenWithoutIssuerOrAudienceIsRejected() {
+    String bareToken =
+        Jwts.builder()
+            .subject(USERNAME)
+            .signWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                Jwts.SIG.HS512)
+            .compact();
+
+    assertFalse(jwtProvider.validateJwtToken(bareToken));
+  }
+
+  @Test
+  void tokenIssuedInTheFutureIsRejected() {
+    String prematureToken =
+        Jwts.builder()
+            .subject(USERNAME)
+            .issuer(JwtProvider.ISSUER)
+            .claim("aud", JwtProvider.AUDIENCE)
+            .issuedAt(new java.util.Date(System.currentTimeMillis() + 10 * 60_000L))
+            .expiration(new java.util.Date(System.currentTimeMillis() + 2 * HOUR_MS))
+            .signWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                Jwts.SIG.HS512)
+            .compact();
+
+    assertFalse(jwtProvider.validateJwtToken(prematureToken));
+  }
+
+  @Test
+  void tokenWithoutSubjectIsRejected() {
+    String subjectlessToken =
+        Jwts.builder()
+            .issuer(JwtProvider.ISSUER)
+            .claim("aud", JwtProvider.AUDIENCE)
+            .signWith(
+                Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                Jwts.SIG.HS512)
+            .compact();
+
+    assertFalse(jwtProvider.validateJwtToken(subjectlessToken));
+    assertThrows(
+        io.jsonwebtoken.JwtException.class,
+        () -> jwtProvider.getUserNameFromJwtToken(subjectlessToken));
   }
 
   @Test

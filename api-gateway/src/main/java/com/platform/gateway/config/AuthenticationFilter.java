@@ -43,6 +43,25 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
   private static final String BEARER_PREFIX = "Bearer ";
 
   /**
+   * The issuer claim every platform token must carry (SEC-07). Wire contract: must match
+   * {@code JwtProvider.ISSUER} in security-service and {@code JwtTokenValidator.ISSUER} in
+   * game-commons.
+   */
+  private static final String ISSUER = "web-platform-for-games";
+
+  /**
+   * The audience claim every platform token must carry (SEC-07). Wire contract: must match
+   * {@code JwtProvider.AUDIENCE} in security-service and {@code JwtTokenValidator.AUDIENCE} in
+   * game-commons.
+   */
+  private static final String AUDIENCE = "web-platform-for-games-api";
+
+  /**
+   * Seconds of clock drift tolerated when checking expiry and issued-at.
+   */
+  private static final long CLOCK_SKEW_SECONDS = 30L;
+
+  /**
    * Path of the sign-in endpoint; public so a token can be obtained without one.
    */
   private static final String SIGN_IN_PATH = "/api/v1/auth/tokens";
@@ -164,12 +183,28 @@ public class AuthenticationFilter implements GatewayFilterFactory<Authentication
       return false;
     }
 
-    JwtParser tokenParser = Jwts.parser().verifyWith(signingKey).build();
+    JwtParser tokenParser =
+        Jwts.parser()
+            .verifyWith(signingKey)
+            .requireIssuer(ISSUER)
+            .requireAudience(AUDIENCE)
+            .clockSkewSeconds(CLOCK_SKEW_SECONDS)
+            .build();
     try {
-      tokenParser.parseClaimsJws(bearerToken);
-      return true;
+      io.jsonwebtoken.Claims claims = tokenParser.parseClaimsJws(bearerToken).getPayload();
+      // JJWT does not reject tokens issued in the future; enforce it here
+      // (beyond the clock-skew allowance).
+      if (claims.getIssuedAt() != null
+          && claims.getIssuedAt().getTime()
+              > System.currentTimeMillis() + CLOCK_SKEW_SECONDS * 1000L) {
+        return false;
+      }
+      // A correctly signed token without a subject authenticates nobody.
+      String subject = claims.getSubject();
+      return subject != null && !subject.isBlank();
     } catch (JwtException | IllegalArgumentException tokenValidationFailure) {
-      // Signature mismatch, expired, malformed, empty - all mean "not authenticated".
+      // Signature mismatch, expired, malformed, wrong issuer/audience - all mean
+      // "not authenticated".
       return false;
     }
   }

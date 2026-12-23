@@ -64,7 +64,11 @@ public class TicTacToeGame extends RepresentationModel<TicTacToeGame> {
   /**
    * The users playing the game; never serialized.
    */
-  @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+  // Persisted and merged with the game, but never removed through it: deleting a game
+  // removes its join rows via the database foreign key (CODE-04).
+  @OneToMany(
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE},
+      fetch = FetchType.EAGER)
   @JoinColumn(name = "game_id")
   @JsonIgnore
   private Set<TicTacToeGameUser> users;

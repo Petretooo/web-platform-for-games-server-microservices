@@ -165,8 +165,28 @@ class TicTacToeGameRoomServiceImplTest {
   @Test
   void shouldDeleteGameRoom() {
 
+    TicTacToeGame game = new TicTacToeGame();
+    game.setId(TIC_TAC_TOE_GAME__FIRST_ID);
+    TicTacToeGameRoom room = new TicTacToeGameRoom();
+    room.setGame(game);
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(room);
+
     gameRoomService.deleteRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
+    // No JPA REMOVE cascade (CODE-04): the game is deleted explicitly, then the room.
+    verify(gameService).deleteGame(TIC_TAC_TOE_GAME__FIRST_ID);
+    verify(gameRoomRepository).deleteById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+  }
+
+  @Test
+  void shouldDeleteUnknownGameRoomWithoutDeletingAGame() {
+
+    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(null);
+
+    gameRoomService.deleteRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    verify(gameService, org.mockito.Mockito.never())
+        .deleteGame(org.mockito.ArgumentMatchers.anyString());
     verify(gameRoomRepository).deleteById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
   }
 

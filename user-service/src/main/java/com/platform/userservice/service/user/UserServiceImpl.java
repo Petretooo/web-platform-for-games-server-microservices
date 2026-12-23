@@ -2,6 +2,7 @@ package com.platform.userservice.service.user;
 
 import com.platform.userservice.model.Role;
 import com.platform.userservice.model.User;
+import com.platform.userservice.repository.role.RoleRepository;
 import com.platform.userservice.repository.user.UserRepository;
 import com.platform.userservice.util.RoleEnum;
 import java.util.List;
@@ -24,12 +25,19 @@ public class UserServiceImpl implements UserService {
   private final UserRepository userRepository;
 
   /**
-   * Constructs the user service over the repository that persists users.
+   * Repository of the seeded roles attached to new accounts.
+   */
+  private final RoleRepository roleRepository;
+
+  /**
+   * Constructs the user service over the repositories that persist users and seed roles.
    *
    * @param userRepository the repository storing and retrieving users
+   * @param roleRepository the repository of the seeded roles
    */
-  public UserServiceImpl(UserRepository userRepository) {
+  public UserServiceImpl(UserRepository userRepository, RoleRepository roleRepository) {
     this.userRepository = userRepository;
+    this.roleRepository = roleRepository;
   }
 
   /**
@@ -49,7 +57,14 @@ public class UserServiceImpl implements UserService {
       throw new IllegalArgumentException("Password must be a BCrypt hash");
     }
     user.setUserId(null);
-    user.setRoles(Set.of(new Role(RoleEnum.ROLE_USER)));
+    // Attach the seeded ROLE_USER row instead of persisting a fresh Role per account
+    // (CODE-04): roles are shared reference data, and User.roles no longer cascades.
+    Role defaultRole =
+        roleRepository
+            .findFirstByRole(RoleEnum.ROLE_USER)
+            .orElseThrow(() ->
+                new IllegalStateException("Default role " + RoleEnum.ROLE_USER + " is not seeded"));
+    user.setRoles(Set.of(defaultRole));
     return userRepository.save(user);
   }
 

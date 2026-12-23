@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.platform.userservice.model.Role;
 import com.platform.userservice.model.User;
+import com.platform.userservice.repository.role.RoleRepository;
 import com.platform.userservice.repository.user.UserRepository;
 import com.platform.userservice.util.RoleEnum;
 import java.util.List;
@@ -45,11 +46,15 @@ class UserServiceImplTest {
 
   @Mock private UserRepository userRepository;
 
+  @Mock private RoleRepository roleRepository;
+
   @InjectMocks private UserServiceImpl userService;
 
   @Test
-  void testCreateUserAssignsTheDefaultRoleAndPersists() {
+  void testCreateUserAssignsTheSeededDefaultRoleAndPersists() {
 
+    Role seededRole = new Role(DEFAULT_ROLE);
+    when(roleRepository.findFirstByRole(DEFAULT_ROLE)).thenReturn(Optional.of(seededRole));
     User incomingUser = newUser(USERNAME);
     when(userRepository.save(incomingUser)).thenReturn(incomingUser);
 
@@ -62,18 +67,29 @@ class UserServiceImplTest {
     Set<Role> assignedRoles = savedUser.getRoles();
     int roleCount = assignedRoles.size();
     assertThat(roleCount).isEqualTo(SINGLE_ELEMENT_COUNT);
-
-    var roleIterator = assignedRoles.iterator();
-    Role assignedRole = roleIterator.next();
-    RoleEnum assignedRoleName = assignedRole.getRole();
-    assertThat(assignedRoleName).isEqualTo(DEFAULT_ROLE);
+    // The seeded row itself is attached - no fresh Role is persisted per account (CODE-04).
+    assertThat(assignedRoles).containsExactly(seededRole);
 
     assertThat(createdUser).isSameAs(incomingUser);
   }
 
   @Test
+  void testCreateUserFailsWhenTheDefaultRoleIsNotSeeded() {
+
+    when(roleRepository.findFirstByRole(DEFAULT_ROLE)).thenReturn(Optional.empty());
+    User incomingUser = newUser(USERNAME);
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        IllegalStateException.class, () -> userService.createUser(incomingUser));
+
+    verify(userRepository, org.mockito.Mockito.never()).save(any());
+  }
+
+  @Test
   void testCreateUserDiscardsClientSuppliedId() {
 
+    when(roleRepository.findFirstByRole(DEFAULT_ROLE))
+        .thenReturn(Optional.of(new Role(DEFAULT_ROLE)));
     User incomingUser = newUser(USERNAME);
     incomingUser.setUserId("client-chosen-id");
     when(userRepository.save(incomingUser)).thenReturn(incomingUser);

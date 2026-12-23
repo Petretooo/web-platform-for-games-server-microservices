@@ -51,14 +51,28 @@ public class HangmanGameRoom {
    */
   @Column @JsonProperty private String word;
 
-  /** The game of the first player, created lazily when the player joins. */
-  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  /**
+   * The game of the first player, created lazily when the player joins. Persisted and merged
+   * with the room, but never removed through it: {@code deleteRoom} deletes the games
+   * explicitly (CODE-04).
+   */
+  @OneToOne(
+      fetch = FetchType.EAGER,
+      optional = false,
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE})
   @JoinColumn(name = "first_user_game", referencedColumnName = "game_id")
   @JsonIgnore
   private HangmanGame firstUserGame;
 
-  /** The game of the second player, created lazily when the player joins. */
-  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  /**
+   * The game of the second player, created lazily when the player joins. Persisted and merged
+   * with the room, but never removed through it: {@code deleteRoom} deletes the games
+   * explicitly (CODE-04).
+   */
+  @OneToOne(
+      fetch = FetchType.EAGER,
+      optional = false,
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE})
   @JoinColumn(name = "second_user_game", referencedColumnName = "game_id")
   @JsonIgnore
   private HangmanGame secondUserGame;

@@ -130,8 +130,32 @@ class HangmanGameRoomServiceImplTest {
   @Test
   void shouldDeleteGameRoom() {
 
+    HangmanGame firstGame = new HangmanGame();
+    firstGame.setId(GAME_ID);
+    HangmanGame secondGame = new HangmanGame();
+    secondGame.setId(SECOND_GAME_ID);
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setFirstUserGame(firstGame);
+    room.setSecondUserGame(secondGame);
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+
     gameRoomService.deleteRoom(GAME_ROOM_ID);
 
+    // No JPA REMOVE cascade (CODE-04): both games are deleted explicitly, then the room.
+    verify(gameService).deleteGame(GAME_ID);
+    verify(gameService).deleteGame(SECOND_GAME_ID);
+    verify(gameRoomRepository).deleteById(GAME_ROOM_ID);
+  }
+
+  @Test
+  void shouldDeleteUnknownGameRoomWithoutDeletingGames() {
+
+    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(null);
+
+    gameRoomService.deleteRoom(GAME_ROOM_ID);
+
+    verify(gameService, org.mockito.Mockito.never())
+        .deleteGame(org.mockito.ArgumentMatchers.anyString());
     verify(gameRoomRepository).deleteById(GAME_ROOM_ID);
   }
 

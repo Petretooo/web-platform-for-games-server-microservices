@@ -52,14 +52,25 @@ public class HangmanGame extends RepresentationModel<HangmanGame> {
   /** The masked view of the answer word, shown to the players. */
   @Column @JsonProperty private char[] hiddenWord;
 
-  /** The letters the player has tried so far. */
-  @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+  /**
+   * The letters the player has tried so far. Persisted and merged with the game, but never
+   * removed through it: deleting a game removes its symbols via the database foreign key
+   * (CODE-04), so a JPA REMOVE cascade here would double-delete.
+   */
+  @OneToMany(
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE},
+      fetch = FetchType.EAGER)
   @JoinColumn(name = "game_id")
   @JsonProperty
   private Set<Symbol> characters;
 
-  /** The users playing this game. */
-  @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+  /**
+   * The users playing this game. Persisted and merged with the game, but never removed through
+   * it: deleting a game removes its join rows via the database foreign key (CODE-04).
+   */
+  @OneToMany(
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE},
+      fetch = FetchType.EAGER)
   @JoinColumn(name = "game_id")
   @JsonProperty
   private Set<HangmanGameUser> users;

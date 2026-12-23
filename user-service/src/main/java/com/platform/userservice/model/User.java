@@ -1,7 +1,6 @@
 package com.platform.userservice.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -73,9 +72,11 @@ public class User {
   private String password;
 
   /**
-   * Roles granting the account its permissions; loaded lazily and persisted with the account.
+   * Roles granting the account its permissions; loaded lazily. Roles are seeded reference data
+   * shared by every account, so they are never cascaded: deleting a user must not delete a
+   * role, and creating a user must not persist a duplicate role row (CODE-04).
    */
-  @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+  @ManyToMany(fetch = FetchType.LAZY)
   @JoinTable(
       name = "user_role",
       joinColumns = @JoinColumn(name = "user_id"),

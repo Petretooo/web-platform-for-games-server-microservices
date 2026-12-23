@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.platform.userservice.repository.role.RoleRepository;
 import com.platform.userservice.repository.user.UserRepository;
 import com.platform.userservice.service.user.UserService;
 import java.nio.file.Files;
@@ -40,6 +41,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class UserServiceApplicationTest {
 
   @MockitoBean private UserRepository userRepository;
+
+  @MockitoBean private RoleRepository roleRepository;
 
   @Autowired private UserService userService;
 

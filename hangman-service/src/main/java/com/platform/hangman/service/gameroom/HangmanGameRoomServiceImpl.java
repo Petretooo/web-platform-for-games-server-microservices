@@ -104,6 +104,18 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   @Override
   public void deleteRoom(String gameRoomId) {
 
+    // The room no longer cascades REMOVE to its games (CODE-04): delete each player's game
+    // explicitly first, then the room. The database foreign keys remove the games' symbols,
+    // join rows and stats. An unknown room id stays a no-op, as deleteById always was.
+    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (room != null) {
+      if (room.getFirstUserGame() != null) {
+        this.gameService.deleteGame(room.getFirstUserGame().getId());
+      }
+      if (room.getSecondUserGame() != null) {
+        this.gameService.deleteGame(room.getSecondUserGame().getId());
+      }
+    }
     this.gameRoomRepository.deleteById(gameRoomId);
   }
 

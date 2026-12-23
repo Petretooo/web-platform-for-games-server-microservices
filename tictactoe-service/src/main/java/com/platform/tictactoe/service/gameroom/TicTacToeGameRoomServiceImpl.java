@@ -114,6 +114,13 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   @Override
   public void deleteRoom(String gameRoomId) {
 
+    // The room no longer cascades REMOVE to its game (CODE-04): delete the game explicitly
+    // first, then the room. The database foreign key removes the game's join rows. An
+    // unknown room id stays a no-op, as deleteById always was.
+    TicTacToeGameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (room != null && room.getGame() != null) {
+      this.gameService.deleteGame(room.getGame().getId());
+    }
     this.gameRoomRepository.deleteById(gameRoomId);
   }
 

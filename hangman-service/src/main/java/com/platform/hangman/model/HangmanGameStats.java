@@ -1,7 +1,6 @@
 package com.platform.hangman.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -47,8 +46,12 @@ public class HangmanGameStats {
   @Column(name = "game_id", insertable = false, updatable = false)
   private String gameId;
 
-  /** The game these stats belong to. Never serialized to clients. */
-  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  /**
+   * The game these stats belong to. Never serialized to clients, and never cascaded: the game
+   * is persisted before its stats, and deleting stats must not delete the game (CODE-04).
+   * Deleting a game removes its stats via the database foreign key.
+   */
+  @OneToOne(fetch = FetchType.EAGER, optional = false)
   @JoinColumn(name = "game_id", referencedColumnName = "game_id")
   @JsonIgnore
   private HangmanGame game;

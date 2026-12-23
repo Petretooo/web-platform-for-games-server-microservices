@@ -57,7 +57,12 @@ public class TicTacToeGameRoom {
   /**
    * The game played in the room; never serialized.
    */
-  @OneToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.ALL)
+  // Persisted and merged with the room, but never removed through it: deleteRoom deletes
+  // the game explicitly (CODE-04).
+  @OneToOne(
+      fetch = FetchType.EAGER,
+      optional = false,
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE})
   @JoinColumn(name = "game_id", referencedColumnName = "game_id")
   @JsonIgnore
   private TicTacToeGame game;

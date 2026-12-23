@@ -16,12 +16,12 @@ import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import com.platform.dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
+import com.platform.dotsandboxes.rules.DotsAndBoxesRules;
+import com.platform.dotsandboxes.service.board.DotsAndBoxesBoardMapper;
 import com.platform.dotsandboxes.service.game.GameService;
 import com.platform.dotsandboxes.util.GameTitle;
 import com.platform.dotsandboxes.util.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -57,66 +57,6 @@ public class GameRoomServiceImpl implements GameRoomService {
    * The render symbol of the second player.
    */
   private static final String SECOND_USER_SYMBOL = "O";
-
-  /**
-   * The size of the board rendered by the clients.
-   */
-  private static final int GAME_SIZE = 7;
-
-  /**
-   * The render color of an undrawn edge.
-   */
-  private static final String EDGE_WHITE_SMOKE_COLOR_DEFAULT = "whitesmoke";
-
-  /**
-   * The render color of an edge drawn by the first player.
-   */
-  private static final String EDGE_RED_COLOR_FIRST_PLAYER = "red";
-
-  /**
-   * The render color of an edge drawn by the second player.
-   */
-  private static final String EDGE_BLUE_COLOR_SECOND_PLAYER = "blue";
-
-  /**
-   * The render color of an unowned box.
-   */
-  private static final String BOX_TRANSPERENT_GREY_DEFAULT_COLOR = "#ffffff46";
-
-  /**
-   * The render color of a box owned by the first player.
-   */
-  private static final String BOX_TRANSPERENT_RED_COLOR_FIRST_PLAYER = "#e74a4a6c";
-
-  /**
-   * The render color of a box owned by the second player.
-   */
-  private static final String BOX_TRANSPERENT_BLUE_COLOR_SECOND_PLAYER = "#4a4de76c";
-
-  /**
-   * The render order of the top edge of a box.
-   */
-  private static final int TOP_EDGE_ORDER = 1;
-
-  /**
-   * The render order of the bottom edge of a box.
-   */
-  private static final int BOTTOM_EDGE_ORDER = 2;
-
-  /**
-   * The render order of the left edge of a box.
-   */
-  private static final int LEFT_EDGE_ORDER = 3;
-
-  /**
-   * The render order of the right edge of a box.
-   */
-  private static final int RIGHT_EDGE_ORDER = 4;
-
-  /**
-   * The number of boxes per board row and column.
-   */
-  private static final int BOARD_SIZE = 6;
 
   /**
    * The repository persisting the game rooms.
@@ -356,20 +296,18 @@ public class GameRoomServiceImpl implements GameRoomService {
     List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
 
     List<BoxDetailsDto> boxDetailsDtos =
-        boxes.stream()
-            .map(box -> mapToBoxDetails(box, room.getFirstUser(), room.getSecondUser()))
-            .sorted(Comparator.comparingInt(BoxDetailsDto::getOrderBox))
-            .toList();
+        DotsAndBoxesBoardMapper.mapBoxes(boxes, room.getFirstUser(), room.getSecondUser());
 
     List<EdgeDetailsDto> mappedEdges =
-        mapEdges(edgesByGame, boxDetailsDtos, room.getFirstUser(), room.getSecondUser());
+        DotsAndBoxesBoardMapper.mapEdges(
+            edgesByGame, boxDetailsDtos, room.getFirstUser(), room.getSecondUser());
 
     GameDetailsDto gameDetailsDto = new GameDetailsDto();
     gameDetailsDto.setGameId(game.getId());
     gameDetailsDto.setWinnerUsername(game.getWinnerUsername());
     gameDetailsDto.setBoxDetails(boxDetailsDtos);
     gameDetailsDto.setEdges(mappedEdges);
-    gameDetailsDto.setGameSize(GAME_SIZE);
+    gameDetailsDto.setGameSize(DotsAndBoxesRules.GAME_SIZE);
 
     return gameDetailsDto;
   }
@@ -408,148 +346,5 @@ public class GameRoomServiceImpl implements GameRoomService {
   private boolean isPlayer(String playerId, String userId) {
 
     return playerId != null && playerId.equalsIgnoreCase(userId);
-  }
-
-  private List<EdgeDetailsDto> mapEdges(
-      List<Edge> edgesByGame,
-      List<BoxDetailsDto> boxDetailsDtos,
-      String firstPlayerId,
-      String secondPlayerId) {
-
-    List<EdgeDetailsDto> edges = new ArrayList<>();
-
-    int orderEdge = 0;
-
-    int orderBox = 1;
-
-    List<Edge> lastLines = new ArrayList<>();
-
-    for (int i = 1; i <= BOARD_SIZE; i++) {
-      for (int j = 1; j <= BOARD_SIZE; j++) {
-
-        final int order = orderBox;
-
-        BoxDetailsDto box =
-            boxDetailsDtos.stream()
-                .filter(edge -> edge.getOrderBox() == order)
-                .findFirst()
-                // P1 fix (pulled forward): orElseGet(null) is an API misuse -
-                // it throws NPE whenever the Optional is empty.
-                .orElse(null);
-
-        // P1 fix: tolerate games with fewer than 36 boxes (test fixtures);
-        // production always materializes the full 6x6 board.
-        if (box == null) {
-          orderBox++;
-          continue;
-        }
-
-        List<Edge> boxEdges =
-            edgesByGame.stream()
-                .filter(edge -> edge.getBox().getBoxName().equals(box.getBoxName()))
-                .toList();
-
-        Edge topEdge =
-            boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == TOP_EDGE_ORDER)
-                .findFirst()
-                .orElse(null);
-        Edge leftEdge =
-            boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == LEFT_EDGE_ORDER)
-                .findFirst()
-                .orElse(null);
-
-        edges.add(mapToEdgeDetailsDto(topEdge, orderEdge, firstPlayerId, secondPlayerId));
-        orderEdge++;
-        edges.add(mapToEdgeDetailsDto(leftEdge, orderEdge, firstPlayerId, secondPlayerId));
-        orderEdge++;
-
-        if (j == BOARD_SIZE) {
-          Edge rightEdge =
-              boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == RIGHT_EDGE_ORDER)
-                  .findFirst()
-                  .orElse(null);
-          edges.add(mapToEdgeDetailsDto(rightEdge, orderEdge, firstPlayerId, secondPlayerId));
-          orderEdge++;
-        }
-
-        if (i == BOARD_SIZE) {
-          Edge bottomEdge =
-              boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == BOTTOM_EDGE_ORDER)
-                  .findFirst()
-                  .orElse(null);
-          lastLines.add(bottomEdge);
-        }
-
-        orderBox++;
-      }
-
-      if (i == BOARD_SIZE) {
-        for (Edge bottomEdge : lastLines) {
-          edges.add(mapToEdgeDetailsDto(bottomEdge, orderEdge, firstPlayerId, secondPlayerId));
-
-          // P1 fix (pulled forward): bottom edges must increment orderEdge,
-          // not orderBox - otherwise all 6 bottom edges share one orderEdge
-          // value and the sorted payload renders them on top of each other.
-          orderEdge++;
-        }
-      }
-    }
-
-    return edges.stream().sorted(Comparator.comparingInt(EdgeDetailsDto::getOrderEdge)).toList();
-  }
-
-  private EdgeDetailsDto mapToEdgeDetailsDto(
-      Edge edge, int orderEdge, String firstPlayerId, String secondPlayerId) {
-
-    EdgeDetailsDto edgeDetailsDto = new EdgeDetailsDto();
-    edgeDetailsDto.setEdgeAvailable(edge.isEdgeAvailable());
-    edgeDetailsDto.setFromDot(edge.getFromDot().getXAxis() + edge.getFromDot().getYAxis());
-    edgeDetailsDto.setToDot(edge.getToDot().getXAxis() + edge.getToDot().getYAxis());
-    edgeDetailsDto.setUserId(edge.getUserId());
-    edgeDetailsDto.setOrderEdge(orderEdge);
-
-    String edgeColor = resolveEdgeColor(edgeDetailsDto.getUserId(), firstPlayerId, secondPlayerId);
-    edgeDetailsDto.setEdgeColor(edgeColor);
-
-    return edgeDetailsDto;
-  }
-
-  private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
-
-    BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
-    boxDetailsDto.setBoxName(box.getBoxName());
-    boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
-    boxDetailsDto.setOrderBox(box.getOrderBox());
-    boxDetailsDto.setUserId(box.getUserId());
-    String boxColor = resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
-    boxDetailsDto.setBoxColor(boxColor);
-
-    return boxDetailsDto;
-  }
-
-  private String resolveEdgeColor(String userId, String firstPlayerId, String secondPlayerId) {
-
-    if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
-      return EDGE_RED_COLOR_FIRST_PLAYER;
-    }
-    if (userId != null && userId.equalsIgnoreCase(secondPlayerId)) {
-      return EDGE_BLUE_COLOR_SECOND_PLAYER;
-    }
-    return EDGE_WHITE_SMOKE_COLOR_DEFAULT;
-  }
-
-  private String resolveBoxColor(String userId, String firstPlayerId, String secondPlayerId) {
-
-    if (userId != null && userId.equalsIgnoreCase(firstPlayerId)) {
-      return BOX_TRANSPERENT_RED_COLOR_FIRST_PLAYER;
-    }
-    if (userId != null && userId.equalsIgnoreCase(secondPlayerId)) {
-      return BOX_TRANSPERENT_BLUE_COLOR_SECOND_PLAYER;
-    }
-    return BOX_TRANSPERENT_GREY_DEFAULT_COLOR;
   }
 }

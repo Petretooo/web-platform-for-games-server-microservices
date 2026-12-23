@@ -15,9 +15,9 @@ import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
 import com.platform.dotsandboxes.rules.DotsAndBoxesRules;
+import com.platform.dotsandboxes.service.board.DotsAndBoxesBoardMapper;
 import com.platform.dotsandboxes.util.UserServiceException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -153,13 +153,11 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     }
 
     List<BoxDetailsDto> boxDetailsDtos =
-        boxes.stream()
-            .map(box -> mapToBoxDetails(box, firstPlayerId, secondPlayerId))
-            .sorted(Comparator.comparingInt(BoxDetailsDto::getOrderBox))
-            .toList();
+        DotsAndBoxesBoardMapper.mapBoxes(boxes, firstPlayerId, secondPlayerId);
 
     List<EdgeDetailsDto> mappedEdges =
-        mapEdges(edgesByGame, boxDetailsDtos, firstPlayerId, secondPlayerId);
+        DotsAndBoxesBoardMapper.mapEdges(
+            edgesByGame, boxDetailsDtos, firstPlayerId, secondPlayerId);
 
     gameDetailsDto.setGameId(game.getId());
     gameDetailsDto.setWinnerUsername(game.getWinnerUsername());
@@ -305,129 +303,5 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     } catch (Exception exception) {
       throw new UserServiceException(exception.getMessage());
     }
-  }
-
-  private List<EdgeDetailsDto> mapEdges(
-      List<Edge> edgesByGame,
-      List<BoxDetailsDto> boxDetailsDtos,
-      String firstPlayerId,
-      String secondPlayerId) {
-
-    List<EdgeDetailsDto> edges = new ArrayList<>();
-
-    int orderEdge = 0;
-
-    int orderBox = 1;
-
-    List<Edge> lastLines = new ArrayList<>();
-
-    for (int i = 1; i <= DotsAndBoxesRules.BOARD_SIZE; i++) {
-      for (int j = 1; j <= DotsAndBoxesRules.BOARD_SIZE; j++) {
-
-        final int order = orderBox;
-
-        BoxDetailsDto box =
-            boxDetailsDtos.stream()
-                .filter(edge -> edge.getOrderBox() == order)
-                .findFirst()
-                // P1 fix (pulled forward): orElseGet(null) is an API misuse -
-                // it throws NPE whenever the Optional is empty.
-                .orElse(null);
-
-        // P1 fix: tolerate games with fewer than 36 boxes (test fixtures);
-        // production always materializes the full 6x6 board.
-        if (box == null) {
-          orderBox++;
-          continue;
-        }
-
-        List<Edge> boxEdges =
-            edgesByGame.stream()
-                .filter(edge -> edge.getBox().getBoxName().equals(box.getBoxName()))
-                .toList();
-
-        Edge topEdge =
-            boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.TOP_EDGE_ORDER)
-                .findFirst()
-                .orElse(null);
-        Edge leftEdge =
-            boxEdges.stream()
-                .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.LEFT_EDGE_ORDER)
-                .findFirst()
-                .orElse(null);
-
-        edges.add(mapToEdgeDetailsDto(topEdge, orderEdge, firstPlayerId, secondPlayerId));
-        orderEdge++;
-        edges.add(mapToEdgeDetailsDto(leftEdge, orderEdge, firstPlayerId, secondPlayerId));
-        orderEdge++;
-
-        if (j == DotsAndBoxesRules.BOARD_SIZE) {
-          Edge rightEdge =
-              boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.RIGHT_EDGE_ORDER)
-                  .findFirst()
-                  .orElse(null);
-          edges.add(mapToEdgeDetailsDto(rightEdge, orderEdge, firstPlayerId, secondPlayerId));
-          orderEdge++;
-        }
-
-        if (i == DotsAndBoxesRules.BOARD_SIZE) {
-          Edge bottomEdge =
-              boxEdges.stream()
-                  .filter(edge -> edge.getOrderEdge() == DotsAndBoxesRules.BOTTOM_EDGE_ORDER)
-                  .findFirst()
-                  .orElse(null);
-          lastLines.add(bottomEdge);
-        }
-
-        orderBox++;
-      }
-
-      if (i == DotsAndBoxesRules.BOARD_SIZE) {
-        for (Edge bottomEdge : lastLines) {
-          edges.add(mapToEdgeDetailsDto(bottomEdge, orderEdge, firstPlayerId, secondPlayerId));
-
-          // P1 fix (pulled forward): bottom edges must increment orderEdge,
-          // not orderBox - otherwise all 6 bottom edges share one orderEdge
-          // value and the sorted payload renders them on top of each other.
-          orderEdge++;
-        }
-      }
-    }
-
-    return edges.stream().sorted(Comparator.comparingInt(EdgeDetailsDto::getOrderEdge)).toList();
-  }
-
-  private EdgeDetailsDto mapToEdgeDetailsDto(
-      Edge edge, int orderEdge, String firstPlayerId, String secondPlayerId) {
-
-    EdgeDetailsDto edgeDetailsDto = new EdgeDetailsDto();
-    edgeDetailsDto.setEdgeAvailable(edge.isEdgeAvailable());
-    edgeDetailsDto.setFromDot(edge.getFromDot().getXAxis() + edge.getFromDot().getYAxis());
-    edgeDetailsDto.setToDot(edge.getToDot().getXAxis() + edge.getToDot().getYAxis());
-    edgeDetailsDto.setUserId(edge.getUserId());
-    edgeDetailsDto.setOrderEdge(orderEdge);
-
-    String edgeColor =
-        DotsAndBoxesRules.resolveEdgeColor(
-            edgeDetailsDto.getUserId(), firstPlayerId, secondPlayerId);
-    edgeDetailsDto.setEdgeColor(edgeColor);
-
-    return edgeDetailsDto;
-  }
-
-  private BoxDetailsDto mapToBoxDetails(Box box, String firstPlayerId, String secondPlayerId) {
-
-    BoxDetailsDto boxDetailsDto = new BoxDetailsDto();
-    boxDetailsDto.setBoxName(box.getBoxName());
-    boxDetailsDto.setBoxAvailable(box.isBoxAvailable());
-    boxDetailsDto.setOrderBox(box.getOrderBox());
-    boxDetailsDto.setUserId(box.getUserId());
-    String boxColor =
-        DotsAndBoxesRules.resolveBoxColor(box.getUserId(), firstPlayerId, secondPlayerId);
-    boxDetailsDto.setBoxColor(boxColor);
-
-    return boxDetailsDto;
   }
 }

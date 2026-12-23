@@ -1,19 +1,22 @@
 package com.platform.hangman.config;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.platform.common.api.ApiProblemDetails;
 import com.platform.common.api.RequestIdFilter;
 import com.platform.hangman.client.UserServiceClient;
 import com.platform.hangman.dto.User;
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,9 +30,10 @@ import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
 /**
- * Contract tests for the declarative {@link UserServiceClient} (API-05): the proxy built from
- * {@link UserServiceClientConfig}'s load-balanced builder is exercised against a stub HTTP server
- * for success, 404, 5xx, read timeout and request-id trace propagation.
+ * Contract and fault-injection tests (API-05, QA-05) for the declarative
+ * {@link UserServiceClient}: the proxy built from {@link UserServiceClientConfig}'s
+ * load-balanced builder is exercised against a WireMock stub for success, 404, 5xx, malformed
+ * bodies, read timeout, request-id trace propagation and path escaping.
  */
 class UserServiceClientContractTest {
 
@@ -37,50 +41,30 @@ class UserServiceClientContractTest {
       "{\"userId\":\"u-1\",\"username\":\"alice\",\"email\":\"alice@example.com\","
           + "\"password\":null,\"rank\":null}";
 
-  private HttpServer server;
-  private final AtomicReference<String> lastRequestIdHeader = new AtomicReference<>();
-  private volatile int stubStatus = HttpStatus.OK.value();
-  private volatile String stubBody = USER_JSON;
-  private volatile long stubDelayMillis = 0;
+  private WireMockServer wireMock;
 
   @BeforeEach
-  void startStubServer() throws IOException {
-    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext(
-        "/api/v1/users",
-        exchange -> {
-          lastRequestIdHeader.set(
-              exchange.getRequestHeaders().getFirst(ApiProblemDetails.REQUEST_ID_HEADER));
-          if (stubDelayMillis > 0) {
-            try {
-              Thread.sleep(stubDelayMillis);
-            } catch (InterruptedException interrupted) {
-              Thread.currentThread().interrupt();
-            }
-          }
-          byte[] body = stubBody.getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().set("Content-Type", "application/json");
-          exchange.sendResponseHeaders(stubStatus, body.length);
-          try (OutputStream out = exchange.getResponseBody()) {
-            out.write(body);
-          }
-        });
-    server.start();
+  void startWireMock() {
+
+    wireMock = new WireMockServer(WireMockConfiguration.options().dynamicPort());
+    wireMock.start();
+    com.github.tomakehurst.wiremock.client.WireMock.configureFor("localhost", wireMock.port());
   }
 
   @AfterEach
-  void stopStubServer() {
+  void stopWireMock() {
+
     MDC.clear();
-    server.stop(0);
+    wireMock.stop();
   }
 
   private UserServiceClient client(Duration connectTimeout, Duration readTimeout) {
+
     RestClient.Builder builder =
         new UserServiceClientConfig()
             .loadBalancedRestClientBuilder(
                 new RestClientBuilderConfigurer(), connectTimeout, readTimeout);
-    RestClient restClient =
-        builder.baseUrl("http://127.0.0.1:" + server.getAddress().getPort()).build();
+    RestClient restClient = builder.baseUrl("http://localhost:" + wireMock.port()).build();
     return HttpServiceProxyFactory.builder()
         .exchangeAdapter(RestClientAdapter.create(restClient))
         .build()
@@ -89,6 +73,15 @@ class UserServiceClientContractTest {
 
   @Test
   void successReturnsTheUser() {
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/u-1"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.OK.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(USER_JSON)));
+
     User user = client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findById("u-1");
 
     assertThat(user.getUserId()).isEqualTo("u-1");
@@ -98,8 +91,14 @@ class UserServiceClientContractTest {
 
   @Test
   void notFoundSurfacesAsHttpStatusCodeException() {
-    stubStatus = HttpStatus.NOT_FOUND.value();
-    stubBody = "{\"detail\":\"User not found\"}";
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/missing"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.NOT_FOUND.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"detail\":\"User not found\"}")));
 
     assertThatThrownBy(
             () -> client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findById("missing"))
@@ -111,8 +110,14 @@ class UserServiceClientContractTest {
 
   @Test
   void serverErrorSurfacesAsHttpStatusCodeException() {
-    stubStatus = HttpStatus.SERVICE_UNAVAILABLE.value();
-    stubBody = "{\"detail\":\"user service unavailable\"}";
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/u-1"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.SERVICE_UNAVAILABLE.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"detail\":\"user service unavailable\"}")));
 
     assertThatThrownBy(() -> client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findById("u-1"))
         .isInstanceOf(HttpStatusCodeException.class)
@@ -122,8 +127,26 @@ class UserServiceClientContractTest {
   }
 
   @Test
+  void malformedResponseSurfacesAsRestClientException() {
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/u-1"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.OK.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("this is not json")));
+
+    assertThatThrownBy(() -> client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findById("u-1"))
+        .isInstanceOf(org.springframework.web.client.RestClientException.class);
+  }
+
+  @Test
   void slowDownstreamFailsFastOnReadTimeout() {
-    stubDelayMillis = 1000;
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/u-1"))
+            .willReturn(aResponse().withStatus(HttpStatus.OK.value()).withFixedDelay(1000)));
 
     assertThatThrownBy(() -> client(Duration.ofSeconds(2), Duration.ofMillis(100)).findById("u-1"))
         .isInstanceOf(ResourceAccessException.class);
@@ -131,10 +154,36 @@ class UserServiceClientContractTest {
 
   @Test
   void requestIdIsPropagatedToTheDownstreamCall() {
-    MDC.put(RequestIdFilter.MDC_KEY, "trace-123");
 
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/u-1"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.OK.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(USER_JSON)));
+
+    MDC.put(RequestIdFilter.MDC_KEY, "trace-123");
     client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findById("u-1");
 
-    assertThat(lastRequestIdHeader.get()).isEqualTo("trace-123");
+    verify(
+        getRequestedFor(urlPathEqualTo("/api/v1/users/u-1"))
+            .withHeader(ApiProblemDetails.REQUEST_ID_HEADER, equalTo("trace-123")));
+  }
+
+  @Test
+  void usernameIsPathEscapedInTheLookup() {
+
+    stubFor(
+        get(urlPathEqualTo("/api/v1/users/by-username/a%2Fb"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.OK.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(USER_JSON)));
+
+    client(Duration.ofSeconds(2), Duration.ofSeconds(5)).findByUsername("a/b");
+
+    verify(1, getRequestedFor(urlPathEqualTo("/api/v1/users/by-username/a%2Fb")));
   }
 }

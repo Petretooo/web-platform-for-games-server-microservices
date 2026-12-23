@@ -43,6 +43,12 @@
 		<!-- Pact 4.7.7: consumer-driven contract testing (QA-04). No BOM is
 		     published; modules pin the consumer/provider artifacts directly. -->
 		<pact.version>4.7.7</pact.version>
+		<!-- WireMock 3.13.3: HTTP fault injection for client tests (QA-05).
+		     Its Jetty 12 extension was built against Jetty 12.0.x
+		     (WriteFlusher$Listener was removed in 12.1), so modules using
+		     it pin the Jetty BOMs to 12.0.31. -->
+		<wiremock.version>3.13.3</wiremock.version>
+		<wiremock-jetty.version>12.0.31</wiremock-jetty.version>
 	</properties>
 
 	<dependencyManagement>

@@ -70,6 +70,19 @@ class ChatControllerTest {
   }
 
   @Test
+  void testReceiveMessageSurfacesValidationRejectionAsMessagingException() {
+
+    Message incomingMessage = new Message();
+    when(chatService.handleMessage(ROOM_ID, incomingMessage))
+        .thenThrow(new com.platform.chat.service.ChatValidationException("blank"));
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> chatController.receiveMessage(ROOM_ID, incomingMessage, headersFor("alice")))
+        .isInstanceOf(MessagingException.class)
+        .hasMessageContaining("blank");
+  }
+
+  @Test
   void testReceiveMessageBroadcastsNothingWhenTheServiceIgnoresTheEvent() {
 
     Message incomingMessage = new Message();

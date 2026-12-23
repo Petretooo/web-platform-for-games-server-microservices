@@ -30,6 +30,12 @@ public class ChatServiceImpl implements ChatService {
   static final int JOIN_HISTORY_SIZE = 50;
 
   /**
+   * Maximum length of a chat message in characters (CHAT-05). The frontend mirrors this bound
+   * so the limit is enforced before sending as well as on the server.
+   */
+  static final int MAX_MESSAGE_LENGTH = 500;
+
+  /**
    * Repository persisting and deleting the room chat histories.
    */
   private final MessageRepository messageRepository;
@@ -122,6 +128,8 @@ public class ChatServiceImpl implements ChatService {
 
   private MessageDiscussion messageDiscussionForNewMessage(String roomId, Message message) {
 
+    validateMessage(message);
+    message.setMessage(message.getMessage().trim());
     Message savedMessage = addMessage(roomId, message);
     List<Message> newMessages = List.of(savedMessage);
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.MESSAGE, newMessages);
@@ -144,6 +152,25 @@ public class ChatServiceImpl implements ChatService {
     List<Message> noMessages = List.of();
     MessageDiscussion discussion = buildMessageDiscussion(GameRoomStatus.LEAVE, noMessages);
     return discussion;
+  }
+
+  /**
+   * Validates a MESSAGE event's text (CHAT-05): it must be present, non-blank after trimming and
+   * within {@link #MAX_MESSAGE_LENGTH}. JOIN and LEAVE events carry no text and are not validated.
+   *
+   * @param message the incoming message
+   * @throws ChatValidationException when the text is missing, blank or too long
+   */
+  private static void validateMessage(Message message) {
+
+    String text = message.getMessage();
+    if (text == null || text.isBlank()) {
+      throw new ChatValidationException("Chat message must not be blank");
+    }
+    if (text.trim().length() > MAX_MESSAGE_LENGTH) {
+      throw new ChatValidationException(
+          "Chat message must not exceed " + MAX_MESSAGE_LENGTH + " characters");
+    }
   }
 
   private MessageDiscussion buildMessageDiscussion(GameRoomStatus status, List<Message> messages) {

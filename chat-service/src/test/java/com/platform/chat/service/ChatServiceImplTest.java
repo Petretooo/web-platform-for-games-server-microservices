@@ -1,6 +1,7 @@
 package com.platform.chat.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -257,6 +258,68 @@ class ChatServiceImplTest {
     Instant persistedTimestamp = persistedMessage.getTimestamp();
     String persistedDateString = persistedTimestamp.toString();
     assertThat(savedMessage.getDate()).isEqualTo(persistedDateString);
+  }
+
+  @Test
+  void testBlankMessageIsRejectedWithoutPersisting() {
+
+    Message blankMessage = incomingMessage(GameRoomStatus.MESSAGE);
+    blankMessage.setMessage("   ");
+
+    assertThatThrownBy(() -> chatService.handleMessage(ROOM_ID, blankMessage))
+        .isInstanceOf(ChatValidationException.class)
+        .hasMessageContaining("blank");
+    verifyNoInteractions(messageRepository);
+  }
+
+  @Test
+  void testNullMessageIsRejectedWithoutPersisting() {
+
+    Message nullMessage = incomingMessage(GameRoomStatus.MESSAGE);
+    nullMessage.setMessage(null);
+
+    assertThatThrownBy(() -> chatService.handleMessage(ROOM_ID, nullMessage))
+        .isInstanceOf(ChatValidationException.class);
+    verifyNoInteractions(messageRepository);
+  }
+
+  @Test
+  void testOverLengthMessageIsRejectedWithoutPersisting() {
+
+    Message longMessage = incomingMessage(GameRoomStatus.MESSAGE);
+    longMessage.setMessage("x".repeat(ChatServiceImpl.MAX_MESSAGE_LENGTH + 1));
+
+    assertThatThrownBy(() -> chatService.handleMessage(ROOM_ID, longMessage))
+        .isInstanceOf(ChatValidationException.class)
+        .hasMessageContaining(String.valueOf(ChatServiceImpl.MAX_MESSAGE_LENGTH));
+    verifyNoInteractions(messageRepository);
+  }
+
+  @Test
+  void testMessageAtMaximumLengthIsAccepted() {
+
+    stubSaveReturnsThePersistedEntity();
+    Message maxMessage = incomingMessage(GameRoomStatus.MESSAGE);
+    maxMessage.setMessage("x".repeat(ChatServiceImpl.MAX_MESSAGE_LENGTH));
+
+    MessageDiscussion discussion = chatService.handleMessage(ROOM_ID, maxMessage);
+
+    assertThat(discussion.getMessages()).hasSize(SINGLE_MESSAGE_COUNT);
+  }
+
+  @Test
+  void testMessageTextIsTrimmedBeforePersisting() {
+
+    stubSaveReturnsThePersistedEntity();
+    Message paddedMessage = incomingMessage(GameRoomStatus.MESSAGE);
+    paddedMessage.setMessage("  " + MESSAGE + "  ");
+
+    chatService.handleMessage(ROOM_ID, paddedMessage);
+
+    ArgumentCaptor<com.platform.chat.model.Message> storedMessageCaptor =
+        ArgumentCaptor.forClass(com.platform.chat.model.Message.class);
+    verify(messageRepository).save(storedMessageCaptor.capture());
+    assertThat(storedMessageCaptor.getValue().getMessage()).isEqualTo(MESSAGE);
   }
 
   @Test

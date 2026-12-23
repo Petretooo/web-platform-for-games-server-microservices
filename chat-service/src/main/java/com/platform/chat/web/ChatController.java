@@ -3,6 +3,7 @@ package com.platform.chat.web;
 import com.platform.chat.dto.Message;
 import com.platform.chat.dto.MessageDiscussion;
 import com.platform.chat.service.ChatService;
+import com.platform.chat.service.ChatValidationException;
 import com.platform.common.security.HandshakePrincipal;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.MessagingException;
@@ -66,7 +67,12 @@ public class ChatController {
     // CHAT-02: chat is room-broadcast; a client-supplied recipient is never trusted.
     message.setReceiverName(null);
 
-    MessageDiscussion discussion = chatService.handleMessage(roomId, message);
-    return discussion;
+    try {
+      return chatService.handleMessage(roomId, message);
+    } catch (ChatValidationException exception) {
+      // CHAT-05: surface the rejection to the sender as a STOMP ERROR frame
+      // instead of persisting or silently dropping the message.
+      throw new MessagingException(exception.getMessage());
+    }
   }
 }

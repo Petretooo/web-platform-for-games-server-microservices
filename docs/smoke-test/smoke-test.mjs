@@ -46,11 +46,11 @@ async function api(path, { method = "GET", token, body } = {}) {
 
 function stompConnect(wsPath, token) {
   return new Promise((resolve, reject) => {
-    // Browsers cannot set Authorization headers on WebSocket handshakes; the
-    // platform JWT rides as ?token= (see JwtHandshakeInterceptor).
-    const url = `${GATEWAY}${wsPath}?token=${encodeURIComponent(token || "")}`;
+    // The JWT rides in the STOMP CONNECT frame's Authorization header,
+    // never in the URL (SEC-09; see StompChannelInterceptor).
     const client = new Client({
-      webSocketFactory: () => new SockJS(url),
+      webSocketFactory: () => new SockJS(`${GATEWAY}${wsPath}`),
+      connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
       reconnectDelay: 0,
       onConnect: () => resolve(adapter),
       onStompError: (frame) => reject(new Error(String(frame))),

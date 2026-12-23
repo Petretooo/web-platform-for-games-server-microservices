@@ -1,6 +1,6 @@
 package com.platform.hangman.multiplayer.config;
 
-import com.platform.common.security.JwtHandshakeInterceptor;
+import com.platform.common.security.JwtTokenValidator;
 import com.platform.common.security.RoomMembershipChecker;
 import com.platform.common.security.StompChannelInterceptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -40,22 +40,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    */
   static final String USER_DESTINATION_PREFIX = "/user";
 
-  /**
-   * The interceptor rejecting handshakes without a valid platform JWT.
-   */
-  private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
+  private final JwtTokenValidator tokenValidator;
 
   private final ObjectProvider<RoomMembershipChecker> membershipCheckerProvider;
 
   /**
-   * Constructs the WebSocket configuration over the shared JWT handshake interceptor.
+   * Constructs the WebSocket configuration over the shared JWT validator.
    *
-   * @param jwtHandshakeInterceptor the interceptor rejecting unauthenticated handshakes
+   * @param tokenValidator validates the Bearer token on STOMP CONNECT frames
+   * @param membershipCheckerProvider the room membership checker, when the service has one
    */
   public WebSocketConfig(
-      JwtHandshakeInterceptor jwtHandshakeInterceptor,
+      JwtTokenValidator tokenValidator,
       ObjectProvider<RoomMembershipChecker> membershipCheckerProvider) {
-    this.jwtHandshakeInterceptor = jwtHandshakeInterceptor;
+    this.tokenValidator = tokenValidator;
     this.membershipCheckerProvider = membershipCheckerProvider;
   }
 
@@ -65,11 +63,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   @Override
   public void registerStompEndpoints(StompEndpointRegistry registry) {
 
-    registry
-        .addEndpoint(STOMP_ENDPOINT)
-        .addInterceptors(jwtHandshakeInterceptor)
-        .setAllowedOriginPatterns("*")
-        .withSockJS();
+    registry.addEndpoint(STOMP_ENDPOINT).setAllowedOriginPatterns("*").withSockJS();
   }
 
   /**
@@ -90,6 +84,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   public void configureClientInboundChannel(ChannelRegistration registration) {
     registration.interceptors(
         new StompChannelInterceptor(
-            BROKER_DESTINATIONS, membershipCheckerProvider.getIfAvailable()));
+            BROKER_DESTINATIONS, membershipCheckerProvider.getIfAvailable(), tokenValidator));
   }
 }

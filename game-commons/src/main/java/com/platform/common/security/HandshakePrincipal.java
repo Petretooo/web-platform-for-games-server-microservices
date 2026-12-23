@@ -6,7 +6,7 @@ import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 
 /**
- * Resolves the verified username bound to a STOMP session by {@link JwtHandshakeInterceptor}.
+ * Resolves the verified username bound to a STOMP session by {@link StompChannelInterceptor}.
  * Controllers must derive the sender from this principal instead of trusting sender fields in
  * client-supplied message payloads.
  */
@@ -26,7 +26,7 @@ public final class HandshakePrincipal {
     if (sessionAttributes == null) {
       return Optional.empty();
     }
-    Object username = sessionAttributes.get(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME);
+    Object username = sessionAttributes.get(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME);
     return username instanceof String value && !value.isBlank()
         ? Optional.of(value)
         : Optional.empty();

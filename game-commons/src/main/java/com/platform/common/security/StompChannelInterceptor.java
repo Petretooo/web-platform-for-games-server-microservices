@@ -12,26 +12,40 @@ import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.support.ChannelInterceptor;
 
 /**
- * Inbound STOMP authorization (SEC-03). CONNECT requires the verified handshake principal;
- * SUBSCRIBE is restricted to the service's broker destinations and SEND to the {@code /app}
- * prefix, so clients cannot publish directly to server-owned broadcast topics. When a
- * {@link RoomMembershipChecker} is present, room-scoped destinations additionally require the
- * principal to be a member of the room named by the destination's last segment.
+ * Inbound STOMP authorization (SEC-03, SEC-09). CONNECT authenticates the platform JWT carried
+ * in the frame's {@code Authorization: Bearer} header - never in the URL - and binds the verified
+ * username to the session; SUBSCRIBE is restricted to the service's broker destinations and SEND
+ * to the {@code /app} prefix, so clients cannot publish directly to server-owned broadcast
+ * topics. When a {@link RoomMembershipChecker} is present, room-scoped destinations additionally
+ * require the principal to be a member of the room named by the destination's last segment.
  */
 public class StompChannelInterceptor implements ChannelInterceptor {
+
+  /**
+   * Session attribute under which the username verified at CONNECT is stored, so downstream
+   * handlers and messaging can identify the connected user.
+   */
+  public static final String SESSION_ATTRIBUTE_USERNAME = "username";
 
   private static final Logger logger = LoggerFactory.getLogger(StompChannelInterceptor.class);
 
   private static final String APPLICATION_PREFIX = "/app";
 
+  private static final String BEARER_PREFIX = "Bearer ";
+
   private final String[] brokerDestinations;
 
   private final RoomMembershipChecker membershipChecker;
 
+  private final JwtTokenValidator tokenValidator;
+
   public StompChannelInterceptor(
-      String[] brokerDestinations, RoomMembershipChecker membershipChecker) {
+      String[] brokerDestinations,
+      RoomMembershipChecker membershipChecker,
+      JwtTokenValidator tokenValidator) {
     this.brokerDestinations = brokerDestinations;
     this.membershipChecker = membershipChecker;
+    this.tokenValidator = tokenValidator;
   }
 
   @Override
@@ -42,7 +56,9 @@ public class StompChannelInterceptor implements ChannelInterceptor {
       return message;
     }
     switch (type) {
-      case CONNECT -> requirePrincipal(accessor);
+      case CONNECT -> {
+        return authenticateConnect(message, accessor);
+      }
       case SUBSCRIBE -> authorizeSubscribe(accessor);
       case MESSAGE -> authorizeSend(accessor);
       default -> {
@@ -52,9 +68,33 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     return message;
   }
 
+  private Message<?> authenticateConnect(Message<?> message, SimpMessageHeaderAccessor accessor) {
+    String authorization = firstNativeHeader(accessor, "Authorization");
+    String token =
+        switch (authorization) {
+          case null -> null;
+          case String header when header.startsWith(BEARER_PREFIX) ->
+              header.substring(BEARER_PREFIX.length());
+          default -> null;
+        };
+    String username =
+        token == null || token.isBlank() ? null : tokenValidator.validate(token).orElse(null);
+    if (username == null) {
+      throw new MessagingException("STOMP CONNECT without a valid Bearer token");
+    }
+    java.util.Map<String, Object> sessionAttributes =
+        accessor.getSessionAttributes() == null
+            ? new java.util.HashMap<>()
+            : accessor.getSessionAttributes();
+    sessionAttributes.put(SESSION_ATTRIBUTE_USERNAME, username);
+    accessor.setSessionAttributes(sessionAttributes);
+    return org.springframework.messaging.support.MessageBuilder.createMessage(
+        message.getPayload(), accessor.getMessageHeaders());
+  }
+
   private void requirePrincipal(SimpMessageHeaderAccessor accessor) {
     if (principalUsername(accessor).isEmpty()) {
-      throw new MessagingException("STOMP CONNECT without a verified principal");
+      throw new MessagingException("STOMP frame without a verified principal");
     }
   }
 
@@ -115,7 +155,7 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     if (sessionAttributes == null) {
       return java.util.Optional.empty();
     }
-    Object username = sessionAttributes.get(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME);
+    Object username = sessionAttributes.get(SESSION_ATTRIBUTE_USERNAME);
     return username instanceof String value && !value.isBlank()
         ? java.util.Optional.of(value)
         : java.util.Optional.empty();

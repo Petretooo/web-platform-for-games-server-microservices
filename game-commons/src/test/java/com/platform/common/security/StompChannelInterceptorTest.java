@@ -1,11 +1,13 @@
 package com.platform.common.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -15,9 +17,9 @@ import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.support.MessageBuilder;
 
 /**
- * Tests for {@link StompChannelInterceptor}: CONNECT requires a principal, SUBSCRIBE/SEND are
- * restricted to broker and {@code /app} destinations, and room membership is enforced when a
- * checker is present.
+ * Tests for {@link StompChannelInterceptor}: CONNECT authenticates the Bearer token in the frame
+ * header (SEC-09) and binds the principal, SUBSCRIBE/SEND are restricted to broker and {@code /app}
+ * destinations, and room membership is enforced when a checker is present.
  */
 class StompChannelInterceptorTest {
 
@@ -25,24 +27,46 @@ class StompChannelInterceptorTest {
 
   private final MessageChannel channel = mock(MessageChannel.class);
 
+  private final JwtTokenValidator tokenValidator = mock(JwtTokenValidator.class);
+
   @Test
-  void connectWithoutPrincipalIsRejected() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+  void connectWithoutTokenIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
     assertThrows(
         MessagingException.class, () -> interceptor.preSend(connectMessage(null), channel));
   }
 
   @Test
-  void connectWithPrincipalPasses() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+  void connectWithInvalidTokenIsRejected() {
+    when(tokenValidator.validate("bad-token")).thenReturn(Optional.empty());
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
-    assertDoesNotThrow(() -> interceptor.preSend(connectMessage("alice"), channel));
+    assertThrows(
+        MessagingException.class, () -> interceptor.preSend(connectMessage("bad-token"), channel));
+  }
+
+  @Test
+  void connectWithValidTokenBindsThePrincipal() {
+    when(tokenValidator.validate("good-token")).thenReturn(Optional.of("alice"));
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    Message<?> message = connectMessage("good-token");
+    Message<?> authenticated = assertDoesNotThrow(() -> interceptor.preSend(message, channel));
+
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.wrap(authenticated);
+    assertEquals(
+        "alice",
+        accessor.getSessionAttributes().get(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME));
   }
 
   @Test
   void subscribeToBrokerDestinationPassesWithoutChecker() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
     assertDoesNotThrow(
         () -> interceptor.preSend(subscribeMessage("/tictactoe/room-1", "alice"), channel));
@@ -50,7 +74,8 @@ class StompChannelInterceptorTest {
 
   @Test
   void subscribeOutsideBrokerDestinationsIsRejected() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
     assertThrows(
         MessagingException.class,
@@ -59,7 +84,8 @@ class StompChannelInterceptorTest {
 
   @Test
   void sendToBrokerTopicDirectlyIsRejected() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
     assertThrows(
         MessagingException.class,
@@ -68,7 +94,8 @@ class StompChannelInterceptorTest {
 
   @Test
   void sendUnderAppPrefixPassesWithoutChecker() {
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, null);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
 
     assertDoesNotThrow(
         () -> interceptor.preSend(sendMessage("/app/message/tictactoe/room-1", "alice"), channel));
@@ -78,7 +105,8 @@ class StompChannelInterceptorTest {
   void nonMemberCannotSubscribeOrSend() {
     RoomMembershipChecker checker = mock(RoomMembershipChecker.class);
     when(checker.isMember("alice", "room-1")).thenReturn(false);
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, checker);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, checker, tokenValidator);
 
     assertThrows(
         MessagingException.class,
@@ -92,7 +120,8 @@ class StompChannelInterceptorTest {
   void memberCanSubscribeAndSend() {
     RoomMembershipChecker checker = mock(RoomMembershipChecker.class);
     when(checker.isMember("alice", "room-1")).thenReturn(true);
-    StompChannelInterceptor interceptor = new StompChannelInterceptor(BROKERS, checker);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, checker, tokenValidator);
 
     assertDoesNotThrow(
         () -> interceptor.preSend(subscribeMessage("/tictactoe/room-1", "alice"), channel));
@@ -100,11 +129,10 @@ class StompChannelInterceptorTest {
         () -> interceptor.preSend(sendMessage("/app/message/tictactoe/room-1", "alice"), channel));
   }
 
-  private Message<?> connectMessage(String username) {
+  private Message<?> connectMessage(String token) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.CONNECT);
-    if (username != null) {
-      accessor.setSessionAttributes(
-          Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    if (token != null) {
+      accessor.setNativeHeader("Authorization", "Bearer " + token);
     }
     return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
   }
@@ -112,17 +140,17 @@ class StompChannelInterceptorTest {
   private Message<?> subscribeMessage(String destination, String username) {
     SimpMessageHeaderAccessor accessor =
         SimpMessageHeaderAccessor.create(SimpMessageType.SUBSCRIBE);
-    accessor.setNativeHeader("destination", destination);
     accessor.setSessionAttributes(
-        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    accessor.setNativeHeader("destination", destination);
     return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
   }
 
   private Message<?> sendMessage(String destination, String username) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
-    accessor.setNativeHeader("destination", destination);
     accessor.setSessionAttributes(
-        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    accessor.setNativeHeader("destination", destination);
     return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
   }
 }

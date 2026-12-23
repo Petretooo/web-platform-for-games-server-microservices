@@ -18,7 +18,7 @@ class HandshakePrincipalTest {
   void returnsUsernameFromSessionAttributes() {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
     accessor.setSessionAttributes(
-        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, "alice"));
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, "alice"));
 
     assertEquals(Optional.of("alice"), HandshakePrincipal.username(accessor.getMessageHeaders()));
   }

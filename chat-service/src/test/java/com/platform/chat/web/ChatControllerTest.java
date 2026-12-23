@@ -8,7 +8,7 @@ import com.platform.chat.dto.Message;
 import com.platform.chat.dto.MessageDiscussion;
 import com.platform.chat.service.ChatService;
 import com.platform.chat.util.GameRoomStatus;
-import com.platform.common.security.JwtHandshakeInterceptor;
+import com.platform.common.security.StompChannelInterceptor;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -65,7 +65,7 @@ class ChatControllerTest {
   private MessageHeaders headersFor(String username) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
     accessor.setSessionAttributes(
-        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
     return accessor.getMessageHeaders();
   }
 

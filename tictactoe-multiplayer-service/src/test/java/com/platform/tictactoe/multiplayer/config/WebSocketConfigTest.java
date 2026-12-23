@@ -4,7 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.platform.common.security.JwtHandshakeInterceptor;
+import com.platform.common.security.JwtTokenValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +29,7 @@ class WebSocketConfigTest {
 
   private static final String USER_DESTINATION_PREFIX = "/user";
 
-  @Mock private JwtHandshakeInterceptor jwtHandshakeInterceptor;
+  @Mock private JwtTokenValidator tokenValidator;
 
   @Mock private StompEndpointRegistry stompEndpointRegistry;
 
@@ -41,7 +41,7 @@ class WebSocketConfigTest {
 
   @BeforeEach
   void setUp() {
-    webSocketConfig = new WebSocketConfig(jwtHandshakeInterceptor, mock(ObjectProvider.class));
+    webSocketConfig = new WebSocketConfig(tokenValidator, mock(ObjectProvider.class));
   }
 
   @Test
@@ -49,14 +49,10 @@ class WebSocketConfigTest {
 
     when(stompEndpointRegistry.addEndpoint(STOMP_ENDPOINT))
         .thenReturn(stompWebSocketEndpointRegistration);
-    when(stompWebSocketEndpointRegistration.addInterceptors(jwtHandshakeInterceptor))
-        .thenReturn(stompWebSocketEndpointRegistration);
     when(stompWebSocketEndpointRegistration.setAllowedOriginPatterns("*"))
         .thenReturn(stompWebSocketEndpointRegistration);
 
     webSocketConfig.registerStompEndpoints(stompEndpointRegistry);
-
-    verify(stompWebSocketEndpointRegistration).addInterceptors(jwtHandshakeInterceptor);
     verify(stompWebSocketEndpointRegistration).setAllowedOriginPatterns("*");
     verify(stompWebSocketEndpointRegistration).withSockJS();
   }

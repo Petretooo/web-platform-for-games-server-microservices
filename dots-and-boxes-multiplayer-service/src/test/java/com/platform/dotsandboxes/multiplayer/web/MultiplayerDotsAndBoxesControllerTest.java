@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.platform.common.security.JwtHandshakeInterceptor;
+import com.platform.common.security.StompChannelInterceptor;
 import com.platform.dotsandboxes.multiplayer.client.UserServiceClient;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesResultDto;
@@ -81,7 +81,7 @@ class MultiplayerDotsAndBoxesControllerTest {
   private MessageHeaders headersFor(String username) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
     accessor.setSessionAttributes(
-        Map.of(JwtHandshakeInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
     return accessor.getMessageHeaders();
   }
 }

@@ -7,9 +7,9 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * Integration tests for {@link JwtHandshakeAutoConfiguration}: the shared handshake security must
- * wire itself into every service that declares the signing-secret property, must fail startup on a
- * blank secret, and must stay out of the way when a service defines its own interceptor.
+ * Integration tests for {@link JwtHandshakeAutoConfiguration}: the shared JWT validator must wire
+ * itself into every service that declares the signing-secret property and must fail startup on a
+ * blank secret.
  */
 public class JwtHandshakeAutoConfigurationTest {
 
@@ -44,10 +44,7 @@ public class JwtHandshakeAutoConfigurationTest {
 
     contextRunner
         .withPropertyValues(VALID_SECRET_SETTING)
-        .run(context -> {
-          assertThat(context).hasSingleBean(JwtTokenValidator.class);
-          assertThat(context).hasSingleBean(JwtHandshakeInterceptor.class);
-        });
+        .run(context -> assertThat(context).hasSingleBean(JwtTokenValidator.class));
   }
 
   @Test
@@ -63,23 +60,8 @@ public class JwtHandshakeAutoConfigurationTest {
   }
 
   @Test
-  void testAutoConfigurationBacksOffForServiceDefinedInterceptor() {
-
-    JwtTokenValidator serviceDefinedValidator = new JwtTokenValidator(SECRET);
-    contextRunner
-        .withPropertyValues(VALID_SECRET_SETTING)
-        .withBean(
-            JwtHandshakeInterceptor.class,
-            () -> new JwtHandshakeInterceptor(serviceDefinedValidator))
-        .run(context -> assertThat(context).hasSingleBean(JwtHandshakeInterceptor.class));
-  }
-
-  @Test
   void testNoBeansWhenSecretPropertyAbsent() {
 
-    contextRunner.run(context -> {
-      assertThat(context).doesNotHaveBean(JwtTokenValidator.class);
-      assertThat(context).doesNotHaveBean(JwtHandshakeInterceptor.class);
-    });
+    contextRunner.run(context -> assertThat(context).doesNotHaveBean(JwtTokenValidator.class));
   }
 }

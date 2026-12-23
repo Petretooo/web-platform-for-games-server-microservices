@@ -2,19 +2,17 @@ package com.platform.common.security;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Auto-registers the shared WebSocket handshake authentication in every service that declares the
- * {@value #JWT_SECRET_PROPERTY} property (all four STOMP services do), so no per-service component
- * scanning or duplicated configuration classes are needed.
+ * Auto-registers the shared JWT validator in every service that declares the {@value
+ * #JWT_SECRET_PROPERTY} property (all four STOMP services do), so no per-service component
+ * scanning or duplicated configuration classes are needed. The validator authenticates STOMP
+ * CONNECT frames (SEC-09); the HTTP handshake itself is unauthenticated.
  *
  * <p>Registered via {@code
- * META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports}. Both beans
- * back off when a service already defines its own, so a service can always override the shared
- * behaviour.
+ * META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports}.
  */
 @AutoConfiguration
 @ConditionalOnProperty(name = JwtHandshakeAutoConfiguration.JWT_SECRET_PROPERTY)
@@ -41,18 +39,5 @@ public class JwtHandshakeAutoConfiguration {
   @Bean
   public JwtTokenValidator jwtTokenValidator(@Value(JWT_SECRET_PLACEHOLDER) String jwtSecret) {
     return new JwtTokenValidator(jwtSecret);
-  }
-
-  /**
-   * Registers the handshake interceptor for STOMP endpoint registration, unless the service already
-   * provides one of its own.
-   *
-   * @param tokenValidator the validator bean created above
-   * @return interceptor to add to WebSocket handler registrations
-   */
-  @Bean
-  @ConditionalOnMissingBean(JwtHandshakeInterceptor.class)
-  public JwtHandshakeInterceptor jwtHandshakeInterceptor(JwtTokenValidator tokenValidator) {
-    return new JwtHandshakeInterceptor(tokenValidator);
   }
 }

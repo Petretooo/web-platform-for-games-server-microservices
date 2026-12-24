@@ -24,4 +24,21 @@ public interface DotRepository extends Neo4jRepository<Dot, String> {
    */
   @Query("MATCH (dot:Dot {xAxis: $xAxis, yAxis: $yAxis}) RETURN dot")
   Optional<Dot> findByXAxisAndYAxis(@Param("xAxis") String xAxis, @Param("yAxis") String yAxis);
+
+  /**
+   * Seeds one board dot by its axis coordinates with a {@code MERGE} on the coordinate pair
+   * (DB-06): the unique {@code (xAxis, yAxis)} constraint created by the graph migrations makes
+   * concurrent startups converge on exactly one node per coordinate, and an existing dot keeps
+   * its stored id instead of being duplicated. Replaces the check-then-save seeding, whose
+   * find-then-insert race let two concurrent startups create duplicate dots.
+   *
+   * @param xAxis the column coordinate (letter) of the dot
+   * @param yAxis the row coordinate (number) of the dot
+   * @param dotId the id assigned when the dot is first created
+   * @return the dot at the given coordinates, newly created or already stored
+   */
+  @Query(
+      "MERGE (dot:Dot {xAxis: $xAxis, yAxis: $yAxis}) ON CREATE SET dot.dotId = $dotId RETURN dot")
+  Dot seedDot(
+      @Param("xAxis") String xAxis, @Param("yAxis") String yAxis, @Param("dotId") String dotId);
 }

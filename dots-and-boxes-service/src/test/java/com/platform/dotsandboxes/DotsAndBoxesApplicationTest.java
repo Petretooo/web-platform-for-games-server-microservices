@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.platform.dotsandboxes.config.BoardSeeder;
+import com.platform.dotsandboxes.config.GraphMigrationRunner;
 import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.dot.DotRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
@@ -50,6 +51,8 @@ class DotsAndBoxesApplicationTest {
   @MockitoBean private EdgeRepository edgeRepository;
 
   @MockitoBean private BoardSeeder boardSeeder;
+
+  @MockitoBean private GraphMigrationRunner graphMigrationRunner;
 
   @Autowired private ApplicationContext applicationContext;
 

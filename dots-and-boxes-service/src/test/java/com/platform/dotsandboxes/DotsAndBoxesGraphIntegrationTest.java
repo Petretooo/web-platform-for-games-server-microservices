@@ -1,7 +1,9 @@
 package com.platform.dotsandboxes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.platform.dotsandboxes.config.BoardSeeder;
 import com.platform.dotsandboxes.kafka.GameRecordProducerService;
 import com.platform.dotsandboxes.kafka.StatusListener;
 import com.platform.dotsandboxes.model.Box;
@@ -12,9 +14,15 @@ import com.platform.dotsandboxes.repository.dot.DotRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.game.DotsAndBoxesGameRepository;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.neo4j.driver.exceptions.ClientException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -60,6 +68,10 @@ class DotsAndBoxesGraphIntegrationTest {
 
   @Autowired private DotsAndBoxesGameRepository gameRepository;
 
+  @Autowired private BoardSeeder boardSeeder;
+
+  @Autowired private Neo4jClient neo4jClient;
+
   // Kafka auto-configuration is excluded above; the producer needs a
   // KafkaTemplate, so it is replaced by a mock for this graph-only suite.
   @MockitoBean private GameRecordProducerService gameRecordProducerService;
@@ -73,6 +85,55 @@ class DotsAndBoxesGraphIntegrationTest {
     assertThat(dotRepository.findByXAxisAndYAxis("A", "1")).isPresent();
     assertThat(dotRepository.findByXAxisAndYAxis("G", "7")).isPresent();
     assertThat(dotRepository.findByXAxisAndYAxis("H", "1")).isEmpty();
+  }
+
+  @Test
+  void uniqueConstraintsExistAndRejectDuplicateDots() {
+    // DB-06: the versioned migrations created the identity constraints.
+    Set<String> constraintNames =
+        neo4jClient.query("SHOW CONSTRAINTS").fetch().all().stream()
+            .map(record -> (String) record.get("name"))
+            .collect(java.util.stream.Collectors.toSet());
+    assertThat(constraintNames)
+        .contains(
+            "dot_coordinate_unique",
+            "dot_id_unique",
+            "game_id_unique",
+            "box_id_unique",
+            "edge_id_unique",
+            "player_user_id_unique",
+            "game_room_id_unique");
+
+    // A second dot at an existing coordinate fails explicitly instead of duplicating.
+    assertThatThrownBy(
+            () -> neo4jClient.query("CREATE (:Dot {dotId: 'dup-1', xAxis: 'A', yAxis: '1'})").run())
+        .isInstanceOf(ClientException.class)
+        .hasMessageContaining("ConstraintViolation");
+  }
+
+  @Test
+  void concurrentSeedingProducesExactly49UniqueDots() throws Exception {
+    // DB-06 acceptance: two concurrent startups (here, two concurrent seed runs)
+    // converge on exactly 49 unique shared dots.
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    CountDownLatch startGate = new CountDownLatch(1);
+    Runnable seed =
+        () -> {
+          try {
+            startGate.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+          }
+          boardSeeder.run(null);
+        };
+    executor.submit(seed);
+    executor.submit(seed);
+    startGate.countDown();
+    executor.shutdown();
+    assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+
+    assertThat(dotRepository.count()).isEqualTo(49);
   }
 
   @Test

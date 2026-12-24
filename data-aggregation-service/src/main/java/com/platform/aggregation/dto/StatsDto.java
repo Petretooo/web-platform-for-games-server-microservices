@@ -12,7 +12,7 @@ import com.platform.aggregation.model.Stats;
  * @param gameMode the game mode the aggregated rows happened in
  * @param popularityCounter popularity summed over the title-and-mode group
  */
-public record StatsDto(String gameTitle, String gameMode, int popularityCounter) {
+public record StatsDto(String gameTitle, String gameMode, long popularityCounter) {
 
   /**
    * Maps a persisted stats row to its aggregated representation.

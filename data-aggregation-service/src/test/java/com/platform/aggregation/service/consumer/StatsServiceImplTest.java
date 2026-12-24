@@ -16,7 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Unit tests for {@link StatsServiceImpl}: persisting counted rows and the read-side aggregation —
- * popularity summed per game title and mode, in insertion order.
+ * popularity summed per game title and mode by the repository's SQL {@code GROUP BY} (DB-04),
+ * never by loading rows into memory.
  */
 @ExtendWith(MockitoExtension.class)
 class StatsServiceImplTest {
@@ -29,19 +30,13 @@ class StatsServiceImplTest {
 
   private static final String MODE_SINGLEPLAYER = "SINGLEPLAYER";
 
-  private static final int COUNTER_TWO = 2;
+  private static final long COUNTER_FOUR = 4L;
 
-  private static final int COUNTER_THREE = 3;
+  private static final long COUNTER_FIVE = 5L;
 
-  private static final int COUNTER_FOUR = 4;
+  private static final long COUNTER_SEVEN = 7L;
 
-  private static final int COUNTER_FIVE = 5;
-
-  private static final int COUNTER_SEVEN = 7;
-
-  private static final int SUM_OF_TWO_AND_THREE = 5;
-
-  private static final int NO_STATS = 0;
+  private static final long SUM_OF_TWO_AND_THREE = 5L;
 
   private static final int THREE_GROUPS = 3;
 
@@ -58,7 +53,7 @@ class StatsServiceImplTest {
   @Test
   void testSaveStatsPersistsTheCountedRow() {
 
-    Stats countedStats = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, COUNTER_TWO);
+    Stats countedStats = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, 2L);
 
     statsService.saveStats(countedStats);
 
@@ -66,122 +61,93 @@ class StatsServiceImplTest {
   }
 
   @Test
-  void testFindAllSumsThePopularityPerTitleAndMode() {
+  void testFindAllReturnsTheRepositoryAggregation() {
 
-    Stats firstRow = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, COUNTER_TWO);
-    Stats secondRow = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, COUNTER_THREE);
-    Stats thirdRow = statsRow(TITLE_TICTACTOE, MODE_SINGLEPLAYER, COUNTER_FOUR);
-    Stats fourthRow = statsRow(TITLE_HANGMAN, MODE_MULTIPLAYER, COUNTER_FIVE);
-    List<Stats> storedStats = List.of(firstRow, secondRow, thirdRow, fourthRow);
-    when(statsRepository.findAll()).thenReturn(storedStats);
+    List<StatsDto> aggregated =
+        List.of(
+            new StatsDto(TITLE_TICTACTOE, MODE_MULTIPLAYER, SUM_OF_TWO_AND_THREE),
+            new StatsDto(TITLE_TICTACTOE, MODE_SINGLEPLAYER, COUNTER_FOUR),
+            new StatsDto(TITLE_HANGMAN, MODE_MULTIPLAYER, COUNTER_FIVE));
+    when(statsRepository.findAggregatedStats()).thenReturn(aggregated);
 
-    List<StatsDto> aggregatedStats = statsService.findAll();
+    List<StatsDto> result = statsService.findAll();
 
-    verify(statsRepository).findAll();
-    int groupCount = aggregatedStats.size();
-    assertThat(groupCount).isEqualTo(THREE_GROUPS);
-
-    StatsDto tictactoeMultiplayer = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_MULTIPLAYER);
-    int firstPopularity = tictactoeMultiplayer.popularityCounter();
-    assertThat(firstPopularity).isEqualTo(SUM_OF_TWO_AND_THREE);
-
-    StatsDto tictactoeSingleplayer = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_SINGLEPLAYER);
-    int secondPopularity = tictactoeSingleplayer.popularityCounter();
-    assertThat(secondPopularity).isEqualTo(COUNTER_FOUR);
-
-    StatsDto hangmanMultiplayer = findGroup(aggregatedStats, TITLE_HANGMAN, MODE_MULTIPLAYER);
-    int thirdPopularity = hangmanMultiplayer.popularityCounter();
-    assertThat(thirdPopularity).isEqualTo(COUNTER_FIVE);
+    verify(statsRepository).findAggregatedStats();
+    assertThat(result).isEqualTo(aggregated);
+    assertThat(result).hasSize(THREE_GROUPS);
   }
 
   @Test
-  void testFindAllByGameTitleSumsThePopularityOfTheTitle() {
+  void testFindAllByGameTitleReturnsTheRepositoryAggregationForTheTitle() {
 
-    Stats firstRow = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, COUNTER_TWO);
-    Stats secondRow = statsRow(TITLE_TICTACTOE, MODE_MULTIPLAYER, COUNTER_THREE);
-    Stats thirdRow = statsRow(TITLE_TICTACTOE, MODE_SINGLEPLAYER, COUNTER_SEVEN);
-    List<Stats> storedStats = List.of(firstRow, secondRow, thirdRow);
-    when(statsRepository.findAllByGameTitle(TITLE_TICTACTOE)).thenReturn(storedStats);
+    List<StatsDto> aggregated =
+        List.of(
+            new StatsDto(TITLE_TICTACTOE, MODE_MULTIPLAYER, SUM_OF_TWO_AND_THREE),
+            new StatsDto(TITLE_TICTACTOE, MODE_SINGLEPLAYER, COUNTER_SEVEN));
+    when(statsRepository.findAggregatedStatsByGameTitle(TITLE_TICTACTOE)).thenReturn(aggregated);
 
-    List<StatsDto> aggregatedStats = statsService.findAllByGameTitle(TITLE_TICTACTOE);
+    List<StatsDto> result = statsService.findAllByGameTitle(TITLE_TICTACTOE);
 
-    verify(statsRepository).findAllByGameTitle(TITLE_TICTACTOE);
-    int groupCount = aggregatedStats.size();
-    assertThat(groupCount).isEqualTo(TWO_GROUPS);
-
-    StatsDto multiplayerGroup = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_MULTIPLAYER);
-    int multiplayerPopularity = multiplayerGroup.popularityCounter();
-    assertThat(multiplayerPopularity).isEqualTo(SUM_OF_TWO_AND_THREE);
-
-    StatsDto singleplayerGroup = findGroup(aggregatedStats, TITLE_TICTACTOE, MODE_SINGLEPLAYER);
-    int singleplayerPopularity = singleplayerGroup.popularityCounter();
-    assertThat(singleplayerPopularity).isEqualTo(COUNTER_SEVEN);
+    verify(statsRepository).findAggregatedStatsByGameTitle(TITLE_TICTACTOE);
+    assertThat(result).isEqualTo(aggregated);
+    assertThat(result).hasSize(TWO_GROUPS);
   }
 
   @Test
   void testFindAllOnAnEmptyRepositoryAggregatesNothing() {
 
-    List<Stats> noStoredStats = List.of();
-    when(statsRepository.findAll()).thenReturn(noStoredStats);
+    when(statsRepository.findAggregatedStats()).thenReturn(List.of());
 
-    List<StatsDto> aggregatedStats = statsService.findAll();
+    List<StatsDto> result = statsService.findAll();
 
-    verify(statsRepository).findAll();
-    int groupCount = aggregatedStats.size();
-    assertThat(groupCount).isEqualTo(NO_STATS);
+    verify(statsRepository).findAggregatedStats();
+    assertThat(result).isEmpty();
   }
 
   @Test
   void testFindAllByGameTitleOnAnEmptyResultAggregatesNothing() {
 
-    List<Stats> noStoredStats = List.of();
-    when(statsRepository.findAllByGameTitle(TITLE_HANGMAN)).thenReturn(noStoredStats);
+    when(statsRepository.findAggregatedStatsByGameTitle(TITLE_HANGMAN)).thenReturn(List.of());
 
-    List<StatsDto> aggregatedStats = statsService.findAllByGameTitle(TITLE_HANGMAN);
+    List<StatsDto> result = statsService.findAllByGameTitle(TITLE_HANGMAN);
 
-    verify(statsRepository).findAllByGameTitle(TITLE_HANGMAN);
-    int groupCount = aggregatedStats.size();
-    assertThat(groupCount).isEqualTo(NO_STATS);
+    verify(statsRepository).findAggregatedStatsByGameTitle(TITLE_HANGMAN);
+    assertThat(result).isEmpty();
   }
 
   @Test
   void testFindAllOnASingleRowKeepsTheRowAsItsOwnGroup() {
 
-    Stats onlyRow = statsRow(TITLE_HANGMAN, MODE_SINGLEPLAYER, COUNTER_FIVE);
-    List<Stats> storedStats = List.of(onlyRow);
-    when(statsRepository.findAll()).thenReturn(storedStats);
+    List<StatsDto> aggregated =
+        List.of(new StatsDto(TITLE_HANGMAN, MODE_SINGLEPLAYER, COUNTER_FIVE));
+    when(statsRepository.findAggregatedStats()).thenReturn(aggregated);
 
-    List<StatsDto> aggregatedStats = statsService.findAll();
+    List<StatsDto> result = statsService.findAll();
 
-    int groupCount = aggregatedStats.size();
-    assertThat(groupCount).isEqualTo(SINGLE_GROUP);
-
-    StatsDto singleGroup = aggregatedStats.get(FIRST_INDEX);
-    int popularity = singleGroup.popularityCounter();
-    assertThat(popularity).isEqualTo(COUNTER_FIVE);
+    assertThat(result).hasSize(SINGLE_GROUP);
+    assertThat(result.get(FIRST_INDEX).popularityCounter()).isEqualTo(COUNTER_FIVE);
   }
 
-  private static Stats statsRow(String gameTitle, String gameMode, int popularityCounter) {
+  @Test
+  void testFindAllKeepsSumsBeyondTheIntRange() {
+
+    // A group whose popularity exceeds Integer.MAX_VALUE must not overflow (DB-04).
+    long beyondIntRange = (long) Integer.MAX_VALUE + 1L;
+    List<StatsDto> aggregated =
+        List.of(new StatsDto(TITLE_TICTACTOE, MODE_MULTIPLAYER, beyondIntRange));
+    when(statsRepository.findAggregatedStats()).thenReturn(aggregated);
+
+    List<StatsDto> result = statsService.findAll();
+
+    assertThat(result.get(FIRST_INDEX).popularityCounter()).isEqualTo(beyondIntRange);
+  }
+
+  private static Stats statsRow(String gameTitle, String gameMode, long popularityCounter) {
 
     Stats stats = new Stats();
     stats.setGameTitle(gameTitle);
     stats.setGameMode(gameMode);
     stats.setPopularityCounter(popularityCounter);
     return stats;
-  }
-
-  private static StatsDto findGroup(
-      List<StatsDto> aggregatedStats, String gameTitle, String gameMode) {
-
-    StatsDto matchingGroup = null;
-    for (StatsDto statsDto : aggregatedStats) {
-      boolean titleMatches = statsDto.gameTitle().equals(gameTitle);
-      boolean modeMatches = statsDto.gameMode().equals(gameMode);
-      boolean groupMatches = titleMatches && modeMatches;
-      if (groupMatches) {
-        matchingGroup = statsDto;
-      }
-    }
-    return matchingGroup;
   }
 }

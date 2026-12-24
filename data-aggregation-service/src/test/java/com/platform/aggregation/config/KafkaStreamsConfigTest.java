@@ -71,7 +71,7 @@ class KafkaStreamsConfigTest {
     String statsMode = stats.getGameMode();
     assertThat(statsMode).isEqualTo(EXPECTED_MODE);
 
-    int popularityCounter = stats.getPopularityCounter();
+    long popularityCounter = stats.getPopularityCounter();
     assertThat(popularityCounter).isEqualTo(SINGLE_EVENT_POPULARITY);
   }
 

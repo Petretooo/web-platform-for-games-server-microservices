@@ -41,5 +41,5 @@ public class Stats {
   /**
    * Popularity weight of the row; every counted event contributes exactly one.
    */
-  @Column private int popularityCounter;
+  @Column private long popularityCounter;
 }

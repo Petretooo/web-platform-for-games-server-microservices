@@ -125,6 +125,23 @@ class AuthServiceImplTest {
   }
 
   @Test
+  void testAuthenticateUserWithWrongPasswordIssuesNoJwtAndSetsNoContext() {
+
+    when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+        .thenThrow(
+            new org.springframework.security.authentication.BadCredentialsException(
+                "Bad credentials"));
+
+    assertThatThrownBy(() -> authService.authenticateUser(loginForm()))
+        .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+
+    // Failed auth must not issue a token, look the user up, or bind a principal.
+    verify(jwtProvider, never()).generateJwtToken(any());
+    verify(userServiceClient, never()).findInternalByUsername(anyString());
+    assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+  }
+
+  @Test
   void testAuthenticateUserWrapsAFailingUserLookupInUserServiceException() {
 
     Authentication authentication =

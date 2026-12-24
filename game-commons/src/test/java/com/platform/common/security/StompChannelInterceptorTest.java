@@ -64,6 +64,91 @@ class StompChannelInterceptorTest {
   }
 
   @Test
+  void connectWithNonBearerAuthorizationHeaderIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(connectMessageWithRawHeader("Basic dXNlcjpwYXNz"), channel));
+  }
+
+  @Test
+  void connectWithBlankBearerTokenIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(connectMessageWithRawHeader("Bearer "), channel));
+  }
+
+  @Test
+  void subscribeWithoutPrincipalIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(subscribeMessageWithoutPrincipal("/tictactoe/room-1"), channel));
+  }
+
+  @Test
+  void subscribeToUserDestinationWithoutPrincipalIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(subscribeMessageWithoutPrincipal("/user/queue/x"), channel));
+  }
+
+  @Test
+  void subscribeWithoutDestinationIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(subscribeMessageWithoutDestination("alice"), channel));
+  }
+
+  @Test
+  void sendWithoutPrincipalIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () ->
+            interceptor.preSend(
+                sendMessageWithoutPrincipal("/app/message/tictactoe/room-1"), channel));
+  }
+
+  @Test
+  void sendWithoutDestinationIsRejected() {
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, null, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () -> interceptor.preSend(sendMessageWithoutDestination("alice"), channel));
+  }
+
+  @Test
+  void sendWithCheckerButWithoutPrincipalIsRejected() {
+    RoomMembershipChecker checker = mock(RoomMembershipChecker.class);
+    StompChannelInterceptor interceptor =
+        new StompChannelInterceptor(BROKERS, checker, tokenValidator);
+
+    assertThrows(
+        MessagingException.class,
+        () ->
+            interceptor.preSend(
+                sendMessageWithoutPrincipal("/app/message/tictactoe/room-1"), channel));
+  }
+
+  @Test
   void subscribeToBrokerDestinationPassesWithoutChecker() {
     StompChannelInterceptor interceptor =
         new StompChannelInterceptor(BROKERS, null, tokenValidator);
@@ -130,10 +215,42 @@ class StompChannelInterceptorTest {
   }
 
   private Message<?> connectMessage(String token) {
+    return connectMessageWithRawHeader(token == null ? null : "Bearer " + token);
+  }
+
+  private Message<?> connectMessageWithRawHeader(String authorizationHeader) {
     SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.CONNECT);
-    if (token != null) {
-      accessor.setNativeHeader("Authorization", "Bearer " + token);
+    if (authorizationHeader != null) {
+      accessor.setNativeHeader("Authorization", authorizationHeader);
     }
+    return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+  }
+
+  private Message<?> subscribeMessageWithoutPrincipal(String destination) {
+    SimpMessageHeaderAccessor accessor =
+        SimpMessageHeaderAccessor.create(SimpMessageType.SUBSCRIBE);
+    accessor.setNativeHeader("destination", destination);
+    return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+  }
+
+  private Message<?> subscribeMessageWithoutDestination(String username) {
+    SimpMessageHeaderAccessor accessor =
+        SimpMessageHeaderAccessor.create(SimpMessageType.SUBSCRIBE);
+    accessor.setSessionAttributes(
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
+    return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+  }
+
+  private Message<?> sendMessageWithoutPrincipal(String destination) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+    accessor.setNativeHeader("destination", destination);
+    return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+  }
+
+  private Message<?> sendMessageWithoutDestination(String username) {
+    SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+    accessor.setSessionAttributes(
+        Map.of(StompChannelInterceptor.SESSION_ATTRIBUTE_USERNAME, username));
     return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
   }
 

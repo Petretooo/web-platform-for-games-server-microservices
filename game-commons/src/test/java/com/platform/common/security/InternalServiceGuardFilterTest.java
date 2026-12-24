@@ -55,6 +55,17 @@ class InternalServiceGuardFilterTest {
   }
 
   @Test
+  void guardedPathWithWrongCredentialIsForbidden() throws Exception {
+    when(request.getRequestURI()).thenReturn("/api/v1/tictactoe/rooms/room-1/validations");
+    when(request.getHeader(InternalServiceGuardFilter.HEADER)).thenReturn("not-the-secret");
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(response).setStatus(HttpStatus.FORBIDDEN.value());
+    verify(filterChain, never()).doFilter(any(), any());
+  }
+
+  @Test
   void unguardedPathPassesWithoutCredential() throws Exception {
     when(request.getRequestURI()).thenReturn("/api/v1/tictactoe/rooms/room-1");
 

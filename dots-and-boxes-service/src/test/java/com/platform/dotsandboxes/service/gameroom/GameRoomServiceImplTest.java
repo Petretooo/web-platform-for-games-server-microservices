@@ -415,6 +415,75 @@ public class GameRoomServiceImplTest {
     verify(gameRoomRepository).save(gameRoom);
   }
 
+  @Test
+  public void shouldRejectLeaveWhenPrincipalIsAnotherUser() {
+
+    String gameRoomId = "room1";
+    Game game = new Game();
+    game.setId(GAME_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    authenticateAs(SECOND_USER);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> service.leaveRoom(roomPlayerDto));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    // A rejected leave must not free the slot or persist anything.
+    assertEquals(FIRST_USER_ID, gameRoom.getFirstUser());
+    verify(gameRoomRepository, never()).save(any());
+    verify(gameRepository, never()).save(any());
+  }
+
+  @Test
+  public void shouldRejectLeaveWhenUnauthenticated() {
+
+    String gameRoomId = "room1";
+    Game game = new Game();
+    game.setId(GAME_ID);
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGame(game);
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+
+    User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    firstUser.setUserId(FIRST_USER_ID);
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(FIRST_USER_ID);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> service.leaveRoom(roomPlayerDto));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+    assertEquals(FIRST_USER_ID, gameRoom.getFirstUser());
+    verify(gameRoomRepository, never()).save(any());
+    verify(gameRepository, never()).save(any());
+  }
+
   private Set<String> playerIds(Game game) {
 
     return game.getPlayers().stream().map(Player::getUserId).collect(Collectors.toSet());

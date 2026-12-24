@@ -104,6 +104,46 @@ class JwtAuthFilterTest {
   }
 
   @Test
+  void expiredTokenIsRejectedWith401() throws Exception {
+    when(request.getHeader("Authorization")).thenReturn("Bearer " + expiredToken(ALICE));
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(response).setStatus(HttpStatus.UNAUTHORIZED.value());
+    verify(filterChain, never()).doFilter(any(), any());
+  }
+
+  @Test
+  void tokenSignedWithDifferentSecretIsRejectedWith401() throws Exception {
+    when(request.getHeader("Authorization")).thenReturn("Bearer " + foreignToken(ALICE));
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(response).setStatus(HttpStatus.UNAUTHORIZED.value());
+    verify(filterChain, never()).doFilter(any(), any());
+  }
+
+  @Test
+  void blankBearerTokenIsRejectedWith401() throws Exception {
+    when(request.getHeader("Authorization")).thenReturn("Bearer ");
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(response).setStatus(HttpStatus.UNAUTHORIZED.value());
+    verify(filterChain, never()).doFilter(any(), any());
+  }
+
+  @Test
+  void nonBearerAuthorizationHeaderPassesThroughUnauthenticated() throws Exception {
+    when(request.getHeader("Authorization")).thenReturn("Basic dXNlcjpwYXNz");
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(filterChain).doFilter(request, response);
+    verify(response, never()).setStatus(org.mockito.ArgumentMatchers.anyInt());
+  }
+
+  @Test
   void missingTokenPassesThroughUnauthenticated() throws Exception {
     when(request.getHeader("Authorization")).thenReturn(null);
 
@@ -122,14 +162,31 @@ class JwtAuthFilterTest {
   }
 
   private String token(String subject, java.util.List<String> roles) {
-    SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    return token(SECRET, subject, roles, System.currentTimeMillis() + 3600_000L);
+  }
+
+  private String expiredToken(String subject) {
+    return token(SECRET, subject, java.util.List.of(), System.currentTimeMillis() - 3600_000L);
+  }
+
+  private String foreignToken(String subject) {
+    return token(
+        "a-different-secret-that-is-also-well-over-the-64-byte-minimum-for-hs512-signing",
+        subject,
+        java.util.List.of(),
+        System.currentTimeMillis() + 3600_000L);
+  }
+
+  private String token(
+      String secret, String subject, java.util.List<String> roles, long expirationMillis) {
+    SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     return Jwts.builder()
         .subject(subject)
         .issuer(JwtTokenValidator.ISSUER)
         .claim("aud", JwtTokenValidator.AUDIENCE)
         .claim("roles", roles)
         .issuedAt(new Date())
-        .expiration(new Date(System.currentTimeMillis() + 3600_000L))
+        .expiration(new Date(expirationMillis))
         .signWith(key)
         .compact();
   }

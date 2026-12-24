@@ -121,6 +121,10 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     if (!Arrays.stream(brokerDestinations).anyMatch(destination::startsWith)) {
       throw new MessagingException("SUBSCRIBE to a non-broker destination: " + destination);
     }
+    // QA-07: a verified principal is required even when no membership
+    // checker is configured, so a frame that never went through CONNECT
+    // cannot subscribe.
+    requirePrincipal(accessor);
     requireMembership(accessor, destination);
   }
 
@@ -145,6 +149,8 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     if (destination == null || !destination.startsWith(APPLICATION_PREFIX + "/")) {
       throw new MessagingException("SEND must target the /app prefix, not a broker topic");
     }
+    // QA-07: same principal requirement as SUBSCRIBE, checker or not.
+    requirePrincipal(accessor);
     requireMembership(accessor, destination);
   }
 

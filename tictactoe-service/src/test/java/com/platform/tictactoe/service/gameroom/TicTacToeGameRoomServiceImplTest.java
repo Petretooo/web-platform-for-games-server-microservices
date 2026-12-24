@@ -368,6 +368,61 @@ class TicTacToeGameRoomServiceImplTest {
   }
 
   @Test
+  void shouldRejectLeaveWhenPrincipalIsAnotherUser() {
+
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setFirstUser(FIRST_USER_ID);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(Optional.of(gameRoomOne));
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    authenticateAs(SECOND_USER);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> gameRoomService.leaveRoom(firstUserDto));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    // A rejected leave must not free the slot or delete the join row.
+    assertEquals(FIRST_USER_ID, gameRoomOne.getFirstUser());
+    verify(ticTacToeGameUserRepository, org.mockito.Mockito.never()).delete(any());
+  }
+
+  @Test
+  void shouldRejectLeaveWhenUnauthenticated() {
+
+    TicTacToePlayerDto firstUserDto = new TicTacToePlayerDto();
+    firstUserDto.setUserId(FIRST_USER_ID);
+    firstUserDto.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    TicTacToeGameRoom gameRoomOne = new TicTacToeGameRoom();
+    gameRoomOne.setFirstUser(FIRST_USER_ID);
+    gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
+    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(Optional.of(gameRoomOne));
+    when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> gameRoomService.leaveRoom(firstUserDto));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+    assertEquals(FIRST_USER_ID, gameRoomOne.getFirstUser());
+    verify(ticTacToeGameUserRepository, org.mockito.Mockito.never()).delete(any());
+  }
+
+  @Test
   void shouldUpdateGameRoom() {
 
     TicTacToeGame firstGame = new TicTacToeGame();

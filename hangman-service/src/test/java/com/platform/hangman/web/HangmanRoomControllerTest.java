@@ -357,6 +357,91 @@ class HangmanRoomControllerTest {
     assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
   }
 
+  @Test
+  void shouldRejectListPlayerMovesWhenPrincipalIsAnotherUser() {
+
+    authenticateAs(OTHER_USERNAME);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.listPlayerMoves(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    verifyNoInteractions(gameService);
+  }
+
+  @Test
+  void shouldRejectListPlayerMovesWhenUnauthenticated() {
+
+    SecurityContextHolder.clearContext();
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.listPlayerMoves(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+    verifyNoInteractions(gameService);
+  }
+
+  @Test
+  void shouldRejectSubmitPlayerMoveWhenPrincipalIsAnotherUser() {
+
+    authenticateAs(OTHER_USERNAME);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.submitPlayerMove(ROOM_ID, USERNAME, new SubmitMoveCommand(LETTER)));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    // A rejected move must not change game state.
+    verify(gameService, never()).submitLetter(anyString(), anyString());
+  }
+
+  @Test
+  void shouldRejectSubmitPlayerMoveWhenUnauthenticated() {
+
+    SecurityContextHolder.clearContext();
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.submitPlayerMove(ROOM_ID, USERNAME, new SubmitMoveCommand(LETTER)));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+    verify(gameService, never()).submitLetter(anyString(), anyString());
+  }
+
+  @Test
+  void shouldRejectGetPlayerAlphabetWhenPrincipalIsAnotherUser() {
+
+    authenticateAs(OTHER_USERNAME);
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.getPlayerAlphabet(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    verifyNoInteractions(gameService);
+  }
+
+  @Test
+  void shouldRejectGetPlayerAlphabetWhenUnauthenticated() {
+
+    SecurityContextHolder.clearContext();
+
+    org.springframework.web.server.ResponseStatusException exception =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.getPlayerAlphabet(ROOM_ID, USERNAME));
+
+    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+    verifyNoInteractions(gameService);
+  }
+
   private GameRoomInfoDto buildRoomInfoWithPlayers() {
 
     HangmanGame game = new HangmanGame();

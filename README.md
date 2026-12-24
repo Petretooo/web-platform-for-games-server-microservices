@@ -85,8 +85,11 @@ values; production (`APP_ENV=production`) refuses the dev defaults.
 |---|---|---|
 | `JWT_SECRET` | dev default in `local-stack.sh` | gateway, security, user, game services |
 | `INTERNAL_SERVICE_SECRET` | dev default in `local-stack.sh` | inter-service calls |
-| `DB_PASSWORD` | `root` | MySQL services + compose |
-| `DB_USERNAME` | `root` | MySQL services |
+| `DB_PASSWORD` | `root` | MySQL root (compose only; services never use it) |
+| `USER_SERVICE_DB_PASSWORD` | dev default in `local-stack.sh` | user-service (owns the user schema) |
+| `HANGMAN_DB_PASSWORD` | dev default in `local-stack.sh` | hangman-service (own schema only) |
+| `TICTACTOE_DB_PASSWORD` | dev default in `local-stack.sh` | tictactoe-service (own schema only) |
+| `STATS_DB_PASSWORD` | dev default in `local-stack.sh` | data-aggregation-service (own schema only) |
 | `NEO4J_PASSWORD` | `rootpass` | dots-and-boxes-service (host-side; compose uses `NEO4J_AUTH`) |
 | `NEO4J_USERNAME` | `neo4j` | dots-and-boxes-service |
 | `NEO4J_URI` | `bolt://localhost:7687` | dots-and-boxes-service |
@@ -95,7 +98,7 @@ values; production (`APP_ENV=production`) refuses the dev defaults.
 | `EUREKA_SERVICE_URL` | `http://localhost:8761/eureka` | all services |
 | `APP_ENV` | `local` | secret guard (`local` / `production`) |
 | `JWT_EXPIRATION` | `86400000` (ms) | security-service |
-| `MYSQL_URL` | per-service `jdbc:mysql://localhost:3306/...` | MySQL services |
+| `USER_SERVICE_DB_URL` / `HANGMAN_DB_URL` / `TICTACTOE_DB_URL` / `STATS_DB_URL` | per-service `jdbc:mysql://localhost:3306/...` | respective MySQL service |
 
 ## Troubleshooting
 

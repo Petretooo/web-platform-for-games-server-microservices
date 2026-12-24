@@ -17,10 +17,20 @@ services:
     container_name: gaming-mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      # DB-01: per-service app-user passwords (dev defaults; override in
+      # real deployments). Consumed by mysql/init/01-per-service-users.sh
+      # on first initialization only - `docker compose down -v` to re-init.
+      USER_SERVICE_DB_PASSWORD: ${USER_SERVICE_DB_PASSWORD:-dev-user-service-password}
+      HANGMAN_DB_PASSWORD: ${HANGMAN_DB_PASSWORD:-dev-hangman-password}
+      TICTACTOE_DB_PASSWORD: ${TICTACTOE_DB_PASSWORD:-dev-tictactoe-password}
+      STATS_DB_PASSWORD: ${STATS_DB_PASSWORD:-dev-stats-password}
     ports:
       - "127.0.0.1:3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
+      # DB-01: creates the four schemas and one least-privilege user per
+      # relational service (each granted only its own schema).
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s

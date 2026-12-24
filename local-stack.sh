@@ -48,6 +48,13 @@ NEO4J_PASSWORD_WAS_SET="${NEO4J_PASSWORD:+1}"
 export JWT_SECRET="${JWT_SECRET:-n4VTUMtDkF8yz4VWAvUaN31PDls8nrm0MbtmxAIBaA2MZWE3h2BtYpNnMuebUv8Agxs0q0ga5IE1JKNZvfeuZA}"
 export INTERNAL_SERVICE_SECRET="${INTERNAL_SERVICE_SECRET:-dev-internal-secret-change-me}"
 export DB_PASSWORD="${DB_PASSWORD:-root}"
+# DB-01: per-service least-privilege DB passwords, matching the dev
+# defaults in docker-compose.yml / mysql/init/01-per-service-users.sh.
+# security-service intentionally has none (no datasource).
+export USER_SERVICE_DB_PASSWORD="${USER_SERVICE_DB_PASSWORD:-dev-user-service-password}"
+export HANGMAN_DB_PASSWORD="${HANGMAN_DB_PASSWORD:-dev-hangman-password}"
+export TICTACTOE_DB_PASSWORD="${TICTACTOE_DB_PASSWORD:-dev-tictactoe-password}"
+export STATS_DB_PASSWORD="${STATS_DB_PASSWORD:-dev-stats-password}"
 export NEO4J_PASSWORD="${NEO4J_PASSWORD:-rootpass}"
 
 # module:port pairs, in start order (eureka first, gateway last)

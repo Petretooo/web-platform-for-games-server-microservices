@@ -4,24 +4,13 @@ spring:
       hostname: ${APPLICATION_DOMAIN}
   kafka:
    bootstrap-server: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-  jpa:
-    generate-ddl: 'true'
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        #dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: 'TRUE'
-    hibernate:
-      ddl-auto: validate
   application:
     name: security-service
-  datasource:
-    password: ${DB_PASSWORD}
-    #username: postgres
-    username: ${DB_USERNAME:root}
-    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
-    #url: jdbc:postgresql://localhost:5432/social_gaming_platform_user_service?userSSL=false&createDatabaseIfNotExist=true
-  
+  # DB-01: no datasource/JPA here (MIG-01 removed the starters). This
+  # identity service must not connect to the user schema directly; it
+  # reaches user data through user-service over HTTP, so it holds no
+  # database credential at all.
+
 server:
   port: '8085'
 

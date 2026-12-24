@@ -127,11 +127,11 @@ class UserServiceImplTest {
     User firstUser = newUser(USERNAME);
     User secondUser = newUser(OTHER_USERNAME);
     List<User> persistedUsers = List.of(firstUser, secondUser);
-    when(userRepository.findAll()).thenReturn(persistedUsers);
+    when(userRepository.findAllWithRoles()).thenReturn(persistedUsers);
 
     List<User> users = userService.getAllUsers();
 
-    verify(userRepository).findAll();
+    verify(userRepository).findAllWithRoles();
     int userCount = users.size();
     assertThat(userCount).isEqualTo(TWO_ELEMENT_COUNT);
   }

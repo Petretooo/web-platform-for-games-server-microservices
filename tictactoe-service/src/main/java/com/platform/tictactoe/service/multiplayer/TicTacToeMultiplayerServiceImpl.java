@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClientException;
  * applying a validated move and closing the room.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerService {
 

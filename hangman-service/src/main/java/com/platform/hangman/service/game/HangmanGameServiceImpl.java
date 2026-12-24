@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link GameRepository}, while the per-game alphabet lives in {@link AlphabetService}.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class HangmanGameServiceImpl implements HangmanGameService {
 
   // The game-rule constants (tries, letter range, result strings) live in HangmanRules.
@@ -77,6 +77,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     this.gameRepository = gameRepository;
   }
 
+  @Transactional
   @Override
   public HangmanGame submitLetter(String gameId, String letter) {
 
@@ -114,6 +115,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     return game;
   }
 
+  @Transactional
   @Override
   public HangmanGame createGame(User user) {
 
@@ -122,6 +124,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     return finishGameCreation(game, user);
   }
 
+  @Transactional
   @Override
   public HangmanGame createGameWithWord(User user, String word) {
 
@@ -181,6 +184,7 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     return game;
   }
 
+  @Transactional
   @Override
   public void deleteGame(String gameId) {
 

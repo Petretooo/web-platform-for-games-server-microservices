@@ -90,12 +90,12 @@ class HangmanGameRoomServiceImplTest {
     HangmanGameRoom room2 = new HangmanGameRoom();
     List<HangmanGameRoom> expectedRooms = Arrays.asList(room1, room2);
 
-    when(gameRoomRepository.findByActiveTrue()).thenReturn(expectedRooms);
+    when(gameRoomRepository.findActiveWithGames()).thenReturn(expectedRooms);
 
     List<HangmanGameRoom> result = gameRoomService.getAllRooms();
 
     assertEquals(expectedRooms, result);
-    verify(gameRoomRepository).findByActiveTrue();
+    verify(gameRoomRepository).findActiveWithGames();
   }
 
   @Test

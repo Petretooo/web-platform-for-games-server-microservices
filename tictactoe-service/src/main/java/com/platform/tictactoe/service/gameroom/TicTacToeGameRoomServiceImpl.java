@@ -26,7 +26,7 @@ import org.springframework.web.client.RestClientException;
  * this service's database, and the players are resolved against the user service.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
 
@@ -71,7 +71,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   @Override
   public List<TicTacToeGameRoom> getAllRooms() {
 
-    return this.gameRoomRepository.findByActiveTrue();
+    return this.gameRoomRepository.findActiveWithGameAndUsers();
   }
 
   /**
@@ -90,6 +90,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public TicTacToeGameRoom createRoom(String gameRoomName) {
 
@@ -111,6 +112,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void deleteRoom(String gameRoomId) {
 
@@ -127,6 +129,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void joinRoom(TicTacToePlayerDto roomPlayerDto) {
 
@@ -177,6 +180,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void leaveRoom(TicTacToePlayerDto roomPlayerDto) {
 
@@ -223,6 +227,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
    * @param username the username of the winner, or null for a drawn game
    * @throws EntityNotFoundException when no room matches the id
    */
+  @Transactional
   @Override
   public void closeRoom(String roomId, String username) {
 

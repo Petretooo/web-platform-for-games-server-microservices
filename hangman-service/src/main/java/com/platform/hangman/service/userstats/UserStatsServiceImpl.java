@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  * length when the game finishes, and the rows are read and removed by their id.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class UserStatsServiceImpl implements UserStatsService {
 
   /**
@@ -100,6 +100,7 @@ public class UserStatsServiceImpl implements UserStatsService {
         .orElseThrow(() -> new EntityNotFoundException(NOT_FOUND_PREFIX + gameStatsId));
   }
 
+  @Transactional
   @Override
   public UserStats saveForUser(User user, String word) {
 
@@ -110,6 +111,7 @@ public class UserStatsServiceImpl implements UserStatsService {
     return userStatsDao.save(userStat);
   }
 
+  @Transactional
   @Override
   public UserStats updateForGame(HangmanGame game) {
 
@@ -135,6 +137,7 @@ public class UserStatsServiceImpl implements UserStatsService {
     return null;
   }
 
+  @Transactional
   @Override
   public void removeByGameStatsId(String gameStatsId) {
 

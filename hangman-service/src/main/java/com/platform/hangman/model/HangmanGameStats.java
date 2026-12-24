@@ -51,7 +51,9 @@ public class HangmanGameStats {
    * is persisted before its stats, and deleting stats must not delete the game (CODE-04).
    * Deleting a game removes its stats via the database foreign key.
    */
-  @OneToOne(fetch = FetchType.EAGER, optional = false)
+  // DB-05: LAZY - never serialized and only read inside service transactions
+  // (RankServiceImpl.saveRank); EAGER cost one extra query per stats row.
+  @OneToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "game_id", referencedColumnName = "game_id")
   @JsonIgnore
   private HangmanGame game;

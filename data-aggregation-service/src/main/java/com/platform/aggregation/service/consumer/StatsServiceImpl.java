@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
  * every row and grouping in memory.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class StatsServiceImpl implements StatsService {
 
   /**
@@ -33,6 +33,7 @@ public class StatsServiceImpl implements StatsService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void saveStats(Stats stats) {
     statsRepository.save(stats);

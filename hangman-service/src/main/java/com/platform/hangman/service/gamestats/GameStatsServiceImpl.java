@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
  * tries spent wrongly and the result, and is read back for the leaderboard and the wire.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class GameStatsServiceImpl implements GameStatsService {
 
   /**
@@ -66,6 +66,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     return gameStats;
   }
 
+  @Transactional
   @Override
   public HangmanGameStats saveGameStats(HangmanGame game) {
 
@@ -76,6 +77,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     return stats;
   }
 
+  @Transactional
   @Override
   public void deleteGameStats(String gameStatsId) {
 
@@ -86,6 +88,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     gameStatsDao.delete(stat);
   }
 
+  @Transactional
   @Override
   public HangmanGameStats updateGameStats(String gameId) {
 
@@ -107,6 +110,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     return gameStat;
   }
 
+  @Transactional
   @Override
   public HangmanGameStats updateGameStatsByStatus(String gameId, GameStatus status) {
 

@@ -3,6 +3,7 @@ package com.platform.tictactoe.repository.gameroom;
 import com.platform.tictactoe.model.TicTacToeGameRoom;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -25,4 +26,16 @@ public interface TicTacToeGameRoomRepository extends JpaRepository<TicTacToeGame
    * @return the list of active rooms
    */
   List<TicTacToeGameRoom> findByActiveTrue();
+
+  /**
+   * Finds every room still open for play with its game and the game's join rows fetched in the
+   * same query (DB-05): the EAGER {@code game} and {@code game.users} associations otherwise
+   * cost one extra query per room per association when listing.
+   *
+   * @return the active rooms, game and join rows initialized
+   */
+  @Query(
+      "SELECT DISTINCT r FROM TicTacToeGameRoom r "
+          + "LEFT JOIN FETCH r.game g LEFT JOIN FETCH g.users WHERE r.active = true")
+  List<TicTacToeGameRoom> findActiveWithGameAndUsers();
 }

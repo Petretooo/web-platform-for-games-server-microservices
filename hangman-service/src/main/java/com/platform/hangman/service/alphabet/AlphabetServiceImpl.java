@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * game and symbol tables instead.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class AlphabetServiceImpl implements AlphabetService {
 
   /**
@@ -77,6 +77,7 @@ public class AlphabetServiceImpl implements AlphabetService {
     this.gameAlphabet = new HashMap<>();
   }
 
+  @Transactional
   @Override
   public void setGameAlphabet(String gameId) {
 
@@ -90,6 +91,7 @@ public class AlphabetServiceImpl implements AlphabetService {
     return gameAlphabet.get(gameId);
   }
 
+  @Transactional
   @Override
   public void saveCharacter(String gameId, Symbol character) {
 
@@ -122,6 +124,7 @@ public class AlphabetServiceImpl implements AlphabetService {
     return getUnusedLetters(gameId);
   }
 
+  @Transactional
   @Override
   public void saveCharacterWithUsedLetters(
       String gameId, Symbol character, Set<Symbol> usedLetters) {

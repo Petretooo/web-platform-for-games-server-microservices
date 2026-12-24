@@ -36,7 +36,7 @@ import org.springframework.web.client.RestClientException;
  * instead of raising a server error.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService {
 
@@ -107,6 +107,7 @@ public class HangmanMultiplayerServiceImpl implements HangmanMultiplayerService 
     return resultsDto;
   }
 
+  @Transactional
   @Override
   public GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message) {
 

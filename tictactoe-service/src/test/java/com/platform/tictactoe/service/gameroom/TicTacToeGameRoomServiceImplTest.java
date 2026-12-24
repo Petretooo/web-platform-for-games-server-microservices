@@ -112,11 +112,11 @@ class TicTacToeGameRoomServiceImplTest {
     gameRooms.add(gameRoomOne);
     gameRooms.add(gameRoomTwo);
 
-    when(gameRoomRepository.findByActiveTrue()).thenReturn(gameRooms);
+    when(gameRoomRepository.findActiveWithGameAndUsers()).thenReturn(gameRooms);
 
     List<TicTacToeGameRoom> result = gameRoomService.getAllRooms();
 
-    verify(gameRoomRepository).findByActiveTrue();
+    verify(gameRoomRepository).findActiveWithGameAndUsers();
     assertEquals(gameRooms, result);
   }
 

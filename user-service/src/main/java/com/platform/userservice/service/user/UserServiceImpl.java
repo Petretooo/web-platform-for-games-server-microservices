@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * role, and lookups return optionals so callers map absence to their own response contract.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
   /**
@@ -47,6 +47,7 @@ public class UserServiceImpl implements UserService {
   private static final java.util.regex.Pattern BCRYPT_HASH =
       java.util.regex.Pattern.compile("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
 
+  @Transactional
   @Override
   public User createUser(User user) {
     // SEC-06: ids are server-generated and roles are server-controlled; a caller must not
@@ -80,6 +81,7 @@ public class UserServiceImpl implements UserService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void removeUser(String userId) {
     userRepository.deleteById(userId);
@@ -90,7 +92,7 @@ public class UserServiceImpl implements UserService {
    */
   @Override
   public List<User> getAllUsers() {
-    return userRepository.findAll();
+    return userRepository.findAllWithRoles();
   }
 
   /**

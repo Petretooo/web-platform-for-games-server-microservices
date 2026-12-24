@@ -33,7 +33,7 @@ import org.springframework.web.client.RestClientException;
  * (API-03).
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
@@ -75,7 +75,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   @Override
   public List<HangmanGameRoom> getAllRooms() {
 
-    return this.gameRoomRepository.findByActiveTrue();
+    return this.gameRoomRepository.findActiveWithGames();
   }
 
   @Override
@@ -88,6 +88,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     return room;
   }
 
+  @Transactional
   @Override
   public HangmanGameRoom createRoom(String gameRoomName) {
 
@@ -101,6 +102,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     return room;
   }
 
+  @Transactional
   @Override
   public void deleteRoom(String gameRoomId) {
 
@@ -119,6 +121,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     this.gameRoomRepository.deleteById(gameRoomId);
   }
 
+  @Transactional
   @Override
   public GameRoomInfoDto getRoomInfo(String gameRoomId) {
 
@@ -133,6 +136,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     return roomDto;
   }
 
+  @Transactional
   @Override
   public GameRoomInfoDto toGameRoomInfoDto(HangmanGameRoom room) {
 
@@ -163,6 +167,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     return dto;
   }
 
+  @Transactional
   @Override
   public GameRoomInfoDto recordTry(String gameRoomId, GameRoomTryDto message) {
 
@@ -187,6 +192,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
    * @param roomUserDto the room player whose game is tried on
    * @param letter the letter entered into the game
    */
+  @Transactional
   public void changeGameForUser(RoomUserDto roomUserDto, String letter) {
 
     this.gameService.submitLetter(roomUserDto.getGameInfo().getId(), letter);
@@ -194,6 +200,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
         this.alphabetService.getUnusedLetters(roomUserDto.getGameInfo().getId()));
   }
 
+  @Transactional
   @Override
   public void joinRoom(HangmanPlayerDto roomPlayerDto) {
 
@@ -230,6 +237,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     }
   }
 
+  @Transactional
   @Override
   public void leaveRoom(HangmanPlayerDto roomPlayerDto) {
 

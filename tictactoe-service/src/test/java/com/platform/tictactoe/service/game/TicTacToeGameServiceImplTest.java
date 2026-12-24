@@ -86,11 +86,11 @@ class TicTacToeGameServiceImplTest {
     games.add(new TicTacToeGame());
     games.add(new TicTacToeGame());
 
-    when(gameRepository.findAll()).thenReturn(games);
+    when(gameRepository.findAllWithUsers()).thenReturn(games);
 
     List<TicTacToeGame> result = gameService.getAllGames();
 
-    verify(gameRepository).findAll();
+    verify(gameRepository).findAllWithUsers();
     assertEquals(games, result);
   }
 }

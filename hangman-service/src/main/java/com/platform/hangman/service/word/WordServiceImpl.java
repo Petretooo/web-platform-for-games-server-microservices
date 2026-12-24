@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
  * for every new game, and words are created and removed by their name.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class WordServiceImpl implements WordService {
 
   /**
@@ -47,6 +47,7 @@ public class WordServiceImpl implements WordService {
     return words.get(random.nextInt(words.size()));
   }
 
+  @Transactional
   @Override
   public Word saveWord(String word, int level) {
 
@@ -70,6 +71,7 @@ public class WordServiceImpl implements WordService {
     return wordDao.save(savedWord);
   }
 
+  @Transactional
   @Override
   public void deleteWord(String word) {
 

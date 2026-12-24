@@ -33,7 +33,7 @@ import org.springframework.web.client.RestClientException;
  * list. Fixing the operation would change other searches, so it is reported instead.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class RankServiceImpl implements RankService {
 
@@ -57,6 +57,7 @@ public class RankServiceImpl implements RankService {
    */
   private final UserServiceClient userServiceClient;
 
+  @Transactional
   @Override
   public Ranking saveRank(UserStats stat, HangmanGameStats gameStat) {
 
@@ -74,6 +75,7 @@ public class RankServiceImpl implements RankService {
     return rankDao.save(rank);
   }
 
+  @Transactional
   @Override
   public void removeFromRank(String rankId) {
 

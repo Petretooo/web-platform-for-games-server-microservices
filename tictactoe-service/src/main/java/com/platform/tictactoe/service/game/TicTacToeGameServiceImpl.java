@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The persistence operations on the standalone tic-tac-toe games, backed by the game repository.
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class TicTacToeGameServiceImpl implements TicTacToeGameService {
 
   /**
@@ -37,6 +37,7 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public TicTacToeGame createGame() {
 
@@ -59,6 +60,7 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void deleteGame(String gameId) {
 
@@ -68,6 +70,7 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
   /**
    * {@inheritDoc}
    */
+  @Transactional
   @Override
   public void updateGameWinner(String gameId, String username) {
 
@@ -84,6 +87,6 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
   @Override
   public List<TicTacToeGame> getAllGames() {
 
-    return this.gameRepository.findAll();
+    return this.gameRepository.findAllWithUsers();
   }
 }

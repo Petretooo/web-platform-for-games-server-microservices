@@ -56,7 +56,10 @@ public class GameRecordProducerService {
 
   /**
    * Publishes one record for the hit endpoint, stamped with a versioned event envelope (EVT-02)
-   * whose {@code aggregateId} is the stable game/room key of the created aggregate.
+   * whose {@code aggregateId} is the stable game/room key of the created aggregate. The record is
+   * keyed by that aggregate id (EVT-03): Kafka hashes the key to a partition, so every record for
+   * the same game or room lands on the same partition and is consumed in publish order, while
+   * different rooms spread across partitions.
    *
    * @param endpoint the game endpoint that was hit
    * @param gameMode the way the game is played
@@ -69,6 +72,6 @@ public class GameRecordProducerService {
     gameRecord.setEnvelope(
         EventEnvelope.create(EventEnvelope.TYPE_GAME_RECORD_CREATED, aggregateId));
 
-    kafkaTemplate.send(GAME_STATS_DATA_TOPIC, HANGMAN_KEY, gameRecord);
+    kafkaTemplate.send(GAME_STATS_DATA_TOPIC, aggregateId, gameRecord);
   }
 }

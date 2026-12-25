@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "description": "EVT-03 topic manifest: the single source of truth for Kafka topic names, key strategies and per-environment partitions, replication and retention. Provisioned by KafkaTopicConfig in data-aggregation-service; verified by KafkaTopicManifestTest. See docs/KAFKA-TOPICS.md.",
+  "topics": [
+    {
+      "name": "hangmanStatsDataTopic",
+      "category": "lifecycle-analytics",
+      "producer": "hangman-service",
+      "consumer": "data-aggregation-service",
+      "keyStrategy": "aggregateId",
+      "environments": {
+        "local": {
+          "partitions": 3,
+          "replicationFactor": 1,
+          "retentionMs": 604800000,
+          "cleanupPolicy": "delete"
+        },
+        "prod": {
+          "partitions": 6,
+          "replicationFactor": 3,
+          "retentionMs": 2592000000,
+          "cleanupPolicy": "delete"
+        }
+      }
+    },
+    {
+      "name": "ticTacToeStatsDataTopic",
+      "category": "lifecycle-analytics",
+      "producer": "tictactoe-service",
+      "consumer": "data-aggregation-service",
+      "keyStrategy": "aggregateId",
+      "environments": {
+        "local": {
+          "partitions": 3,
+          "replicationFactor": 1,
+          "retentionMs": 604800000,
+          "cleanupPolicy": "delete"
+        },
+        "prod": {
+          "partitions": 6,
+          "replicationFactor": 3,
+          "retentionMs": 2592000000,
+          "cleanupPolicy": "delete"
+        }
+      }
+    },
+    {
+      "name": "dotsAndBoxesStatsDataTopic",
+      "category": "lifecycle-analytics",
+      "producer": "dots-and-boxes-service",
+      "consumer": "data-aggregation-service",
+      "keyStrategy": "aggregateId",
+      "environments": {
+        "local": {
+          "partitions": 3,
+          "replicationFactor": 1,
+          "retentionMs": 604800000,
+          "cleanupPolicy": "delete"
+        },
+        "prod": {
+          "partitions": 6,
+          "replicationFactor": 3,
+          "retentionMs": 2592000000,
+          "cleanupPolicy": "delete"
+        }
+      }
+    },
+    {
+      "name": "dataAggregationDataTopic",
+      "category": "status",
+      "producer": "data-aggregation-service",
+      "consumer": "status consumers",
+      "keyStrategy": "constant:dataAggregationService",
+      "environments": {
+        "local": {
+          "partitions": 1,
+          "replicationFactor": 1,
+          "retentionMs": 86400000,
+          "cleanupPolicy": "delete"
+        },
+        "prod": {
+          "partitions": 1,
+          "replicationFactor": 3,
+          "retentionMs": 604800000,
+          "cleanupPolicy": "delete"
+        }
+      }
+    }
+  ]
+}

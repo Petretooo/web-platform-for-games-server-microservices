@@ -48,7 +48,7 @@ class GameRecordProducerServiceTest {
 
     gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.SINGLEPLAYER);
 
-    GameRecord record = captureSentRecord();
+    GameRecord record = captureSentRecord(RECORD_KEY);
     assertEquals(GameTitle.HANGMAN, record.getGameTitle());
     assertEquals(GameMode.SINGLEPLAYER, record.getGameMode());
     assertNull(record.getUserId());
@@ -61,7 +61,7 @@ class GameRecordProducerServiceTest {
 
     gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER);
 
-    GameRecord record = captureSentRecord();
+    GameRecord record = captureSentRecord(RECORD_KEY);
     assertEquals(GameTitle.HANGMAN, record.getGameTitle());
     assertEquals(GameMode.MULTIPLAYER, record.getGameMode());
     assertEquals(SUCCESS_STATUS, record.getStatus());
@@ -72,7 +72,7 @@ class GameRecordProducerServiceTest {
 
     gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
 
-    GameRecord record = captureSentRecord();
+    GameRecord record = captureSentRecord("room-7");
     EventEnvelope envelope = record.getEnvelope();
     assertEquals(EventEnvelope.TYPE_GAME_RECORD_CREATED, envelope.getType());
     assertEquals(EventEnvelope.CURRENT_SCHEMA_VERSION, envelope.getSchemaVersion());
@@ -89,7 +89,7 @@ class GameRecordProducerServiceTest {
     gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
 
     ArgumentCaptor<GameRecord> recordCaptor = ArgumentCaptor.forClass(GameRecord.class);
-    verify(kafkaTemplate, times(2)).send(eq(TOPIC), eq(RECORD_KEY), recordCaptor.capture());
+    verify(kafkaTemplate, times(2)).send(eq(TOPIC), eq("room-7"), recordCaptor.capture());
     GameRecord first = recordCaptor.getAllValues().get(0);
     GameRecord second = recordCaptor.getAllValues().get(1);
 
@@ -97,10 +97,27 @@ class GameRecordProducerServiceTest {
     assertNotEquals(first.getEnvelope().getEventId(), second.getEnvelope().getEventId());
   }
 
-  private GameRecord captureSentRecord() {
+  @Test
+  void shouldKeyRecordsByAggregateIdSoTheSameRoomStaysOrdered() {
+
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-8");
+
+    ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+    ArgumentCaptor<GameRecord> recordCaptor = ArgumentCaptor.forClass(GameRecord.class);
+    verify(kafkaTemplate, times(3)).send(eq(TOPIC), keyCaptor.capture(), recordCaptor.capture());
+
+    // Same aggregate id -> same key -> same partition -> publish order preserved.
+    assertEquals("room-7", keyCaptor.getAllValues().get(0));
+    assertEquals("room-7", keyCaptor.getAllValues().get(1));
+    assertEquals("room-8", keyCaptor.getAllValues().get(2));
+  }
+
+  private GameRecord captureSentRecord(String key) {
 
     ArgumentCaptor<GameRecord> recordCaptor = ArgumentCaptor.forClass(GameRecord.class);
-    verify(kafkaTemplate).send(eq(TOPIC), eq(RECORD_KEY), recordCaptor.capture());
+    verify(kafkaTemplate).send(eq(TOPIC), eq(key), recordCaptor.capture());
     return recordCaptor.getValue();
   }
 }

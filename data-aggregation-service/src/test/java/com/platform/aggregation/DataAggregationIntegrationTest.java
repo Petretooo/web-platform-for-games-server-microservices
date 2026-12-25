@@ -148,6 +148,57 @@ class DataAggregationIntegrationTest {
     }
   }
 
+  @Test
+  void sameRoomRecordsAreConsumedInProduceOrderFromOnePartition() throws Exception {
+    // EVT-03: records keyed by the same aggregate id hash to the same partition, so a
+    // consumer sees them in publish order.
+    GameRecord first = new GameRecord();
+    first.setGameTitle(GameTitle.TICTACTOE);
+    first.setGameMode(GameMode.MULTIPLAYER);
+    first.setEndpoint("/api/v1/tictactoe/rooms/create");
+    GameRecord second = new GameRecord();
+    second.setGameTitle(GameTitle.TICTACTOE);
+    second.setGameMode(GameMode.MULTIPLAYER);
+    second.setEndpoint("/api/v1/tictactoe/rooms/join");
+
+    try (KafkaProducer<String, GameRecord> producer = producer()) {
+      producer.send(new ProducerRecord<>("ticTacToeStatsDataTopic", "room-order-1", first)).get();
+      producer.send(new ProducerRecord<>("ticTacToeStatsDataTopic", "room-order-1", second)).get();
+    }
+
+    Properties consumerProperties = new Properties();
+    consumerProperties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+    consumerProperties.put(ConsumerConfig.GROUP_ID_CONFIG, "aggregation-it-ordering");
+    consumerProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+    consumerProperties.put(
+        ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+    consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+    consumerProperties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
+
+    java.util.List<ConsumerRecord<String, String>> ordered = new java.util.ArrayList<>();
+    long deadline = System.currentTimeMillis() + 60_000L;
+    com.fasterxml.jackson.databind.ObjectMapper mapper =
+        new com.fasterxml.jackson.databind.ObjectMapper();
+    try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProperties)) {
+      consumer.subscribe(Collections.singletonList("ticTacToeStatsDataTopic"));
+      while (System.currentTimeMillis() < deadline && ordered.size() < 2) {
+        for (ConsumerRecord<String, String> candidate : consumer.poll(Duration.ofSeconds(5))) {
+          if ("room-order-1".equals(candidate.key())) {
+            ordered.add(candidate);
+          }
+        }
+      }
+    }
+
+    assertThat(ordered).hasSize(2);
+    assertThat(ordered.get(0).partition()).isEqualTo(ordered.get(1).partition());
+    assertThat(ordered.get(1).offset()).isGreaterThan(ordered.get(0).offset());
+    assertThat(mapper.readTree(ordered.get(0).value()).get("endpoint").asText())
+        .isEqualTo("/api/v1/tictactoe/rooms/create");
+    assertThat(mapper.readTree(ordered.get(1).value()).get("endpoint").asText())
+        .isEqualTo("/api/v1/tictactoe/rooms/join");
+  }
+
   private KafkaProducer<String, GameRecord> producer() {
     Properties properties = new Properties();
     properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());

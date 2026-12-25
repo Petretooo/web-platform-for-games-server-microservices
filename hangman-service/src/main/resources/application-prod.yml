@@ -1,0 +1,8 @@
+# Production profile (EVT-03): implicit topic creation is disabled. The hangman topic
+# must already exist (provisioned by data-aggregation-service's KafkaTopicConfig) or
+# publishing fails loudly instead of creating the topic with broker defaults.
+spring:
+  kafka:
+    producer:
+      properties:
+        auto.create.topics.enable: false

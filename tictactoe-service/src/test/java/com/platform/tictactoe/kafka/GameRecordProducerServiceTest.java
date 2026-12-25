@@ -63,7 +63,7 @@ class GameRecordProducerServiceTest {
     verify(kafkaTemplate)
         .send(
             eq(GameRecordProducerService.GAME_STATS_DATA_TOPIC),
-            eq(GameRecordProducerService.TIC_TAC_TOE_RECORD_KEY),
+            eq("room-1"),
             recordCaptor.capture());
 
     EventEnvelope envelope = recordCaptor.getValue().getEnvelope();
@@ -83,11 +83,29 @@ class GameRecordProducerServiceTest {
     verify(kafkaTemplate, times(2))
         .send(
             eq(GameRecordProducerService.GAME_STATS_DATA_TOPIC),
-            eq(GameRecordProducerService.TIC_TAC_TOE_RECORD_KEY),
+            eq("room-1"),
             recordCaptor.capture());
     String firstEventId = recordCaptor.getAllValues().get(0).getEnvelope().getEventId();
     String secondEventId = recordCaptor.getAllValues().get(1).getEnvelope().getEventId();
 
     assertThat(secondEventId).isNotEqualTo(firstEventId);
+  }
+
+  @Test
+  void testRecordsAreKeyedByAggregateIdSoTheSameRoomStaysOrdered() {
+
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+    producerService.sendGameRecord(ENDPOINT, "room-2");
+
+    ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+    verify(kafkaTemplate, times(3))
+        .send(
+            eq(GameRecordProducerService.GAME_STATS_DATA_TOPIC),
+            keyCaptor.capture(),
+            recordCaptor.capture());
+
+    // Same aggregate id -> same key -> same partition -> publish order preserved.
+    assertThat(keyCaptor.getAllValues()).containsExactly("room-1", "room-1", "room-2");
   }
 }

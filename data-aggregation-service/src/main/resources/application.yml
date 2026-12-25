@@ -14,7 +14,20 @@ spring:
         default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
         default.value.serde: com.platform.aggregation.util.GameRecordSerde
         spring.json.trusted.packages: "*"
+        # EVT-03: Kafka Streams internal topics inherit this replication factor
+        # (1 on the local single broker, 3 in prod via application-prod.yml).
+        default.replication.factor: ${KAFKA_STREAMS_DEFAULT_REPLICATION_FACTOR:1}
       state-dir: /tmp/kafka-streams/
+
+# EVT-03: topic provisioning (KafkaTopicConfig) - local profile of
+# docs/kafka-topics.json. The prod profile overrides these in application-prod.yml.
+kafka:
+  topics:
+    partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+    replication-factor: ${KAFKA_TOPIC_REPLICATION_FACTOR:1}
+    retention-ms: ${KAFKA_TOPIC_RETENTION_MS:604800000}
+    status-partitions: ${KAFKA_STATUS_TOPIC_PARTITIONS:1}
+    status-retention-ms: ${KAFKA_STATUS_TOPIC_RETENTION_MS:86400000}
   application:
     name: data-aggregation-service
   jpa:

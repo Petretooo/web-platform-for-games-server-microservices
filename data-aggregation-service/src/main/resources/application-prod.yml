@@ -1,0 +1,20 @@
+# Production profile (EVT-03): the prod profile of docs/kafka-topics.json.
+# Topics are provisioned explicitly by KafkaTopicConfig (admin auto-registration stays
+# enabled); implicit topic creation is disabled so a missing topic fails loudly instead
+# of being created with broker defaults.
+spring:
+  kafka:
+    producer:
+      properties:
+        auto.create.topics.enable: false
+    streams:
+      properties:
+        default.replication.factor: 3
+
+kafka:
+  topics:
+    partitions: 6
+    replication-factor: 3
+    retention-ms: 2592000000
+    status-partitions: 1
+    status-retention-ms: 604800000

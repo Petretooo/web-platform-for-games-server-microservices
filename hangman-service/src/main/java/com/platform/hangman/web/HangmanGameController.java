@@ -139,7 +139,8 @@ public class HangmanGameController {
     gameStatsService.saveGameStats(game);
     // GAME-08: the creation event is published only for a successfully
     // created game, inside the success flow.
-    gameRecordProducerService.sendGameRecord(CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
+    gameRecordProducerService.sendGameRecord(
+        CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER, game.getId());
     return ResponseEntity.created(URI.create(GAMES_BASE_PATH + "/" + game.getId()))
         .body(game.getId());
   }

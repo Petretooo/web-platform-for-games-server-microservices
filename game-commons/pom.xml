@@ -74,6 +74,12 @@
 			<groupId>org.springframework</groupId>
 			<artifactId>spring-messaging</artifactId>
 		</dependency>
+		<!-- Jackson databind for the shared EventEnvelope (EVT-02), serialized by the
+		     Kafka JSON serializers of every producer and the aggregation consumer. -->
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-databind</artifactId>
+		</dependency>
 		<!-- Logging API only; the runtime binding comes from each consuming
 		     service's starter-logging. -->
 		<dependency>

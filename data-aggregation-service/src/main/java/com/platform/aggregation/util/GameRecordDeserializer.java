@@ -28,6 +28,8 @@ public class GameRecordDeserializer implements Deserializer<GameRecord> {
     } catch (IOException exception) {
       throw new SerializationException("Error deserializing GameRecord", exception);
     }
-    return gameRecord;
+    // EVT-02: legacy records without an envelope are normalized here, before any consumer
+    // sees them; unsupported envelope versions are rejected.
+    return LegacyGameRecordAdapter.normalize(gameRecord);
   }
 }

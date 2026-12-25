@@ -3,6 +3,7 @@ package com.platform.aggregation.config;
 import com.platform.aggregation.dto.GameRecord;
 import com.platform.aggregation.model.Stats;
 import com.platform.aggregation.service.consumer.StatsService;
+import com.platform.common.event.EventEnvelope;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.kstream.KStream;
 import org.slf4j.Logger;
@@ -141,6 +142,10 @@ public class KafkaStreamsConfig {
 
     GameRecord statusRecord = new GameRecord();
     statusRecord.setStatus(status);
+    // EVT-02: status records carry the versioned envelope too, keyed on the aggregation
+    // service's own record key.
+    statusRecord.setEnvelope(
+        EventEnvelope.create(EventEnvelope.TYPE_AGGREGATION_STATUS, DATA_AGGREGATION_RECORD_KEY));
     kafkaTemplate.send(KafkaTopics.DATA_AGGREGATION, DATA_AGGREGATION_RECORD_KEY, statusRecord);
   }
 }

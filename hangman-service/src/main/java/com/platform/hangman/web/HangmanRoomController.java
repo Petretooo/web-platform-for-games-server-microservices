@@ -165,7 +165,8 @@ public class HangmanRoomController {
 
     GameRoomInfoDto info = this.gameRoomService.toGameRoomInfoDto(room);
 
-    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
+    gameRecordProducerService.sendGameRecord(
+        CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER, room.getGameRoomId());
     return ResponseEntity.created(URI.create(ROOMS_BASE_PATH + "/" + room.getGameRoomId()))
         .body(info);
   }

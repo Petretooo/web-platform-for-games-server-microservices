@@ -80,13 +80,14 @@ class DotsAndBoxesRoomControllerTest {
     GameRoomDotsAndBoxesDto dto = new GameRoomDotsAndBoxesDto();
     dto.setGameRoomName(ROOM_NAME);
     GameRoom createdRoom = new GameRoom();
+    createdRoom.setGameRoomId(ROOM_ID);
     when(gameRoomService.createRoom(ROOM_NAME)).thenReturn(createdRoom);
 
     ResponseEntity<GameResponse.GameRoomResponse> response = controller.createRoom(dto);
 
     verify(gameRoomService).createRoom(ROOM_NAME);
     verify(gameRecordProducerService)
-        .sendGameRecord(DotsAndBoxesRoomController.CREATE_GAME_ROOM_ENDPOINT);
+        .sendGameRecord(DotsAndBoxesRoomController.CREATE_GAME_ROOM_ENDPOINT, ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(response.getBody()).isNotNull();
   }

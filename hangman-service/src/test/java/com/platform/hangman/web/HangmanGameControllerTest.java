@@ -150,7 +150,7 @@ class HangmanGameControllerTest {
     verify(gameStatsService).saveGameStats(game);
     // GAME-08: the creation event is published on success.
     verify(gameRecordProducerService)
-        .sendGameRecord(HangmanGameController.CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER);
+        .sendGameRecord(HangmanGameController.CREATE_GAME_ENDPOINT, GameMode.SINGLEPLAYER, GAME_ID);
   }
 
   @Test

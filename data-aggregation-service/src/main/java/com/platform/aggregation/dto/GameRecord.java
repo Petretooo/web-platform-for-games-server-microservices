@@ -3,6 +3,7 @@ package com.platform.aggregation.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.platform.aggregation.util.GameMode;
 import com.platform.aggregation.util.GameTitle;
+import com.platform.common.event.EventEnvelope;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -40,4 +41,10 @@ public class GameRecord {
    * Wire field: the status carried by status records on the aggregation topic.
    */
   @JsonProperty private String status;
+
+  /**
+   * Wire field: the versioned event envelope (EVT-02); {@code null} on legacy records, which the
+   * {@code LegacyGameRecordAdapter} normalizes before the streams topology sees them.
+   */
+  @JsonProperty private EventEnvelope envelope;
 }

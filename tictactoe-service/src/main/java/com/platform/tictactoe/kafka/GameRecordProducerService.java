@@ -1,5 +1,6 @@
 package com.platform.tictactoe.kafka;
 
+import com.platform.common.event.EventEnvelope;
 import com.platform.tictactoe.dto.GameRecord;
 import com.platform.tictactoe.util.GameMode;
 import com.platform.tictactoe.util.GameTitle;
@@ -49,11 +50,24 @@ public class GameRecordProducerService {
    * @param endpoint the endpoint the record is published for
    */
   public void sendGameRecord(String endpoint) {
+    sendGameRecord(endpoint, TIC_TAC_TOE_RECORD_KEY);
+  }
+
+  /**
+   * Publishes one SUCCESS record for the given endpoint, stamped with a versioned event envelope
+   * (EVT-02) whose {@code aggregateId} is the stable room key of the created room.
+   *
+   * @param endpoint the endpoint the record is published for
+   * @param aggregateId the stable room key the event is about
+   */
+  public void sendGameRecord(String endpoint, String aggregateId) {
 
     String ticTacToeKey = GameTitle.TICTACTOE.name();
 
     GameRecord gameRecord =
         new GameRecord(GameTitle.TICTACTOE, GameMode.MULTIPLAYER, null, endpoint, SUCCESS_STATUS);
+    gameRecord.setEnvelope(
+        EventEnvelope.create(EventEnvelope.TYPE_GAME_RECORD_CREATED, aggregateId));
 
     kafkaTemplate.send(GAME_STATS_DATA_TOPIC, ticTacToeKey, gameRecord);
   }

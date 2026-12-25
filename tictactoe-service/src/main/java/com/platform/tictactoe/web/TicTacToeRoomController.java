@@ -144,7 +144,7 @@ public class TicTacToeRoomController {
 
     TicTacToeGameRoom room = gameRoomService.createRoom(dto.getGameRoomName());
 
-    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
+    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, room.getGameRoomId());
 
     return ResponseEntity.created(URI.create(ROOMS_BASE_PATH + "/" + room.getGameRoomId()))
         .body(TicTacToeGameResponse.fromRoom(room));

@@ -2,8 +2,10 @@ package com.platform.dotsandboxes.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.platform.common.event.EventEnvelope;
 import com.platform.dotsandboxes.dto.GameRecord;
 import com.platform.dotsandboxes.util.GameMode;
 import com.platform.dotsandboxes.util.GameTitle;
@@ -60,5 +62,33 @@ class GameRecordProducerServiceTest {
     assertThat(publishedRecord.getUserId()).isNull();
     assertThat(publishedRecord.getEndpoint()).isEqualTo(ENDPOINT);
     assertThat(publishedRecord.getStatus()).isEqualTo(STATUS);
+  }
+
+  @Test
+  void testSendGameRecordStampsAVersionedEnvelopeWithTheAggregateId() {
+
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+
+    verify(kafkaTemplate).send(eq(TOPIC), eq(RECORD_KEY), gameRecordCaptor.capture());
+
+    EventEnvelope envelope = gameRecordCaptor.getValue().getEnvelope();
+    assertThat(envelope.getType()).isEqualTo(EventEnvelope.TYPE_GAME_RECORD_CREATED);
+    assertThat(envelope.getSchemaVersion()).isEqualTo(EventEnvelope.CURRENT_SCHEMA_VERSION);
+    assertThat(envelope.getAggregateId()).isEqualTo("room-1");
+    assertThat(envelope.getCorrelationId()).isEqualTo(envelope.getEventId());
+    assertThat(envelope.getCausationId()).isNull();
+  }
+
+  @Test
+  void testEveryPublishedRecordGetsAUniqueEventId() {
+
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+
+    verify(kafkaTemplate, times(2)).send(eq(TOPIC), eq(RECORD_KEY), gameRecordCaptor.capture());
+    String firstEventId = gameRecordCaptor.getAllValues().get(0).getEnvelope().getEventId();
+    String secondEventId = gameRecordCaptor.getAllValues().get(1).getEnvelope().getEventId();
+
+    assertThat(secondEventId).isNotEqualTo(firstEventId);
   }
 }

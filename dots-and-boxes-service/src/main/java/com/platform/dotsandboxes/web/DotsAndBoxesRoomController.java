@@ -143,7 +143,7 @@ public class DotsAndBoxesRoomController {
 
     GameRoom room = this.gameRoomService.createRoom(dto.getGameRoomName());
 
-    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT);
+    gameRecordProducerService.sendGameRecord(CREATE_GAME_ROOM_ENDPOINT, room.getGameRoomId());
 
     return ResponseEntity.created(URI.create(ROOMS_BASE_PATH + "/" + room.getGameRoomId()))
         .body(GameResponse.fromRoom(room));

@@ -1,10 +1,13 @@
 package com.platform.hangman.kafka;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.platform.common.event.EventEnvelope;
 import com.platform.hangman.dto.GameRecord;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.GameTitle;
@@ -62,6 +65,36 @@ class GameRecordProducerServiceTest {
     assertEquals(GameTitle.HANGMAN, record.getGameTitle());
     assertEquals(GameMode.MULTIPLAYER, record.getGameMode());
     assertEquals(SUCCESS_STATUS, record.getStatus());
+  }
+
+  @Test
+  void shouldStampAVersionedEnvelopeWithTheAggregateId() {
+
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
+
+    GameRecord record = captureSentRecord();
+    EventEnvelope envelope = record.getEnvelope();
+    assertEquals(EventEnvelope.TYPE_GAME_RECORD_CREATED, envelope.getType());
+    assertEquals(EventEnvelope.CURRENT_SCHEMA_VERSION, envelope.getSchemaVersion());
+    assertEquals("room-7", envelope.getAggregateId());
+    assertEquals(envelope.getEventId(), envelope.getCorrelationId());
+    assertNull(envelope.getCausationId());
+    assertEquals(SUCCESS_STATUS, record.getStatus());
+  }
+
+  @Test
+  void shouldGiveEveryPublishedRecordAUniqueEventId() {
+
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
+    gameRecordProducerService.sendGameRecord(ENDPOINT, GameMode.MULTIPLAYER, "room-7");
+
+    ArgumentCaptor<GameRecord> recordCaptor = ArgumentCaptor.forClass(GameRecord.class);
+    verify(kafkaTemplate, times(2)).send(eq(TOPIC), eq(RECORD_KEY), recordCaptor.capture());
+    GameRecord first = recordCaptor.getAllValues().get(0);
+    GameRecord second = recordCaptor.getAllValues().get(1);
+
+    assertEquals(first.getEnvelope().getEventId(), first.getEnvelope().getCorrelationId());
+    assertNotEquals(first.getEnvelope().getEventId(), second.getEnvelope().getEventId());
   }
 
   private GameRecord captureSentRecord() {

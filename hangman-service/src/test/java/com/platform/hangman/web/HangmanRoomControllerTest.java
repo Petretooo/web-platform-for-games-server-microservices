@@ -145,7 +145,8 @@ class HangmanRoomControllerTest {
         HangmanRoomController.ROOMS_BASE_PATH + "/" + ROOM_ID,
         response.getHeaders().getLocation().toString());
     verify(gameRecordProducerService)
-        .sendGameRecord(HangmanRoomController.CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER);
+        .sendGameRecord(
+            HangmanRoomController.CREATE_GAME_ROOM_ENDPOINT, GameMode.MULTIPLAYER, ROOM_ID);
   }
 
   @Test

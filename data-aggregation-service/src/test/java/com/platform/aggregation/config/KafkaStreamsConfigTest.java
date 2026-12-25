@@ -10,6 +10,7 @@ import com.platform.aggregation.model.Stats;
 import com.platform.aggregation.service.consumer.StatsService;
 import com.platform.aggregation.util.GameMode;
 import com.platform.aggregation.util.GameTitle;
+import com.platform.common.event.EventEnvelope;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.kstream.KStream;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,12 @@ class KafkaStreamsConfigTest {
     GameRecord statusRecord = statusRecordCaptor.getValue();
     String status = statusRecord.getStatus();
     assertThat(status).isEqualTo(STATUS_SUCCESS);
+    // EVT-02: status records carry the versioned envelope too.
+    assertThat(statusRecord.getEnvelope().getType())
+        .isEqualTo(EventEnvelope.TYPE_AGGREGATION_STATUS);
+    assertThat(statusRecord.getEnvelope().getSchemaVersion())
+        .isEqualTo(EventEnvelope.CURRENT_SCHEMA_VERSION);
+    assertThat(statusRecord.getEnvelope().getAggregateId()).isEqualTo(RECORD_KEY);
   }
 
   @Test

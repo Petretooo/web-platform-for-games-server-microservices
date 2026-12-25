@@ -1,5 +1,6 @@
 package com.platform.hangman.kafka;
 
+import com.platform.common.event.EventEnvelope;
 import com.platform.hangman.dto.GameRecord;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.GameTitle;
@@ -50,9 +51,23 @@ public class GameRecordProducerService {
    * @param gameMode the way the game is played
    */
   public void sendGameRecord(String endpoint, GameMode gameMode) {
+    sendGameRecord(endpoint, gameMode, HANGMAN_KEY);
+  }
+
+  /**
+   * Publishes one record for the hit endpoint, stamped with a versioned event envelope (EVT-02)
+   * whose {@code aggregateId} is the stable game/room key of the created aggregate.
+   *
+   * @param endpoint the game endpoint that was hit
+   * @param gameMode the way the game is played
+   * @param aggregateId the stable game/room key the event is about
+   */
+  public void sendGameRecord(String endpoint, GameMode gameMode, String aggregateId) {
 
     GameRecord gameRecord =
         new GameRecord(GameTitle.HANGMAN, gameMode, null, endpoint, SUCCESS_STATUS);
+    gameRecord.setEnvelope(
+        EventEnvelope.create(EventEnvelope.TYPE_GAME_RECORD_CREATED, aggregateId));
 
     kafkaTemplate.send(GAME_STATS_DATA_TOPIC, HANGMAN_KEY, gameRecord);
   }

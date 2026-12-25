@@ -90,7 +90,9 @@ public class GameRecordSerde implements Serde<GameRecord> {
       } catch (IOException exception) {
         throw new RuntimeException(exception);
       }
-      return gameRecord;
+      // EVT-02: legacy records without an envelope are normalized here, before the topology
+      // sees them; unsupported envelope versions are rejected.
+      return LegacyGameRecordAdapter.normalize(gameRecord);
     }
   }
 }

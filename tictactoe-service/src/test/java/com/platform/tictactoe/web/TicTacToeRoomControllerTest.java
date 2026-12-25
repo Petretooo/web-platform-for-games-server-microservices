@@ -82,6 +82,7 @@ class TicTacToeRoomControllerTest {
     GameRoomTicTacToeDto dto = new GameRoomTicTacToeDto();
     dto.setGameRoomName(ROOM_NAME);
     TicTacToeGameRoom createdRoom = new TicTacToeGameRoom();
+    createdRoom.setGameRoomId(ROOM_ID);
     when(gameRoomService.createRoom(ROOM_NAME)).thenReturn(createdRoom);
 
     ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> response =
@@ -89,7 +90,7 @@ class TicTacToeRoomControllerTest {
 
     verify(gameRoomService).createRoom(ROOM_NAME);
     verify(gameRecordProducerService)
-        .sendGameRecord(TicTacToeRoomController.CREATE_GAME_ROOM_ENDPOINT);
+        .sendGameRecord(TicTacToeRoomController.CREATE_GAME_ROOM_ENDPOINT, ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(response.getBody()).isNotNull();
   }

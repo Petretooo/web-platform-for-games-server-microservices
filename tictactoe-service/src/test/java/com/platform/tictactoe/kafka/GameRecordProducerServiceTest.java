@@ -2,8 +2,10 @@ package com.platform.tictactoe.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.platform.common.event.EventEnvelope;
 import com.platform.tictactoe.dto.GameRecord;
 import com.platform.tictactoe.util.GameMode;
 import com.platform.tictactoe.util.GameTitle;
@@ -51,5 +53,41 @@ class GameRecordProducerServiceTest {
     assertThat(record.getUserId()).isNull();
     assertThat(record.getEndpoint()).isEqualTo(ENDPOINT);
     assertThat(record.getStatus()).isEqualTo(SUCCESS_STATUS);
+  }
+
+  @Test
+  void testSendGameRecordStampsAVersionedEnvelopeWithTheAggregateId() {
+
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+
+    verify(kafkaTemplate)
+        .send(
+            eq(GameRecordProducerService.GAME_STATS_DATA_TOPIC),
+            eq(GameRecordProducerService.TIC_TAC_TOE_RECORD_KEY),
+            recordCaptor.capture());
+
+    EventEnvelope envelope = recordCaptor.getValue().getEnvelope();
+    assertThat(envelope.getType()).isEqualTo(EventEnvelope.TYPE_GAME_RECORD_CREATED);
+    assertThat(envelope.getSchemaVersion()).isEqualTo(EventEnvelope.CURRENT_SCHEMA_VERSION);
+    assertThat(envelope.getAggregateId()).isEqualTo("room-1");
+    assertThat(envelope.getCorrelationId()).isEqualTo(envelope.getEventId());
+    assertThat(envelope.getCausationId()).isNull();
+  }
+
+  @Test
+  void testEveryPublishedRecordGetsAUniqueEventId() {
+
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+    producerService.sendGameRecord(ENDPOINT, "room-1");
+
+    verify(kafkaTemplate, times(2))
+        .send(
+            eq(GameRecordProducerService.GAME_STATS_DATA_TOPIC),
+            eq(GameRecordProducerService.TIC_TAC_TOE_RECORD_KEY),
+            recordCaptor.capture());
+    String firstEventId = recordCaptor.getAllValues().get(0).getEnvelope().getEventId();
+    String secondEventId = recordCaptor.getAllValues().get(1).getEnvelope().getEventId();
+
+    assertThat(secondEventId).isNotEqualTo(firstEventId);
   }
 }

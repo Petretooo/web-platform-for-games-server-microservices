@@ -2,8 +2,10 @@ package com.platform.dotsandboxes.repository.gameroom;
 
 import com.platform.dotsandboxes.model.GameRoom;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.neo4j.repository.Neo4jRepository;
 import org.springframework.data.neo4j.repository.query.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -37,4 +39,101 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
    */
   @Query("MATCH (room:GameRoom {active: true}) RETURN room")
   List<GameRoom> findByActiveTrue();
+
+  /**
+   * Atomically claims the right to move in one room (GAME-12): the single conditional write that
+   * serializes concurrent moves. The claim succeeds only when the room is still active, both
+   * players are seated, the sender is a member on turn, and the room version still equals the
+   * version the caller validated against - a concurrent move that already bumped the version
+   * makes this claim match nothing. On success the version is bumped in the same statement, so
+   * exactly one of two parallel claims of the same edge wins; the loser re-reads and retries.
+   * Legacy rooms without a version property count as version 0.
+   *
+   * @param gameRoomId the id of the room to claim
+   * @param expectedVersion the room version the caller validated against
+   * @param senderId the id of the player claiming the move
+   * @return the claimed room, empty when the claim lost or the room is no longer playable
+   */
+  @Query(
+      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+          + "WHERE coalesce(room.version, 0) = $expectedVersion "
+          + "AND room.active = true "
+          + "AND room.firstUser IS NOT NULL AND room.secondUser IS NOT NULL "
+          + "AND (toLower(room.firstUser) = toLower($senderId) "
+          + "OR toLower(room.secondUser) = toLower($senderId)) "
+          + "AND (room.currentTurnUserId IS NULL "
+          + "OR toLower(room.currentTurnUserId) = toLower($senderId)) "
+          + "SET room.version = coalesce(room.version, 0) + 1 "
+          + "RETURN room")
+  Optional<GameRoom> claimMove(
+      @Param("gameRoomId") String gameRoomId,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("senderId") String senderId);
+
+  /**
+   * Closes one room only while it is still active (GAME-12): the conditional write that makes
+   * finalization exactly-once - a second close matches nothing and is a no-op instead of
+   * overwriting the recorded winner. Bumps the version in the same statement.
+   *
+   * @param roomId the id of the room to close
+   * @return the closed room, empty when the room was already inactive
+   */
+  @Query(
+      "MATCH (room:GameRoom {gameRoomId: $roomId}) "
+          + "WHERE room.active = true "
+          + "SET room.active = false, room.roomState = 'FINISHED', "
+          + "room.version = coalesce(room.version, 0) + 1 "
+          + "RETURN room")
+  Optional<GameRoom> closeRoomIfActive(@Param("roomId") String roomId);
+
+  /**
+   * Persists one player's readiness (GAME-13) as a version compare-and-swap: the flag is set
+   * only when the room is still active and the version still matches the caller's read, so a
+   * concurrent move or close cannot be overwritten by a stale readiness write.
+   *
+   * @param gameRoomId the id of the room
+   * @param expectedVersion the room version the caller validated against
+   * @param userId the id of the player marking themselves ready
+   * @return the updated room, empty when the claim lost or the room is no longer playable
+   */
+  @Query(
+      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+          + "WHERE coalesce(room.version, 0) = $expectedVersion AND room.active = true "
+          + "AND (toLower(room.firstUser) = toLower($userId) "
+          + "OR toLower(room.secondUser) = toLower($userId)) "
+          + "SET room.firstUserReady = CASE WHEN toLower(room.firstUser) = toLower($userId) "
+          + "THEN true ELSE coalesce(room.firstUserReady, false) END, "
+          + "room.secondUserReady = CASE WHEN toLower(room.secondUser) = toLower($userId) "
+          + "THEN true ELSE coalesce(room.secondUserReady, false) END, "
+          + "room.version = coalesce(room.version, 0) + 1 "
+          + "RETURN room")
+  Optional<GameRoom> markReadyClaim(
+      @Param("gameRoomId") String gameRoomId,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("userId") String userId);
+
+  /**
+   * Moves a room from one lifecycle state to another (GAME-13) as a version compare-and-swap
+   * guarded by the current state, so only the expected transition is applied.
+   *
+   * @param gameRoomId the id of the room
+   * @param expectedVersion the room version the caller validated against
+   * @param fromState the state the room must currently be in
+   * @param toState the state to move to
+   * @param active whether the room stays active in the new state
+   * @return the updated room, empty when the claim lost
+   */
+  @Query(
+      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+          + "WHERE coalesce(room.version, 0) = $expectedVersion "
+          + "AND coalesce(room.roomState, 'CREATED') = $fromState "
+          + "SET room.roomState = $toState, room.active = $active, "
+          + "room.version = coalesce(room.version, 0) + 1 "
+          + "RETURN room")
+  Optional<GameRoom> transitionRoomState(
+      @Param("gameRoomId") String gameRoomId,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("fromState") String fromState,
+      @Param("toState") String toState,
+      @Param("active") boolean active);
 }

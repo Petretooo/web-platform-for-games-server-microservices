@@ -1,5 +1,7 @@
 package com.platform.dotsandboxes.service.gameroom;
 
+import com.platform.common.room.RoomState;
+import com.platform.common.room.RoomStateMachine;
 import com.platform.common.security.AuthenticatedUser;
 import com.platform.dotsandboxes.client.UserServiceClient;
 import com.platform.dotsandboxes.dto.BoxDetailsDto;
@@ -24,11 +26,14 @@ import com.platform.dotsandboxes.util.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The operations on the dots-and-boxes rooms. Joining a room fills its slots and starts the turn
@@ -126,6 +131,8 @@ public class GameRoomServiceImpl implements GameRoomService {
     gameRoom.setGameRoomName(gameRoomName);
     gameRoom.setGameTitle(GameTitle.DOTSANDBOXES.name());
     gameRoom.setActive(true);
+    gameRoom.setRoomState(RoomState.CREATED);
+    gameRoom.setVersion(0L);
     gameRoom.setFirstUserSymbol(FIRST_USER_SYMBOL);
     gameRoom.setSecondUserSymbol(SECOND_USER_SYMBOL);
 
@@ -204,12 +211,22 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     if (firstSlotFree) {
       gameRoom.setFirstUser(user.getUserId());
+      gameRoom.setFirstUserReady(false);
     } else {
       gameRoom.setSecondUser(user.getUserId());
+      gameRoom.setSecondUserReady(false);
 
       // P1 fix: the first player starts once the room is full.
       gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
     }
+
+    // GAME-13: a newly seated player moves CREATED -> WAITING (or demotes a
+    // READY room back to WAITING until both players are ready again).
+    RoomState current = RoomStateMachine.stateOrCreated(gameRoom.getRoomState());
+    if (current == RoomState.CREATED || current == RoomState.READY) {
+      gameRoom.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+    }
+    gameRoom.setActive(RoomStateMachine.isActive(gameRoom.getRoomState()));
 
     // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
     this.gameRoomRepository.save(gameRoom);
@@ -237,6 +254,7 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     if (isPlayer(gameRoom.getFirstUser(), user.getUserId())) {
       gameRoom.setFirstUser(null);
+      gameRoom.setFirstUserReady(false);
       removePlayerFromGame(gameRoom, user);
 
       // P1 fix: hand the turn to the remaining player (null if none) when the
@@ -248,6 +266,7 @@ public class GameRoomServiceImpl implements GameRoomService {
       membershipChanged = true;
     } else if (isPlayer(gameRoom.getSecondUser(), user.getUserId())) {
       gameRoom.setSecondUser(null);
+      gameRoom.setSecondUserReady(false);
       removePlayerFromGame(gameRoom, user);
 
       if (user.getUserId().equalsIgnoreCase(gameRoom.getCurrentTurnUserId())) {
@@ -257,10 +276,80 @@ public class GameRoomServiceImpl implements GameRoomService {
       membershipChanged = true;
     }
 
-    // Neo4j has no dirty checking: the freed slot and the handed-over turn are
-    // persisted explicitly, and only when the player actually held a slot.
+    // GAME-13: leaving mid-game abandons the room; leaving the last seated
+    // player before the game starts expires it; otherwise a READY room
+    // falls back to WAITING.
     if (membershipChanged) {
+      RoomState current = RoomStateMachine.stateOrCreated(gameRoom.getRoomState());
+      boolean roomEmpty = gameRoom.getFirstUser() == null && gameRoom.getSecondUser() == null;
+      if (current == RoomState.RUNNING) {
+        gameRoom.setRoomState(RoomStateMachine.transition(current, RoomState.ABANDONED));
+      } else if (roomEmpty && (current == RoomState.CREATED || current == RoomState.WAITING)) {
+        gameRoom.setRoomState(RoomStateMachine.transition(current, RoomState.EXPIRED));
+      } else if (current == RoomState.READY) {
+        gameRoom.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+      }
+      gameRoom.setActive(RoomStateMachine.isActive(gameRoom.getRoomState()));
+
+      // Neo4j has no dirty checking: the freed slot and the handed-over turn are
+      // persisted explicitly, and only when the player actually held a slot.
       this.gameRoomRepository.save(gameRoom);
+    }
+  }
+
+  @Override
+  public void markReady(String gameRoomId, String userId) {
+
+    GameRoom room =
+        this.gameRoomRepository
+            .findById(gameRoomId)
+            .orElseThrow(
+                () -> new EntityNotFoundException(GAME_ROOM_NOT_FOUND_MESSAGE + gameRoomId));
+
+    RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+    if (RoomStateMachine.isTerminal(current)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Room is terminal (" + current + ") and cannot accept readiness");
+    }
+    if (!isPlayer(room.getFirstUser(), userId) && !isPlayer(room.getSecondUser(), userId)) {
+      throw new EntityNotFoundException("Room player not found: " + userId);
+    }
+
+    // GAME-13: the readiness flag is persisted through a version claim, so a
+    // concurrent move or close cannot be overwritten by a stale write.
+    if (this.gameRoomRepository.markReadyClaim(gameRoomId, room.getVersion(), userId).isEmpty()) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Room changed concurrently; retry marking ready");
+    }
+
+    GameRoom updated = this.gameRoomRepository.findById(gameRoomId).orElseThrow();
+    boolean bothSeated = updated.getFirstUser() != null && updated.getSecondUser() != null;
+    if (bothSeated && updated.isFirstUserReady() && updated.isSecondUserReady()) {
+      RoomState state = RoomStateMachine.stateOrCreated(updated.getRoomState());
+      if (state == RoomState.CREATED) {
+        Optional<GameRoom> waiting =
+            this.gameRoomRepository.transitionRoomState(
+                gameRoomId,
+                updated.getVersion(),
+                RoomState.CREATED.name(),
+                RoomState.WAITING.name(),
+                true);
+        if (waiting.isPresent()) {
+          this.gameRoomRepository.transitionRoomState(
+              gameRoomId,
+              waiting.get().getVersion(),
+              RoomState.WAITING.name(),
+              RoomState.READY.name(),
+              true);
+        }
+      } else if (state == RoomState.WAITING) {
+        this.gameRoomRepository.transitionRoomState(
+            gameRoomId,
+            updated.getVersion(),
+            RoomState.WAITING.name(),
+            RoomState.READY.name(),
+            true);
+      }
     }
   }
 
@@ -270,11 +359,19 @@ public class GameRoomServiceImpl implements GameRoomService {
   @Override
   public void closeRoom(String roomId, String username) {
 
-    GameRoom room =
-        this.gameRoomRepository
-            .findById(roomId)
-            .orElseThrow(() -> new EntityNotFoundException(GAME_ROOM_NOT_FOUND_MESSAGE + roomId));
-    room.setActive(false);
+    this.gameRoomRepository
+        .findById(roomId)
+        .orElseThrow(() -> new EntityNotFoundException(GAME_ROOM_NOT_FOUND_MESSAGE + roomId));
+
+    // GAME-12: close only while still active - a second close matches nothing
+    // and is a no-op, so a match is finalized exactly once.
+    if (this.gameRoomRepository.closeRoomIfActive(roomId).isEmpty()) {
+      return;
+    }
+
+    // Re-read the room (version bumped by the conditional close) so the winner
+    // save does not overwrite the bumped version with the stale read.
+    GameRoom room = this.gameRoomRepository.findById(roomId).orElseThrow();
 
     // The winner is recorded on the game the room drags with it, so the single
     // cascading room save persists both changes consistently.

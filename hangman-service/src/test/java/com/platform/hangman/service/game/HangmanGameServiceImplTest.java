@@ -82,11 +82,14 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     HangmanGame result = gameService.submitLetter(GAME_ID, LETTER_P);
 
     assertNotNull(result);
     assertEquals(HIDDEN_WORD_PP, new String(game.getHiddenWord()));
+    // GAME-11: the write path locks the game row instead of reading it unlocked.
+    verify(gameDao).getForUpdate(GAME_ID);
   }
 
   @Test
@@ -95,6 +98,7 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     HangmanGame result = gameService.submitLetter(GAME_ID, LETTER_Q);
 
@@ -108,6 +112,7 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     HangmanGame result = gameService.submitLetter(GAME_ID, LOWERCASE_P);
 
@@ -121,6 +126,7 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     gameService.submitLetter(GAME_ID, LETTER_Q);
     gameService.submitLetter(GAME_ID, LETTER_Q);
@@ -136,6 +142,7 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     gameService.submitLetter(GAME_ID, LETTER_P);
     gameService.submitLetter(GAME_ID, LETTER_P);
@@ -152,6 +159,7 @@ class HangmanGameServiceImplTest {
     game.setNumberTries(0);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     gameService.submitLetter(GAME_ID, LETTER_P);
 
@@ -165,6 +173,7 @@ class HangmanGameServiceImplTest {
     HangmanGame game = gameWithWord(WORD_APPLE);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     String[] invalidGuesses = {null, "", "PP", "1", " "};
     for (String invalidGuess : invalidGuesses) {
@@ -196,6 +205,7 @@ class HangmanGameServiceImplTest {
           return saved;
         });
     when(gameDao.get(GAME_ID)).thenReturn(gameWithWord(WORD_APPLE));
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(gameWithWord(WORD_APPLE));
 
     HangmanGame result = gameService.createGameWithWord(firstUser(), "apple");
 
@@ -214,6 +224,7 @@ class HangmanGameServiceImplTest {
     when(wordService.generateRandomWord()).thenReturn(word);
     when(gameRepository.save(any(HangmanGame.class))).thenReturn(savedGame);
     when(gameDao.get(GAME_ID)).thenReturn(savedGame);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(savedGame);
 
     HangmanGame result = gameService.createGame(firstUser());
 
@@ -234,6 +245,7 @@ class HangmanGameServiceImplTest {
 
     when(gameRepository.save(any(HangmanGame.class))).thenReturn(savedGame);
     when(gameDao.get(GAME_ID)).thenReturn(savedGame);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(savedGame);
 
     HangmanGame result = gameService.createGameWithWord(firstUser(), WORD_APPLE);
 
@@ -253,6 +265,7 @@ class HangmanGameServiceImplTest {
     game.setHiddenWord(HIDDEN_WORD_AP.toCharArray());
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     String result = gameService.getResultWord(GAME_ID);
 
@@ -269,6 +282,7 @@ class HangmanGameServiceImplTest {
     game.setNumberTries(INITIAL_TRIES);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     String result = gameService.getResultWord(GAME_ID);
 
@@ -285,6 +299,7 @@ class HangmanGameServiceImplTest {
     game.setNumberTries(INITIAL_TRIES);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     String result = gameService.getResultWord(GAME_ID);
 
@@ -302,6 +317,7 @@ class HangmanGameServiceImplTest {
     game.getCharacters().add(symbol(LETTER_C));
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     List<String> result = gameService.getUsedLetters(GAME_ID);
 
@@ -322,6 +338,7 @@ class HangmanGameServiceImplTest {
     game.getCharacters().add(symbol(LETTER_C));
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
     when(alphabetService.getUnusedLetters(eq(GAME_ID), anySet())).thenReturn(UNUSED_CHARACTERS);
 
     List<Character> result = gameService.getUnusedLetters(GAME_ID);
@@ -337,6 +354,7 @@ class HangmanGameServiceImplTest {
     game.setId(GAME_ID);
 
     when(gameDao.get(GAME_ID)).thenReturn(game);
+    when(gameDao.getForUpdate(GAME_ID)).thenReturn(game);
 
     HangmanGame result = gameService.getGame(GAME_ID);
 

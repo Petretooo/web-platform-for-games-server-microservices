@@ -44,4 +44,10 @@ public class TicTacToeResultDto {
    * True when the board is full; serializes under the {@code draw} wire key.
    */
   private boolean isDraw;
+
+  /** GAME-14: the idempotency key of the move this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative game version after this move (or the current version on rejection). */
+  private long gameVersion;
 }

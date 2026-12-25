@@ -1,5 +1,6 @@
 package com.platform.tictactoe.dto;
 
+import com.platform.common.room.RoomState;
 import com.platform.tictactoe.model.TicTacToeGame;
 import com.platform.tictactoe.model.TicTacToeGameRoom;
 
@@ -38,7 +39,10 @@ public record TicTacToeGameResponse(String id, String winnerUsername, String boa
       String firstUser,
       String firstUserSymbol,
       String secondUser,
-      String secondUserSymbol) {}
+      String secondUserSymbol,
+      RoomState roomState,
+      boolean firstUserReady,
+      boolean secondUserReady) {}
 
   /**
    * Maps a persisted game to its public representation.
@@ -67,6 +71,9 @@ public record TicTacToeGameResponse(String id, String winnerUsername, String boa
         room.getFirstUser(),
         room.getFirstUserSymbol(),
         room.getSecondUser(),
-        room.getSecondUserSymbol());
+        room.getSecondUserSymbol(),
+        room.getRoomState(),
+        room.isFirstUserReady(),
+        room.isSecondUserReady());
   }
 }

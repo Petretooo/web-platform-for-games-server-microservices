@@ -237,6 +237,12 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- GAME-11: @DataJpaTest for the real-MySQL pessimistic-lock tests. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- QA-05: WireMock fault injection for the user-service client.
 		     The Jetty 11 servlet artifacts the core brings are excluded:
 		     wiremock-jetty12 supplies the Jetty 12 EE10 equivalents. -->

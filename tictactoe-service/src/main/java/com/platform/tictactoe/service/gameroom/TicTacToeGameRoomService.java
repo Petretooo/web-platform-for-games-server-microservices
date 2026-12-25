@@ -26,6 +26,16 @@ public interface TicTacToeGameRoomService {
   TicTacToeGameRoom getRoom(String gameRoomId);
 
   /**
+   * Returns one room by its id under a pessimistic write lock (GAME-11), for write paths that
+   * must serialize against concurrent joins, moves and closes on the same room.
+   *
+   * @param gameRoomId the id of the room to load
+   * @return the room with the given id
+   * @throws jakarta.persistence.EntityNotFoundException when no room matches the id
+   */
+  TicTacToeGameRoom getRoomForUpdate(String gameRoomId);
+
+  /**
    * Creates one new open room for the given name, together with its empty game.
    *
    * @param gameRoomName the display name of the room to create
@@ -64,4 +74,14 @@ public interface TicTacToeGameRoomService {
    * @throws jakarta.persistence.EntityNotFoundException when no room matches the id
    */
   void leaveRoom(TicTacToePlayerDto roomPlayerDto);
+
+  /**
+   * Marks a seated player ready (GAME-13): readiness is persisted server-side, and when both
+   * players are seated and ready the room transitions WAITING -&gt; READY through the guarded
+   * state machine. Illegal events (unknown room, non-member, terminal room) are rejected.
+   *
+   * @param gameRoomId the id of the room
+   * @param userId the id of the player marking themselves ready
+   */
+  void markReady(String gameRoomId, String userId);
 }

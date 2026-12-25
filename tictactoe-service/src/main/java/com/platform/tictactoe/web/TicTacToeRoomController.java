@@ -228,6 +228,26 @@ public class TicTacToeRoomController {
   }
 
   /**
+   * Marks the player of the command ready in the given room (GAME-13): readiness is persisted
+   * server-side and the room transitions to READY when both players are ready.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   * @return the updated room
+   */
+  @Operation(summary = "Marks the player of the command ready in the given room")
+  @PostMapping(value = "/{roomId}/ready", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> markReady(
+      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @Valid @RequestBody AddPlayerCommand command) {
+
+    gameRoomService.markReady(roomId, command.userId());
+
+    TicTacToeGameRoom room = gameRoomService.getRoom(roomId);
+    return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(room));
+  }
+
+  /**
    * Closes the given room and records the winner's username on its game.
    *
    * @param roomId the id of the room to close

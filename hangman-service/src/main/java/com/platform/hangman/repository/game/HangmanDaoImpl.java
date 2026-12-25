@@ -3,6 +3,7 @@ package com.platform.hangman.repository.game;
 import com.platform.hangman.model.HangmanGame;
 import com.platform.hangman.model.HangmanGameStats;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -29,6 +30,11 @@ public class HangmanDaoImpl implements HangmanGameDao {
   @Override
   public HangmanGame get(String id) {
     return entityManager.find(HangmanGame.class, id);
+  }
+
+  @Override
+  public HangmanGame getForUpdate(String id) {
+    return entityManager.find(HangmanGame.class, id, LockModeType.PESSIMISTIC_WRITE);
   }
 
   @Override

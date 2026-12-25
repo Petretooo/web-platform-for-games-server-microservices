@@ -87,7 +87,9 @@ public class HangmanGameServiceImpl implements HangmanGameService {
     char normalizedLetter = HangmanRules.normalizeLetter(letter);
     String normalized = String.valueOf(normalizedLetter);
 
-    HangmanGame game = requireGame(gameId);
+    // GAME-11: lock the game row first, so concurrent submissions serialize and a
+    // repeated wrong guess consumes at most one try.
+    HangmanGame game = requireGameForUpdate(gameId);
 
     // GAME-06: guesses are idempotent. A letter already tried (case-insensitively,
     // after normalization) changes nothing - in particular a repeated wrong
@@ -178,6 +180,15 @@ public class HangmanGameServiceImpl implements HangmanGameService {
   private HangmanGame requireGame(String gameId) {
 
     HangmanGame game = gameDao.get(gameId);
+    if (game == null) {
+      throw new EntityNotFoundException("Game not found: " + gameId);
+    }
+    return game;
+  }
+
+  private HangmanGame requireGameForUpdate(String gameId) {
+
+    HangmanGame game = gameDao.getForUpdate(gameId);
     if (game == null) {
       throw new EntityNotFoundException("Game not found: " + gameId);
     }

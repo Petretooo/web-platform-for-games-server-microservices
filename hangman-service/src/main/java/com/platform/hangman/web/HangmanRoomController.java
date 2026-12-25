@@ -231,6 +231,25 @@ public class HangmanRoomController {
   }
 
   /**
+   * Marks the player of the command ready in the given room (GAME-13): readiness is persisted
+   * server-side and the room transitions to READY when both players are ready.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   * @return the updated room state
+   */
+  @Operation(summary = "Marks the player of the command ready in the given room")
+  @PostMapping(value = "/{roomId}/ready", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameRoomInfoDto> markReady(
+      @PathVariable @NotBlank @Size(max = 100) String roomId,
+      @Valid @RequestBody AddPlayerCommand command) {
+
+    this.gameRoomService.markReady(roomId, command.userId());
+
+    return ResponseEntity.ok(this.gameRoomService.getRoomInfo(roomId));
+  }
+
+  /**
    * Returns the game of the player with the given username inside one room.
    *
    * @param roomId the id of the room whose game to load

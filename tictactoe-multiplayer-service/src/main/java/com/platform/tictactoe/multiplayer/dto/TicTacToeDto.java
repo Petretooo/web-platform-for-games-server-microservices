@@ -1,5 +1,6 @@
 package com.platform.tictactoe.multiplayer.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.platform.tictactoe.multiplayer.util.GameRoomStatus;
 import java.util.List;
 import lombok.Getter;
@@ -13,6 +14,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TicTacToeDto {
 
   /**
@@ -34,4 +36,10 @@ public class TicTacToeDto {
    * The lifecycle status accompanying the message.
    */
   private GameRoomStatus status;
+
+  /** GAME-14: client-generated idempotency key; a retry with the same id returns the stored result. */
+  private String moveId;
+
+  /** GAME-14: the game version the move was played against; a stale value is rejected with the current version. */
+  private Long expectedVersion;
 }

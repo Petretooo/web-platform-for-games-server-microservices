@@ -1,5 +1,6 @@
 package com.platform.chat.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.platform.chat.util.GameRoomStatus;
 import java.util.List;
 import lombok.Getter;
@@ -11,6 +12,7 @@ import lombok.Getter;
  * service and serialized to the room's subscribers.
  */
 @Getter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class MessageDiscussion {
 
   /**

@@ -43,4 +43,10 @@ public class DotsAndBoxesResultDto {
    * Whether the room ended in a draw (both players own the same number of boxes).
    */
   private boolean isDraw;
+
+  /** GAME-14: the idempotency key of the move this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative room version after this move (or the current version on rejection). */
+  private long gameVersion;
 }

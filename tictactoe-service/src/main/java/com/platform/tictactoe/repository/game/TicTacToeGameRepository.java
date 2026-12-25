@@ -1,8 +1,10 @@
 package com.platform.tictactoe.repository.game;
 
 import com.platform.tictactoe.model.TicTacToeGame;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -20,4 +22,15 @@ public interface TicTacToeGameRepository extends JpaRepository<TicTacToeGame, St
    */
   @Query("SELECT DISTINCT g FROM TicTacToeGame g LEFT JOIN FETCH g.users")
   List<TicTacToeGame> findAllWithUsers();
+
+  /**
+   * Finds one game by its id under a pessimistic write lock (GAME-11), so a winner recorded by a
+   * closing room cannot race a concurrent move on the same game.
+   *
+   * @param gameId the id of the game to find
+   * @return the game with the given id
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT g FROM TicTacToeGame g WHERE g.id = :gameId")
+  TicTacToeGame findByIdForUpdate(String gameId);
 }

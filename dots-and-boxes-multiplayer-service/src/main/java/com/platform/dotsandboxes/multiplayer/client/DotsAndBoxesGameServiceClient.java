@@ -2,6 +2,7 @@ package com.platform.dotsandboxes.multiplayer.client;
 
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesResultDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesTryDto;
+import com.platform.dotsandboxes.multiplayer.dto.PlayerCommand;
 import com.platform.dotsandboxes.multiplayer.model.GameRoom;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,4 +36,23 @@ public interface DotsAndBoxesGameServiceClient {
   @PostExchange("/{roomId}/validations")
   DotsAndBoxesResultDto validateTry(
       @PathVariable String roomId, @RequestBody DotsAndBoxesTryDto tryDto);
+
+  /**
+   * Seats a player in a room (GAME-13): the game service persists the slot and the room state.
+   *
+   * @param roomId the id of the room to join
+   * @param command the player joining
+   * @return the room after the join
+   */
+  @PostExchange("/{roomId}/players")
+  GameRoom joinRoom(@PathVariable String roomId, @RequestBody PlayerCommand command);
+
+  /**
+   * Marks a seated player ready (GAME-13): readiness is persisted server-side.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   */
+  @PostExchange("/{roomId}/ready")
+  void markReady(@PathVariable String roomId, @RequestBody PlayerCommand command);
 }

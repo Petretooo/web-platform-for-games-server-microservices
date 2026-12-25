@@ -36,6 +36,28 @@ class TransactionScopeTest {
   }
 
   @Test
+  void lockedLoadsAndMultiplayerWritesAreReadWrite() throws Exception {
+    assertThat(isReadOnly(HangmanGameRoomServiceImpl.class, "getRoomForUpdate", String.class))
+        .isFalse();
+    Class<?> multiplayer =
+        Class.forName("com.platform.hangman.service.multiplayer.HangmanMultiplayerServiceImpl");
+    assertThat(
+            isReadOnly(
+                multiplayer,
+                "validateTry",
+                com.platform.hangman.dto.GameRoomInfoDto.class,
+                com.platform.hangman.dto.GameRoomTryDto.class))
+        .isFalse();
+    assertThat(
+            isReadOnly(
+                multiplayer,
+                "recordTry",
+                String.class,
+                com.platform.hangman.dto.GameRoomTryDto.class))
+        .isFalse();
+  }
+
+  @Test
   void roomWritersAreReadWrite() throws Exception {
     assertThat(isReadOnly(HangmanGameRoomServiceImpl.class, "createRoom", String.class)).isFalse();
     assertThat(isReadOnly(HangmanGameRoomServiceImpl.class, "deleteRoom", String.class)).isFalse();

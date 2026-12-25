@@ -1,6 +1,7 @@
 package com.platform.hangman.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.platform.common.room.RoomState;
 import com.platform.hangman.util.GameStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -48,4 +49,16 @@ public class GameRoomInfoDto {
 
   /** The outcome status of the match, set when the match ends. */
   private GameStatus gameStatus;
+
+  /** The authoritative lifecycle state of the room (GAME-13). */
+  private RoomState roomState;
+
+  /** Whether the first player has marked themselves ready (persisted, GAME-13). */
+  private boolean firstUserReady;
+
+  /** Whether the second player has marked themselves ready (persisted, GAME-13). */
+  private boolean secondUserReady;
+
+  /** GAME-14: the authoritative room version; clients send it back as expectedVersion on the next try. */
+  private long gameVersion;
 }

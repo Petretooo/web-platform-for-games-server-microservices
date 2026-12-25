@@ -1,5 +1,6 @@
 package com.platform.common.security;
 
+import com.platform.common.stomp.StompProtocol;
 import java.util.Arrays;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -36,9 +37,10 @@ public class StompChannelInterceptor implements ChannelInterceptor {
   /**
    * Maximum STOMP SEND payload in bytes (SEC-13): game moves and chat messages are small; a
    * larger frame is abuse and is rejected before any handler sees it. Chat text is additionally
-   * capped at 500 characters by the chat service (CHAT-05).
+   * capped at 500 characters by the chat service (CHAT-05). The value is defined once in
+   * {@link StompProtocol} (RT-01) so the contract fixtures and this guard cannot drift.
    */
-  public static final int MAX_SEND_PAYLOAD_BYTES = 16_384;
+  public static final int MAX_SEND_PAYLOAD_BYTES = StompProtocol.MAX_SEND_PAYLOAD_BYTES;
 
   private final String[] brokerDestinations;
 

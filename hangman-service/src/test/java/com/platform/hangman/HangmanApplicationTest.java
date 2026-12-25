@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.platform.hangman.repository.acceptedmove.AcceptedMoveRepository;
+import com.platform.hangman.repository.completion.GameCompletionRepository;
 import com.platform.hangman.repository.game.GameRepository;
 import com.platform.hangman.repository.game.HangmanGameDao;
 import com.platform.hangman.repository.gameroom.HangmanGameRoomRepository;
@@ -67,6 +69,10 @@ class HangmanApplicationTest {
     "statusListener",
     "userServiceClientConfig"
   };
+
+  @MockitoBean private AcceptedMoveRepository acceptedMoveRepository;
+
+  @MockitoBean private GameCompletionRepository gameCompletionRepository;
 
   @MockitoBean private GameRepository gameRepository;
 

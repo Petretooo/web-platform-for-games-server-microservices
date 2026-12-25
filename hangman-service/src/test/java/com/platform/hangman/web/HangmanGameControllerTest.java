@@ -15,10 +15,9 @@ import com.platform.hangman.dto.User;
 import com.platform.hangman.kafka.GameRecordProducerService;
 import com.platform.hangman.model.HangmanGame;
 import com.platform.hangman.model.HangmanGameStats;
-import com.platform.hangman.model.UserStats;
+import com.platform.hangman.service.completion.GameCompletionService;
 import com.platform.hangman.service.game.HangmanGameService;
 import com.platform.hangman.service.gamestats.GameStatsService;
-import com.platform.hangman.service.rank.RankService;
 import com.platform.hangman.service.userstats.UserStatsService;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.UserServiceException;
@@ -66,7 +65,7 @@ class HangmanGameControllerTest {
 
   @Mock private GameStatsService gameStatsService;
 
-  @Mock private RankService rankService;
+  @Mock private GameCompletionService gameCompletionService;
 
   @Mock private GameRecordProducerService gameRecordProducerService;
 
@@ -81,7 +80,7 @@ class HangmanGameControllerTest {
             userStatsService,
             userServiceClient,
             gameStatsService,
-            rankService,
+            gameCompletionService,
             gameRecordProducerService);
   }
 
@@ -111,7 +110,7 @@ class HangmanGameControllerTest {
 
     assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
     verify(gameService).submitLetter(GAME_ID, LETTER);
-    verifyNoInteractions(gameStatsService, userStatsService, rankService);
+    verifyNoInteractions(gameStatsService, userStatsService, gameCompletionService);
   }
 
   @Test
@@ -121,16 +120,12 @@ class HangmanGameControllerTest {
     when(gameService.getGame(GAME_ID)).thenReturn(game);
     when(gameService.getResultWord(GAME_ID)).thenReturn(WORD_SOLVED);
 
-    HangmanGameStats gameStats = new HangmanGameStats();
-    when(gameStatsService.updateGameStats(GAME_ID)).thenReturn(gameStats);
-
-    UserStats userStats = new UserStats();
-    when(userStatsService.updateForGame(game)).thenReturn(userStats);
-
     controller.submitMove(GAME_ID, new SubmitMoveCommand(LETTER));
 
     verify(gameService).submitLetter(GAME_ID, LETTER);
-    verify(rankService).saveRank(userStats, gameStats);
+    // GAME-15: completion runs atomically inside the completion service.
+    verify(gameCompletionService).completeGame(GAME_ID);
+    verifyNoInteractions(gameStatsService, userStatsService);
   }
 
   @Test

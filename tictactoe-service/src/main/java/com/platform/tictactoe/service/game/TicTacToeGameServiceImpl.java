@@ -62,6 +62,20 @@ public class TicTacToeGameServiceImpl implements TicTacToeGameService {
    */
   @Transactional
   @Override
+  public TicTacToeGame getGameForUpdate(String gameId) {
+
+    TicTacToeGame game = this.gameRepository.findByIdForUpdate(gameId);
+    if (game == null) {
+      throw new EntityNotFoundException(GAME_NOT_FOUND_MESSAGE + gameId);
+    }
+    return game;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Transactional
+  @Override
   public void deleteGame(String gameId) {
 
     this.gameRepository.deleteById(gameId);

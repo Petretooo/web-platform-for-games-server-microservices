@@ -21,4 +21,13 @@ public interface UserServiceClient {
    */
   @GetExchange("/api/v1/users/by-username/{username}")
   User findByUsername(@PathVariable String username);
+
+  /**
+   * Loads one user by id, to resolve a persisted room slot to its username.
+   *
+   * @param id the id of the user to load
+   * @return the user with the given id
+   */
+  @GetExchange("/api/v1/users/{id}")
+  User findById(@PathVariable String id);
 }

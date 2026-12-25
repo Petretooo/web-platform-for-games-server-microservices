@@ -9,10 +9,9 @@ import com.platform.hangman.dto.User;
 import com.platform.hangman.kafka.GameRecordProducerService;
 import com.platform.hangman.model.HangmanGame;
 import com.platform.hangman.model.HangmanGameStats;
-import com.platform.hangman.model.UserStats;
+import com.platform.hangman.service.completion.GameCompletionService;
 import com.platform.hangman.service.game.HangmanGameService;
 import com.platform.hangman.service.gamestats.GameStatsService;
-import com.platform.hangman.service.rank.RankService;
 import com.platform.hangman.service.userstats.UserStatsService;
 import com.platform.hangman.util.GameMode;
 import com.platform.hangman.util.UserServiceException;
@@ -89,9 +88,9 @@ public class HangmanGameController {
   private final GameStatsService gameStatsService;
 
   /**
-   * The service managing the leaderboard.
+   * The service completing finished games atomically (GAME-15).
    */
-  private final RankService rankService;
+  private final GameCompletionService gameCompletionService;
 
   /**
    * The producer publishing the game-stats records.
@@ -175,14 +174,14 @@ public class HangmanGameController {
       @PathVariable @NotBlank @Size(max = 100) String gameId,
       @Valid @RequestBody SubmitMoveCommand command) {
 
-    HangmanGame game = gameService.getGame(gameId);
+    gameService.getGame(gameId);
     gameService.submitLetter(gameId, command.letter());
 
-    boolean wordFinished = gameService.getResultWord(gameId) != null;
-    if (wordFinished) {
-      HangmanGameStats gameStat = gameStatsService.updateGameStats(gameId);
-      UserStats stat = userStatsService.updateForGame(game);
-      rankService.saveRank(stat, gameStat);
+    // GAME-15: completion (game stats, user stats, rank and the completion
+    // ledger/outbox row) runs in one transaction inside the completion
+    // service, not as separate controller steps.
+    if (gameService.getResultWord(gameId) != null) {
+      gameCompletionService.completeGame(gameId);
     }
     return ResponseEntity.noContent().build();
   }

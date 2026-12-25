@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.platform.tictactoe.repository.acceptedmove.AcceptedMoveRepository;
 import com.platform.tictactoe.repository.game.TicTacToeGameRepository;
 import com.platform.tictactoe.repository.gameroom.TicTacToeGameRoomRepository;
 import com.platform.tictactoe.repository.gameuser.TicTacToeGameUserRepository;
@@ -41,6 +42,8 @@ import org.springframework.test.web.servlet.MockMvc;
           + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
     })
 class TicTacToeApplicationTest {
+
+  @MockitoBean private AcceptedMoveRepository acceptedMoveRepository;
 
   @MockitoBean private TicTacToeGameRepository ticTacToeGameRepository;
 

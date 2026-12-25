@@ -3,6 +3,7 @@ package com.platform.hangman.multiplayer.client;
 import com.platform.hangman.multiplayer.dto.GameRoomDto;
 import com.platform.hangman.multiplayer.dto.GameRoomInfoDto;
 import com.platform.hangman.multiplayer.dto.GameRoomResultsDto;
+import com.platform.hangman.multiplayer.dto.PlayerCommand;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.GetExchange;
@@ -34,4 +35,23 @@ public interface HangmanGameServiceClient {
    */
   @PostExchange("/{roomId}/validations")
   GameRoomResultsDto validateTry(@PathVariable String roomId, @RequestBody GameRoomDto gameRoomDto);
+
+  /**
+   * Seats a player in a room (GAME-13): the game service persists the slot and the room state.
+   *
+   * @param roomId the id of the room to join
+   * @param command the player joining
+   * @return the room after the join
+   */
+  @PostExchange("/{roomId}/players")
+  GameRoomInfoDto joinRoom(@PathVariable String roomId, @RequestBody PlayerCommand command);
+
+  /**
+   * Marks a seated player ready (GAME-13): readiness is persisted server-side.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   */
+  @PostExchange("/{roomId}/ready")
+  void markReady(@PathVariable String roomId, @RequestBody PlayerCommand command);
 }

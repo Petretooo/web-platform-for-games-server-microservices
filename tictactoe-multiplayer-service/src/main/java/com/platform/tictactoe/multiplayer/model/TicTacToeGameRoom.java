@@ -2,6 +2,7 @@ package com.platform.tictactoe.multiplayer.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.platform.common.room.RoomState;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -61,6 +62,21 @@ public class TicTacToeGameRoom {
   private String secondUserSymbol;
 
   /**
+   * The authoritative lifecycle state of the room (GAME-13).
+   */
+  private RoomState roomState;
+
+  /**
+   * Whether the first user has marked themselves ready (persisted, GAME-13).
+   */
+  private boolean firstUserReady;
+
+  /**
+   * Whether the second user has marked themselves ready (persisted, GAME-13).
+   */
+  private boolean secondUserReady;
+
+  /**
    * Constructs the room deserialized from the game service's JSON.
    *
    * @param gameRoomId the identifier of the room
@@ -83,7 +99,10 @@ public class TicTacToeGameRoom {
       @JsonProperty("firstUser") String firstUser,
       @JsonProperty("firstUserSymbol") String firstUserSymbol,
       @JsonProperty("secondUser") String secondUser,
-      @JsonProperty("secondUserSymbol") String secondUserSymbol) {
+      @JsonProperty("secondUserSymbol") String secondUserSymbol,
+      @JsonProperty("roomState") RoomState roomState,
+      @JsonProperty("firstUserReady") boolean firstUserReady,
+      @JsonProperty("secondUserReady") boolean secondUserReady) {
     this.gameRoomId = gameRoomId;
     this.gameRoomName = gameRoomName;
     this.gameTitle = gameTitle;
@@ -93,5 +112,8 @@ public class TicTacToeGameRoom {
     this.firstUserSymbol = firstUserSymbol;
     this.secondUser = secondUser;
     this.secondUserSymbol = secondUserSymbol;
+    this.roomState = roomState;
+    this.firstUserReady = firstUserReady;
+    this.secondUserReady = secondUserReady;
   }
 }

@@ -62,6 +62,15 @@ public class TicTacToeGame extends RepresentationModel<TicTacToeGame> {
   private String board = EMPTY_BOARD;
 
   /**
+   * The authoritative game version (GAME-14): bumped by every accepted move. Clients send the
+   * version they played against as {@code expectedVersion}; a stale value is rejected with the
+   * current version so the client can resync instead of overwriting a newer board.
+   */
+  @Column(nullable = false)
+  @JsonProperty
+  private long version;
+
+  /**
    * The users playing the game; never serialized.
    */
   // Persisted and merged with the game, but never removed through it: deleting a game

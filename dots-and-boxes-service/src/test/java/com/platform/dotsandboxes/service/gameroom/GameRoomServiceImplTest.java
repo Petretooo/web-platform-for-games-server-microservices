@@ -488,4 +488,48 @@ public class GameRoomServiceImplTest {
 
     return game.getPlayers().stream().map(Player::getUserId).collect(Collectors.toSet());
   }
+
+  @Test
+  void testMarkReadyPersistsReadinessThroughTheVersionClaimAndTransitionsToReady() {
+
+    GameRoom room = new GameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUser(FIRST_USER_ID);
+    room.setSecondUser(SECOND_USER_ID);
+    room.setRoomState(com.platform.common.room.RoomState.WAITING);
+    room.setFirstUserReady(true);
+    room.setVersion(3L);
+    when(gameRoomRepository.findById("room-1")).thenReturn(Optional.of(room));
+
+    GameRoom claimed = new GameRoom();
+    claimed.setGameRoomId("room-1");
+    claimed.setFirstUser(FIRST_USER_ID);
+    claimed.setSecondUser(SECOND_USER_ID);
+    claimed.setFirstUserReady(true);
+    claimed.setSecondUserReady(true);
+    claimed.setRoomState(com.platform.common.room.RoomState.WAITING);
+    claimed.setVersion(4L);
+    when(gameRoomRepository.markReadyClaim("room-1", 3L, SECOND_USER_ID))
+        .thenReturn(Optional.of(claimed));
+    when(gameRoomRepository.findById("room-1")).thenReturn(Optional.of(room), Optional.of(claimed));
+
+    service.markReady("room-1", SECOND_USER_ID);
+
+    verify(gameRoomRepository).markReadyClaim("room-1", 3L, SECOND_USER_ID);
+    verify(gameRoomRepository).transitionRoomState("room-1", 4L, "WAITING", "READY", true);
+  }
+
+  @Test
+  void testMarkReadyRejectsTerminalRooms() {
+
+    GameRoom room = new GameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUser(FIRST_USER_ID);
+    room.setRoomState(com.platform.common.room.RoomState.FINISHED);
+    when(gameRoomRepository.findById("room-1")).thenReturn(Optional.of(room));
+
+    assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> service.markReady("room-1", FIRST_USER_ID));
+  }
 }

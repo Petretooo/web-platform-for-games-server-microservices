@@ -279,7 +279,8 @@ class WireContractTest {
   void shouldCarryTheTryDtoWireFields() throws Exception {
 
     GameRoomTryDto tryDto =
-        new GameRoomTryDto(SENDER_ID, SENDER_NAME, MESSAGE, DATE_VALUE, GameRoomStatus.MESSAGE);
+        new GameRoomTryDto(
+            SENDER_ID, SENDER_NAME, MESSAGE, DATE_VALUE, GameRoomStatus.MESSAGE, null, null);
 
     String json = objectMapper.writeValueAsString(tryDto);
     JsonNode node = objectMapper.readTree(json);

@@ -1,15 +1,23 @@
 package com.platform.tictactoe.service.multiplayer;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.platform.common.room.RoomState;
+import com.platform.common.room.RoomStateMachine;
 import com.platform.tictactoe.client.UserServiceClient;
 import com.platform.tictactoe.dto.TicTacToeDto;
 import com.platform.tictactoe.dto.TicTacToeResultDto;
 import com.platform.tictactoe.dto.User;
+import com.platform.tictactoe.model.AcceptedMove;
 import com.platform.tictactoe.model.TicTacToeGame;
 import com.platform.tictactoe.model.TicTacToeGameRoom;
+import com.platform.tictactoe.repository.acceptedmove.AcceptedMoveRepository;
 import com.platform.tictactoe.rules.TicTacToeRules;
 import com.platform.tictactoe.rules.TicTacToeRules.Outcome;
 import com.platform.tictactoe.service.gameroom.TicTacToeGameRoomService;
 import com.platform.tictactoe.util.UserServiceException;
+import jakarta.persistence.EntityNotFoundException;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +31,9 @@ import org.springframework.web.client.RestClientException;
  * applying a validated move and closing the room.
  */
 @Service
-@Transactional(readOnly = true)
+// GAME-11: write transaction - a move mutates the board and may close the room, so the
+// room is locked for the whole check-and-apply instead of being read read-only.
+@Transactional
 @RequiredArgsConstructor
 public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerService {
 
@@ -38,6 +48,13 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
   private final UserServiceClient userServiceClient;
 
   /**
+   * The store of accepted moves for idempotency (GAME-14).
+   */
+  private final AcceptedMoveRepository acceptedMoveRepository;
+
+  private final ObjectMapper objectMapper = new ObjectMapper();
+
+  /**
    * {@inheritDoc}
    */
   @Override
@@ -48,8 +65,16 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
     String senderId = message == null ? null : message.getSenderId();
     result.setSenderId(senderId);
 
-    TicTacToeGameRoom persistedRoom =
-        room == null ? null : gameRoomService.getRoom(room.getGameRoomId());
+    TicTacToeGameRoom persistedRoom = null;
+    if (room != null) {
+      try {
+        // GAME-11: lock the room first, so concurrent moves serialize on the board
+        // instead of both validating against the same pre-move state.
+        persistedRoom = gameRoomService.getRoomForUpdate(room.getGameRoomId());
+      } catch (EntityNotFoundException exception) {
+        persistedRoom = null; // unknown room - move rejected below
+      }
+    }
 
     boolean roomOrMessageMissing = persistedRoom == null || message == null;
     if (roomOrMessageMissing) {
@@ -87,6 +112,30 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
             || game.getBoard().length() != TicTacToeRules.BOARD_SIZE;
     if (gameOrBoardMissing) {
       result.setTryAgain(true); // game/board unavailable - move rejected
+      return result;
+    }
+
+    result.setGameVersion(game.getVersion());
+    result.setMoveId(message.getMoveId());
+
+    // GAME-14: a retry of an already-accepted move returns the stored result
+    // verbatim instead of re-validating (the square is now taken and the turn
+    // has moved on) or applying the move twice.
+    if (message.getMoveId() != null) {
+      TicTacToeResultDto stored =
+          findStoredResult(persistedRoom.getGameRoomId(), message.getMoveId());
+      if (stored != null) {
+        return stored;
+      }
+    }
+
+    // GAME-14: a move played against a stale version is rejected with the
+    // current version as resync metadata; the client re-reads the board
+    // instead of overwriting a newer state.
+    boolean staleVersion =
+        message.getExpectedVersion() != null && message.getExpectedVersion() != game.getVersion();
+    if (staleVersion) {
+      result.setTryAgain(true);
       return result;
     }
 
@@ -129,6 +178,17 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
         isFirstPlayer ? TicTacToeRules.FIRST_PLAYER_MARK : TicTacToeRules.SECOND_PLAYER_MARK;
     game.setBoard(TicTacToeRules.applyMove(game.getBoard(), squareIndex, mark)); // dirty checking
 
+    // GAME-14: every accepted move bumps the authoritative version.
+    game.setVersion(game.getVersion() + 1);
+    result.setGameVersion(game.getVersion());
+
+    // GAME-13: the first accepted move starts the game.
+    RoomState current = RoomStateMachine.stateOrCreated(persistedRoom.getRoomState());
+    if (current == RoomState.WAITING || current == RoomState.READY) {
+      persistedRoom.setRoomState(RoomStateMachine.transition(current, RoomState.RUNNING));
+      persistedRoom.setActive(RoomStateMachine.isActive(persistedRoom.getRoomState()));
+    }
+
     // The response carries the authoritative board so clients render server truth (and can
     // recover state after a reconnect).
     result.setSquares(TicTacToeRules.toSquares(game.getBoard()));
@@ -161,7 +221,45 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       this.gameRoomService.closeRoom(persistedRoom.getGameRoomId(), null);
     }
 
+    // GAME-14: persist the accepted result so a retry with the same moveId
+    // returns it instead of re-applying the move.
+    if (message.getMoveId() != null) {
+      storeResult(persistedRoom.getGameRoomId(), message, result);
+    }
+
     return result;
+  }
+
+  private TicTacToeResultDto findStoredResult(String gameRoomId, String moveId) {
+
+    return this.acceptedMoveRepository
+        .findByGameRoomIdAndMoveId(gameRoomId, moveId)
+        .flatMap(stored -> {
+          try {
+            return Optional.of(
+                this.objectMapper.readValue(stored.getResultJson(), TicTacToeResultDto.class));
+          } catch (JsonProcessingException exception) {
+            // Unreadable stored result: fall through to normal validation,
+            // where the version and board guards still apply.
+            return Optional.empty();
+          }
+        })
+        .orElse(null);
+  }
+
+  private void storeResult(String gameRoomId, TicTacToeDto message, TicTacToeResultDto result) {
+
+    try {
+      AcceptedMove accepted = new AcceptedMove();
+      accepted.setGameRoomId(gameRoomId);
+      accepted.setMoveId(message.getMoveId());
+      accepted.setSenderId(message.getSenderId());
+      accepted.setResultJson(this.objectMapper.writeValueAsString(result));
+      accepted.setResultingVersion(result.getGameVersion());
+      this.acceptedMoveRepository.save(accepted);
+    } catch (JsonProcessingException exception) {
+      throw new IllegalStateException("Could not persist accepted move result", exception);
+    }
   }
 
   private boolean isRoomPlayer(String playerId, String senderId) {

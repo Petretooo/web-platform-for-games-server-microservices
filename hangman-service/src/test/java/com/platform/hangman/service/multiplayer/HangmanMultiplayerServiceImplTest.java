@@ -16,15 +16,13 @@ import com.platform.hangman.dto.GameRoomResultDto;
 import com.platform.hangman.dto.GameRoomTryDto;
 import com.platform.hangman.dto.RoomUserDto;
 import com.platform.hangman.dto.User;
+import com.platform.hangman.model.AcceptedMove;
 import com.platform.hangman.model.HangmanGame;
 import com.platform.hangman.model.HangmanGameRoom;
-import com.platform.hangman.model.HangmanGameStats;
-import com.platform.hangman.model.UserStats;
+import com.platform.hangman.repository.acceptedmove.AcceptedMoveRepository;
+import com.platform.hangman.service.completion.GameCompletionService;
 import com.platform.hangman.service.game.HangmanGameService;
 import com.platform.hangman.service.gameroom.HangmanGameRoomService;
-import com.platform.hangman.service.gamestats.GameStatsService;
-import com.platform.hangman.service.rank.RankService;
-import com.platform.hangman.service.userstats.UserStatsService;
 import com.platform.hangman.util.GameStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,17 +69,15 @@ class HangmanMultiplayerServiceImplTest {
   private static final int THREE_TRIES = 3;
   private static final int FOUR_TRIES = 4;
 
-  @Mock private UserStatsService userStatsService;
-
   @Mock private HangmanGameService gameService;
 
   @Mock private HangmanGameRoomService gameRoomService;
 
-  @Mock private GameStatsService gameStatsService;
-
-  @Mock private RankService rankService;
+  @Mock private GameCompletionService gameCompletionService;
 
   @Mock private UserServiceClient userServiceClient;
+
+  @Mock private AcceptedMoveRepository acceptedMoveRepository;
 
   @InjectMocks private HangmanMultiplayerServiceImpl hangmanMultiplayerService;
 
@@ -103,13 +99,10 @@ class HangmanMultiplayerServiceImplTest {
 
     // GAME-07: resultGame resolves both games from the room entity, not the
     // client-relayed game ids.
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(
             roomWithPlayers(
                 USER_ID, userDto.getGameInfo(), COMPETITOR_ID, competitorDto.getGameInfo()));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -132,11 +125,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -162,10 +152,7 @@ class HangmanMultiplayerServiceImplTest {
 
     HangmanGameRoom room = roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID)).thenReturn(room);
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID)).thenReturn(room);
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -175,8 +162,8 @@ class HangmanMultiplayerServiceImplTest {
     assertEquals(USER_ID, result.getLoserId());
     assertEquals(USER_ID, result.getUserOutOfTriesId());
     assertFalse(room.isActive());
-    verify(gameStatsService).updateGameStatsByStatus(OUT_USER_GAME_ID, GameStatus.LOST);
-    verify(gameStatsService).updateGameStatsByStatus(OUT_COMPETITOR_GAME_ID, GameStatus.WON);
+    verify(gameCompletionService).completeGame(OUT_USER_GAME_ID, GameStatus.LOST);
+    verify(gameCompletionService).completeGame(OUT_COMPETITOR_GAME_ID, GameStatus.WON);
   }
 
   @Test
@@ -217,7 +204,7 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
@@ -242,7 +229,7 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, game, COMPETITOR_ID, competitorGame));
     when(userServiceClient.findById(USER_ID)).thenReturn(user);
 
@@ -270,7 +257,7 @@ class HangmanMultiplayerServiceImplTest {
     User user = user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID);
 
     when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(COMPETITOR_ID, firstGame, OTHER_USER_ID, secondGame));
     when(userServiceClient.findById(USER_ID)).thenReturn(user);
 
@@ -305,7 +292,7 @@ class HangmanMultiplayerServiceImplTest {
     roomTryDto.setUserId(USER_ID);
 
     HangmanGameRoom inactiveRoom = new HangmanGameRoom(); // active defaults to false
-    when(gameRoomService.getRoom(GAME_ROOM_ID)).thenReturn(inactiveRoom);
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID)).thenReturn(inactiveRoom);
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -315,8 +302,7 @@ class HangmanMultiplayerServiceImplTest {
     assertFalse(result.isDraw());
     assertNull(result.getWinnerId());
     assertNull(result.getLoserId());
-    verify(gameStatsService, org.mockito.Mockito.never())
-        .updateGameStatsByStatus(anyString(), any());
+    verify(gameCompletionService, org.mockito.Mockito.never()).completeGame(anyString(), any());
   }
 
   @Test
@@ -332,11 +318,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -359,11 +342,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -385,11 +365,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -412,11 +389,8 @@ class HangmanMultiplayerServiceImplTest {
     GameRoomTryDto roomTryDto = new GameRoomTryDto();
     roomTryDto.setUserId(USER_ID);
 
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame));
-    when(gameStatsService.updateGameStatsByStatus(anyString(), any()))
-        .thenReturn(new HangmanGameStats());
-    when(userStatsService.updateForGame(any())).thenReturn(new UserStats());
 
     GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
 
@@ -462,7 +436,7 @@ class HangmanMultiplayerServiceImplTest {
     User intruder = user("intruder", "intruder@example.com", USER_PASSWORD, "intruder");
 
     when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
-    when(gameRoomService.getRoom(GAME_ROOM_ID))
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID))
         .thenReturn(roomWithPlayers(USER_ID, game, COMPETITOR_ID, competitorGame));
     when(userServiceClient.findById("intruder")).thenReturn(intruder);
 
@@ -533,5 +507,128 @@ class HangmanMultiplayerServiceImplTest {
     user.setUserId(userId);
 
     return user;
+  }
+
+  @Test
+  void shouldReturnStoredSnapshotForDuplicateMoveId() throws Exception {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+    infoDto.setGameVersion(3);
+
+    GameRoomInfoDto storedSnapshot =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+    storedSnapshot.setGameVersion(3);
+
+    AcceptedMove stored = new AcceptedMove();
+    stored.setGameRoomId(GAME_ROOM_ID);
+    stored.setMoveId("try-1");
+    stored.setResultJson(
+        new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(storedSnapshot));
+    stored.setResultingVersion(3);
+
+    when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+    when(acceptedMoveRepository.findByGameRoomIdAndMoveId(GAME_ROOM_ID, "try-1"))
+        .thenReturn(java.util.Optional.of(stored));
+
+    GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId(USER_ID);
+    message.setMessage(LETTER_A);
+    message.setMoveId("try-1");
+    message.setExpectedVersion(2L); // stale, but the duplicate wins
+
+    GameRoomInfoDto result = hangmanMultiplayerService.recordTry(GAME_ROOM_ID, message);
+
+    assertEquals(3L, result.getGameVersion());
+    verify(gameService, org.mockito.Mockito.never()).submitLetter(any(), any());
+  }
+
+  @Test
+  void shouldRejectStaleExpectedVersionWithCurrentSnapshot() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+    infoDto.setGameVersion(5);
+
+    when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+
+    GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId(USER_ID);
+    message.setMessage(LETTER_A);
+    message.setExpectedVersion(2L);
+
+    GameRoomInfoDto result = hangmanMultiplayerService.recordTry(GAME_ROOM_ID, message);
+
+    assertEquals(infoDto, result);
+    assertEquals(5L, result.getGameVersion()); // resync metadata
+    verify(gameService, org.mockito.Mockito.never()).submitLetter(any(), any());
+  }
+
+  @Test
+  void shouldBumpRoomVersionAndPersistAcceptedTry() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, FOUR_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+    infoDto.setGameVersion(2);
+
+    HangmanGameRoom room = roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame);
+    room.setVersion(2);
+
+    when(gameRoomService.getRoomInfo(GAME_ROOM_ID)).thenReturn(infoDto);
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID)).thenReturn(room);
+    when(userServiceClient.findById(USER_ID))
+        .thenReturn(user(USER_NAME, USER_EMAIL, USER_PASSWORD, USER_ID));
+
+    GameRoomTryDto message = new GameRoomTryDto();
+    message.setUserId(USER_ID);
+    message.setMessage(LETTER_A);
+    message.setMoveId("try-2");
+    message.setExpectedVersion(2L);
+
+    GameRoomInfoDto result = hangmanMultiplayerService.recordTry(GAME_ROOM_ID, message);
+
+    assertEquals(3L, room.getVersion());
+    assertEquals(3L, result.getGameVersion());
+    verify(gameService).submitLetter(GAME_ID, LETTER_A);
+    verify(acceptedMoveRepository).save(any(AcceptedMove.class));
+  }
+
+  @Test
+  void shouldStampDecidedResultWithVersionAndMoveId() {
+
+    HangmanGame userGame = game(GAME_ID, THREE_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+    HangmanGame competitorGame =
+        game(COMPETITOR_GAME_ID, NO_TRIES, unsolvedHiddenWord(), CURRENT_WORD);
+
+    GameRoomInfoDto infoDto =
+        infoDtoWith(roomUserDto(USER_ID, userGame), roomUserDto(COMPETITOR_ID, competitorGame));
+
+    HangmanGameRoom room = roomWithPlayers(USER_ID, userGame, COMPETITOR_ID, competitorGame);
+    room.setVersion(7);
+
+    when(gameRoomService.getRoomForUpdate(GAME_ROOM_ID)).thenReturn(room);
+
+    GameRoomTryDto roomTryDto = new GameRoomTryDto();
+    roomTryDto.setUserId(USER_ID);
+    roomTryDto.setMoveId("try-3");
+    roomTryDto.setExpectedVersion(7L);
+
+    GameRoomResultDto result = hangmanMultiplayerService.validateTry(infoDto, roomTryDto);
+
+    assertNotNull(result);
+    assertEquals(7L, result.getGameVersion());
+    assertEquals("try-3", result.getMoveId());
   }
 }

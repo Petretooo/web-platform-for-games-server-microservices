@@ -18,6 +18,16 @@ public interface HangmanGameDao {
   HangmanGame get(String id);
 
   /**
+   * Finds one game by its database id under a pessimistic write lock (GAME-11), so concurrent
+   * letter submissions serialize on the game row instead of losing each other's tries.
+   * Only for write transactions.
+   *
+   * @param id the database id of the game
+   * @return the game, or {@code null} when no game has the id
+   */
+  HangmanGame getForUpdate(String id);
+
+  /**
    * Deletes the game with the given id.
    *
    * @param gameId the id of the game to delete

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -117,6 +118,12 @@ class GameRoomServiceImplBoardTest {
     room.setGameRoomId(ROOM_ID);
     room.setGame(game);
     when(gameRoomRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
+    // The conditional close performs the deactivation in the database.
+    when(gameRoomRepository.closeRoomIfActive(ROOM_ID))
+        .thenAnswer(invocation -> {
+          room.setActive(false);
+          return Optional.of(room);
+        });
 
     service.closeRoom(ROOM_ID, USERNAME);
 
@@ -124,6 +131,26 @@ class GameRoomServiceImplBoardTest {
     verify(gameRoomRepository).save(room);
     assertFalse(room.isActive());
     assertEquals(USERNAME, game.getWinnerUsername());
+  }
+
+  @Test
+  void testCloseRoomOnAlreadyInactiveRoomIsNoOp() {
+
+    Game game = new Game();
+    game.setId(GAME_ID);
+    game.setWinnerUsername("First");
+    GameRoom room = new GameRoom();
+    room.setGameRoomId(ROOM_ID);
+    room.setGame(game);
+    room.setActive(false);
+    when(gameRoomRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
+    when(gameRoomRepository.closeRoomIfActive(ROOM_ID)).thenReturn(Optional.empty());
+
+    service.closeRoom(ROOM_ID, USERNAME);
+
+    // Finalization is exactly-once: the recorded winner is not overwritten.
+    verify(gameRoomRepository, never()).save(room);
+    assertEquals("First", game.getWinnerUsername());
   }
 
   @Test

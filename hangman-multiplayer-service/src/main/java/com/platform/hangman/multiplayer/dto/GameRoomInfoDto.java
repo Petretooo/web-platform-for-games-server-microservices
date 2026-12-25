@@ -1,7 +1,9 @@
 package com.platform.hangman.multiplayer.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.platform.common.room.RoomState;
 import com.platform.hangman.multiplayer.util.GameStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,6 +16,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class GameRoomInfoDto {
 
   /**
@@ -62,6 +65,24 @@ public class GameRoomInfoDto {
   private GameStatus gameStatus;
 
   /**
+   * The authoritative lifecycle state of the room (GAME-13).
+   */
+  private RoomState roomState;
+
+  /**
+   * Whether the first player has marked themselves ready (persisted, GAME-13).
+   */
+  private boolean firstUserReady;
+
+  /**
+   * Whether the second player has marked themselves ready (persisted, GAME-13).
+   */
+  private boolean secondUserReady;
+
+  /** GAME-14: the authoritative room version; clients send it back as expectedVersion on the next try. */
+  private long gameVersion;
+
+  /**
    * Constructs the room state over the values deserialized from the game service.
    *
    * @param gameRoomId the identifier of the room
@@ -84,7 +105,11 @@ public class GameRoomInfoDto {
       @JsonProperty("secondUser") RoomUserDto secondUser,
       @JsonProperty("winnerId") String winnerId,
       @JsonProperty("loserId") String loserId,
-      @JsonProperty("gameStatus") GameStatus gameStatus) {
+      @JsonProperty("gameStatus") GameStatus gameStatus,
+      @JsonProperty("roomState") RoomState roomState,
+      @JsonProperty("firstUserReady") boolean firstUserReady,
+      @JsonProperty("secondUserReady") boolean secondUserReady,
+      @JsonProperty("gameVersion") long gameVersion) {
 
     this.gameRoomId = gameRoomId;
     this.gameRoomName = gameRoomName;
@@ -95,5 +120,9 @@ public class GameRoomInfoDto {
     this.winnerId = winnerId;
     this.loserId = loserId;
     this.gameStatus = gameStatus;
+    this.roomState = roomState;
+    this.firstUserReady = firstUserReady;
+    this.secondUserReady = secondUserReady;
+    this.gameVersion = gameVersion;
   }
 }

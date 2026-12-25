@@ -72,11 +72,11 @@ class MultiplayerHangmanControllerTest {
     LobbyDto message = new LobbyDto();
     message.setSenderUsername("spoofed");
     LobbyDto assignedMessage = new LobbyDto();
-    when(multiplayerHangmanService.assignLobbySlot(message)).thenReturn(assignedMessage);
+    when(multiplayerHangmanService.assignLobbySlot(ROOM_ID, message)).thenReturn(assignedMessage);
 
     LobbyDto returnedMessage = controller.lobby(ROOM_ID, message, headersFor("alice"));
 
-    verify(multiplayerHangmanService).assignLobbySlot(message);
+    verify(multiplayerHangmanService).assignLobbySlot(ROOM_ID, message);
     assertThat(returnedMessage).isSameAs(assignedMessage);
     assertThat(message.getSenderUsername()).isEqualTo("alice");
   }

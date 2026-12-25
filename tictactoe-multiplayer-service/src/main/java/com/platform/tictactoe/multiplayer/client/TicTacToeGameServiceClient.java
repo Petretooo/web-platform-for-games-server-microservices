@@ -1,5 +1,6 @@
 package com.platform.tictactoe.multiplayer.client;
 
+import com.platform.tictactoe.multiplayer.dto.PlayerCommand;
 import com.platform.tictactoe.multiplayer.dto.TicTacToeResultDto;
 import com.platform.tictactoe.multiplayer.dto.TicTacToeTryDto;
 import com.platform.tictactoe.multiplayer.model.TicTacToeGameRoom;
@@ -34,4 +35,23 @@ public interface TicTacToeGameServiceClient {
    */
   @PostExchange("/{roomId}/validations")
   TicTacToeResultDto validateTry(@PathVariable String roomId, @RequestBody TicTacToeTryDto tryDto);
+
+  /**
+   * Seats a player in a room (GAME-13): the game service persists the slot and the room state.
+   *
+   * @param roomId the id of the room to join
+   * @param command the player joining
+   * @return the room after the join
+   */
+  @PostExchange("/{roomId}/players")
+  TicTacToeGameRoom joinRoom(@PathVariable String roomId, @RequestBody PlayerCommand command);
+
+  /**
+   * Marks a seated player ready (GAME-13): readiness is persisted server-side.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   */
+  @PostExchange("/{roomId}/ready")
+  void markReady(@PathVariable String roomId, @RequestBody PlayerCommand command);
 }

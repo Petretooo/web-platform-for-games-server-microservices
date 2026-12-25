@@ -4,15 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.platform.dotsandboxes.multiplayer.client.DotsAndBoxesGameServiceClient;
+import com.platform.dotsandboxes.multiplayer.client.UserServiceClient;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesResultDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesTryDto;
 import com.platform.dotsandboxes.multiplayer.dto.LobbyDto;
+import com.platform.dotsandboxes.multiplayer.dto.PlayerCommand;
+import com.platform.dotsandboxes.multiplayer.dto.User;
 import com.platform.dotsandboxes.multiplayer.model.GameRoom;
 import com.platform.dotsandboxes.multiplayer.util.DotsAndBoxesServiceException;
 import org.junit.jupiter.api.Test;
@@ -59,6 +63,8 @@ class MultiplayerDotsAndBoxesServiceImplTest {
   private static final String LOSER_ID = "loser-user";
 
   @Mock private DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient;
+
+  @Mock private UserServiceClient userServiceClient;
 
   @InjectMocks private MultiplayerDotsAndBoxesServiceImpl multiplayerDotsAndBoxesService;
 
@@ -127,200 +133,92 @@ class MultiplayerDotsAndBoxesServiceImplTest {
   }
 
   @Test
-  void testJoinTakesTheFirstFreeSlot() {
+  void testJoinSeatsTheSenderThroughTheGameServiceAndBroadcastsThePersistedRoom() {
 
-    LobbyDto message = lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null);
+    GameRoom joined = roomWithUsers("user-1", null, false, false);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(dotsAndBoxesGameServiceClient.joinRoom(ROOM_ID, new PlayerCommand("user-1")))
+        .thenReturn(joined);
 
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null));
 
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(SENDER_USERNAME);
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
-    String secondUserUsername = assignedMessage.getSecondUserUsername();
-    assertThat(secondUserUsername).isNull();
+    assertThat(assignedMessage.getFirstUserUsername()).isEqualTo(SENDER_USERNAME);
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_JOIN);
+    assertThat(assignedMessage.getSecondUserUsername()).isNull();
+    verify(dotsAndBoxesGameServiceClient).joinRoom(ROOM_ID, new PlayerCommand("user-1"));
   }
 
   @Test
-  void testJoinTakesTheSecondSlotWhenTheFirstIsTaken() {
+  void testReadyPersistsReadinessAndBroadcastsTheReReadRoom() {
 
-    LobbyDto message =
-        lobbyMessage(SENDER_USERNAME, STATUS_JOIN, OTHER_USERNAME, null, STATUS_JOIN, null);
+    GameRoom ready = roomWithUsers("user-1", "user-2", true, false);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(ready);
 
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_READY, null, null, null, null));
 
-    String secondUserUsername = assignedMessage.getSecondUserUsername();
-    assertThat(secondUserUsername).isEqualTo(SENDER_USERNAME);
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_JOIN);
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(OTHER_USERNAME);
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_READY);
+    assertThat(assignedMessage.getSecondUserStatus()).isEqualTo(STATUS_JOIN);
+    verify(dotsAndBoxesGameServiceClient).markReady(ROOM_ID, new PlayerCommand("user-1"));
   }
 
   @Test
-  void testRejoinRefreshesTheSendersOwnFirstSlot() {
+  void testUnknownStatusReReadsTheRoomWithoutMutatingIt() {
 
-    LobbyDto message =
-        lobbyMessage(
-            SENDER_USERNAME,
-            STATUS_JOIN,
-            SENDER_USERNAME,
-            OTHER_USERNAME,
-            STATUS_READY,
-            STATUS_JOIN);
+    GameRoom room = roomWithUsers("user-1", "user-2", true, false);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, UNKNOWN_STATUS, null, null, null, null));
 
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_JOIN);
+    assertThat(assignedMessage.getFirstUserUsername()).isEqualTo(SENDER_USERNAME);
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_READY);
+    verify(dotsAndBoxesGameServiceClient, never()).joinRoom(anyString(), any(PlayerCommand.class));
+    verify(dotsAndBoxesGameServiceClient, never()).markReady(anyString(), any(PlayerCommand.class));
   }
 
   @Test
-  void testRejoinRefreshesTheSendersOwnSecondSlot() {
+  void testJoinWithoutAUsernameReReadsTheRoom() {
 
-    LobbyDto message =
-        lobbyMessage(
-            SENDER_USERNAME,
-            STATUS_JOIN,
-            OTHER_USERNAME,
-            SENDER_USERNAME,
-            STATUS_JOIN,
-            STATUS_READY);
+    GameRoom room = roomWithUsers("user-1", null, false, false);
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(null, STATUS_JOIN, null, null, null, null));
 
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_JOIN);
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
+    assertThat(assignedMessage.getFirstUserUsername()).isEqualTo(SENDER_USERNAME);
+    verify(dotsAndBoxesGameServiceClient, never()).joinRoom(anyString(), any(PlayerCommand.class));
   }
 
   @Test
-  void testJoinIsIgnoredWhenTheRoomIsFull() {
+  void testJoinWrapsGameServiceFailuresInAServiceException() {
 
-    LobbyDto message =
-        lobbyMessage(
-            SENDER_USERNAME, STATUS_JOIN, OTHER_USERNAME, THIRD_USERNAME, STATUS_JOIN, STATUS_JOIN);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(dotsAndBoxesGameServiceClient.joinRoom(ROOM_ID, new PlayerCommand("user-1")))
+        .thenThrow(new RestClientException(FAILURE_MESSAGE));
 
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(OTHER_USERNAME);
-    String secondUserUsername = assignedMessage.getSecondUserUsername();
-    assertThat(secondUserUsername).isEqualTo(THIRD_USERNAME);
-  }
-
-  @Test
-  void testJoinWithoutAUsernameIsIgnored() {
-
-    LobbyDto message = lobbyMessage(null, STATUS_JOIN, OTHER_USERNAME, null, STATUS_JOIN, null);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(OTHER_USERNAME);
-    String secondUserUsername = assignedMessage.getSecondUserUsername();
-    assertThat(secondUserUsername).isNull();
-  }
-
-  @Test
-  void testJoinIsCaseInsensitiveAndStoresTheStatusAsSent() {
-
-    LobbyDto message = lobbyMessage(SENDER_USERNAME, LOWERCASE_JOIN_STATUS, null, null, null, null);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(SENDER_USERNAME);
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(LOWERCASE_JOIN_STATUS);
-  }
-
-  @Test
-  void testReadyMarksTheSendersFirstSlotAsReady() {
-
-    LobbyDto message =
-        lobbyMessage(
-            SENDER_USERNAME,
-            STATUS_READY,
-            SENDER_USERNAME,
-            OTHER_USERNAME,
-            STATUS_JOIN,
-            STATUS_JOIN);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_READY);
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_JOIN);
-  }
-
-  @Test
-  void testReadyMarksTheSendersSecondSlotAsReady() {
-
-    LobbyDto message =
-        lobbyMessage(
-            OTHER_USERNAME,
-            STATUS_READY,
-            SENDER_USERNAME,
-            OTHER_USERNAME,
-            STATUS_JOIN,
-            STATUS_JOIN);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_READY);
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
-  }
-
-  @Test
-  void testReadyIsIgnoredWhenTheSenderOccupiesNoSlot() {
-
-    LobbyDto message =
-        lobbyMessage(
-            SENDER_USERNAME,
-            STATUS_READY,
-            OTHER_USERNAME,
-            THIRD_USERNAME,
-            STATUS_JOIN,
-            STATUS_JOIN);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
-    String secondUserStatus = assignedMessage.getSecondUserStatus();
-    assertThat(secondUserStatus).isEqualTo(STATUS_JOIN);
-  }
-
-  @Test
-  void testReadyWithoutAUsernameIsIgnored() {
-
-    LobbyDto message = lobbyMessage(null, STATUS_READY, OTHER_USERNAME, null, STATUS_JOIN, null);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
-  }
-
-  @Test
-  void testAnUnknownStatusLeavesTheMessageUnchanged() {
-
-    LobbyDto message =
-        lobbyMessage(SENDER_USERNAME, UNKNOWN_STATUS, OTHER_USERNAME, null, STATUS_JOIN, null);
-
-    LobbyDto assignedMessage = multiplayerDotsAndBoxesService.assignLobbySlot(message);
-
-    String firstUserUsername = assignedMessage.getFirstUserUsername();
-    assertThat(firstUserUsername).isEqualTo(OTHER_USERNAME);
-    String firstUserStatus = assignedMessage.getFirstUserStatus();
-    assertThat(firstUserStatus).isEqualTo(STATUS_JOIN);
+    assertThatThrownBy(() ->
+            multiplayerDotsAndBoxesService.assignLobbySlot(
+                ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null)))
+        .isInstanceOf(DotsAndBoxesServiceException.class)
+        .hasMessage(FAILURE_MESSAGE);
   }
 
   private static LobbyDto lobbyMessage(
@@ -341,11 +239,20 @@ class MultiplayerDotsAndBoxesServiceImplTest {
     return message;
   }
 
-  private static GameRoom roomWithFirstUser(String firstUser) {
+  private static GameRoom roomWithUsers(
+      String firstUser, String secondUser, boolean firstReady, boolean secondReady) {
 
     GameRoom room = new GameRoom();
     room.setFirstUser(firstUser);
+    room.setSecondUser(secondUser);
+    room.setFirstUserReady(firstReady);
+    room.setSecondUserReady(secondReady);
     return room;
+  }
+
+  private static GameRoom roomWithFirstUser(String firstUser) {
+
+    return roomWithUsers(firstUser, null, false, false);
   }
 
   private static DotsAndBoxesDto tryMessage(String message) {

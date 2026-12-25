@@ -37,4 +37,10 @@ public class GameRoomTryDto {
 
   /** The kind of message (join, try or leave). */
   @NotNull private GameRoomStatus status;
+
+  /** GAME-14: client-generated idempotency key; a retry with the same id returns the stored result. */
+  private String moveId;
+
+  /** GAME-14: the room version the try was played against; a stale value is rejected with the current snapshot. */
+  private Long expectedVersion;
 }

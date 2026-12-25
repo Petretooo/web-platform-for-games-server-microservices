@@ -69,11 +69,11 @@ class MultiplayerTicTacToeControllerTest {
     LobbyDto message = new LobbyDto();
     message.setSenderUsername("spoofed");
     LobbyDto assignedMessage = new LobbyDto();
-    when(multiplayerTicTacToeService.assignLobbySlot(message)).thenReturn(assignedMessage);
+    when(multiplayerTicTacToeService.assignLobbySlot(ROOM_ID, message)).thenReturn(assignedMessage);
 
     LobbyDto returnedMessage = controller.lobby(ROOM_ID, message, headersFor("alice"));
 
-    verify(multiplayerTicTacToeService).assignLobbySlot(message);
+    verify(multiplayerTicTacToeService).assignLobbySlot(ROOM_ID, message);
     assertThat(returnedMessage).isSameAs(assignedMessage);
     assertThat(message.getSenderUsername()).isEqualTo("alice");
   }

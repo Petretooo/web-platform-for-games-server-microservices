@@ -1,0 +1,232 @@
+{
+  "protocolVersion": 1,
+  "statuses": {
+    "room": [
+      "JOIN",
+      "MESSAGE",
+      "LEAVE"
+    ],
+    "lobby": [
+      "JOIN",
+      "READY"
+    ]
+  },
+  "limits": {
+    "maxSendPayloadBytes": 16384,
+    "chatMaxMessageLength": 500,
+    "chatJoinHistorySize": 50,
+    "chatMaxPageSize": 100
+  },
+  "services": {
+    "hangman": {
+      "endpoint": "/hangman-ws",
+      "sendDestinations": [
+        "/app/message/hangman/{gameRoomId}",
+        "/app/message/hangman/lobby/{gameRoomId}"
+      ],
+      "subscribeDestinations": [
+        "/hangman/{gameRoomId}",
+        "/hangman/public/lobby/{gameRoomId}"
+      ],
+      "inbound": {
+        "gameTry": {
+          "userId": "user-1",
+          "senderName": "alice",
+          "message": "a",
+          "date": "2026-12-21T10:00:00Z",
+          "status": "MESSAGE"
+        },
+        "lobby": {
+          "senderUsername": "alice",
+          "senderStatus": "JOIN",
+          "firstUserUsername": "alice",
+          "secondUserUsername": null,
+          "firstUserStatus": "JOIN",
+          "secondUserStatus": null
+        }
+      },
+      "broadcast": {
+        "gameResult": {
+          "userOutOfTriesId": null,
+          "winnerId": "user-1",
+          "loserId": "user-2",
+          "draw": false,
+          "tryAgain": false
+        },
+        "lobby": {
+          "senderUsername": "alice",
+          "senderStatus": "JOIN",
+          "firstUserUsername": "alice",
+          "secondUserUsername": "bob",
+          "firstUserStatus": "JOIN",
+          "secondUserStatus": "READY"
+        }
+      }
+    },
+    "tictactoe": {
+      "endpoint": "/tictactoe-ws",
+      "sendDestinations": [
+        "/app/message/tictactoe/{gameRoomId}",
+        "/app/message/tictactoe/lobby/{gameRoomId}"
+      ],
+      "subscribeDestinations": [
+        "/tictactoe/{gameRoomId}",
+        "/tictactoe/public/lobby/{gameRoomId}"
+      ],
+      "inbound": {
+        "gameTry": {
+          "senderId": "user-1",
+          "message": "4",
+          "squares": [
+            "X",
+            null,
+            null,
+            null,
+            "O",
+            null,
+            null,
+            null,
+            null
+          ],
+          "status": "MESSAGE"
+        },
+        "lobby": {
+          "senderUsername": "alice",
+          "senderStatus": "READY",
+          "firstUserUsername": "alice",
+          "secondUserUsername": "bob",
+          "firstUserStatus": "READY",
+          "secondUserStatus": "JOIN"
+        }
+      },
+      "broadcast": {
+        "gameResult": {
+          "senderId": "user-1",
+          "winnerId": null,
+          "loserId": null,
+          "squares": [
+            "X",
+            null,
+            null,
+            null,
+            "O",
+            null,
+            null,
+            null,
+            null
+          ],
+          "tryAgain": true,
+          "draw": false
+        },
+        "lobby": {
+          "senderUsername": "bob",
+          "senderStatus": "READY",
+          "firstUserUsername": "alice",
+          "secondUserUsername": "bob",
+          "firstUserStatus": "READY",
+          "secondUserStatus": "READY"
+        }
+      }
+    },
+    "dotsandboxes": {
+      "endpoint": "/dotsandboxes-ws",
+      "sendDestinations": [
+        "/app/message/dotsandboxes/{gameRoomId}",
+        "/app/message/dotsandboxes/lobby/{gameRoomId}"
+      ],
+      "subscribeDestinations": [
+        "/dotsandboxes/{gameRoomId}",
+        "/dotsandboxes/public/lobby/{gameRoomId}"
+      ],
+      "inbound": {
+        "gameTry": {
+          "senderId": "user-1",
+          "message": "a1-b1",
+          "status": "MESSAGE"
+        },
+        "lobby": {
+          "senderUsername": "alice",
+          "senderStatus": "JOIN",
+          "firstUserUsername": "alice",
+          "secondUserUsername": null,
+          "firstUserStatus": "JOIN",
+          "secondUserStatus": null
+        }
+      },
+      "broadcast": {
+        "gameResult": {
+          "senderId": "user-1",
+          "winnerId": null,
+          "loserId": null,
+          "gameDetails": {
+            "gameId": "game-1",
+            "winnerUsername": null,
+            "boxDetails": [
+              {
+                "boxName": "box-1",
+                "boxAvailable": false,
+                "boxColor": "red",
+                "userId": "user-1",
+                "orderBox": 1
+              }
+            ],
+            "edges": [
+              {
+                "fromDot": "a1",
+                "toDot": "b1",
+                "edgeAvailable": false,
+                "edgeColor": "blue",
+                "userId": "user-1",
+                "orderEdge": 1
+              }
+            ],
+            "gameSize": 3
+          },
+          "tryAgain": true,
+          "draw": false
+        },
+        "lobby": {
+          "senderUsername": "alice",
+          "senderStatus": "JOIN",
+          "firstUserUsername": "alice",
+          "secondUserUsername": "bob",
+          "firstUserStatus": "JOIN",
+          "secondUserStatus": "READY"
+        }
+      }
+    },
+    "chat": {
+      "endpoint": "/chat-ws",
+      "sendDestinations": [
+        "/app/message/{roomId}"
+      ],
+      "subscribeDestinations": [
+        "/chatroom/{roomId}"
+      ],
+      "inbound": {
+        "message": {
+          "senderName": "alice",
+          "receiverName": null,
+          "message": "hello",
+          "date": "2026-12-21T10:00:00Z",
+          "status": "MESSAGE"
+        }
+      },
+      "broadcast": {
+        "discussion": {
+          "status": "MESSAGE",
+          "messages": [
+            {
+              "id": "msg-1",
+              "senderName": "alice",
+              "receiverName": null,
+              "message": "hello",
+              "date": "2026-12-21T10:00:00Z",
+              "status": "MESSAGE"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

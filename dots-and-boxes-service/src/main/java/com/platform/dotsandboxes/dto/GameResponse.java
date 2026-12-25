@@ -1,5 +1,6 @@
 package com.platform.dotsandboxes.dto;
 
+import com.platform.common.room.RoomState;
 import com.platform.dotsandboxes.model.Game;
 import com.platform.dotsandboxes.model.GameRoom;
 
@@ -43,7 +44,10 @@ public record GameResponse(String id, String winnerUsername) {
       String secondUser,
       String secondUserSymbol,
       int secondUserScore,
-      String currentTurnUserId) {}
+      String currentTurnUserId,
+      RoomState roomState,
+      boolean firstUserReady,
+      boolean secondUserReady) {}
 
   /**
    * Maps a persisted game to its public representation.
@@ -75,6 +79,9 @@ public record GameResponse(String id, String winnerUsername) {
         room.getSecondUser(),
         room.getSecondUserSymbol(),
         room.getSecondUserScore(),
-        room.getCurrentTurnUserId());
+        room.getCurrentTurnUserId(),
+        room.getRoomState(),
+        room.isFirstUserReady(),
+        room.isSecondUserReady());
   }
 }

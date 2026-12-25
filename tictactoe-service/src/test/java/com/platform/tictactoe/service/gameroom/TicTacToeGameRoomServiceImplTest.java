@@ -169,7 +169,8 @@ class TicTacToeGameRoomServiceImplTest {
     game.setId(TIC_TAC_TOE_GAME__FIRST_ID);
     TicTacToeGameRoom room = new TicTacToeGameRoom();
     room.setGame(game);
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(room);
 
     gameRoomService.deleteRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
@@ -181,7 +182,8 @@ class TicTacToeGameRoomServiceImplTest {
   @Test
   void shouldDeleteUnknownGameRoomWithoutDeletingAGame() {
 
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(null);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(null);
 
     gameRoomService.deleteRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
@@ -217,8 +219,10 @@ class TicTacToeGameRoomServiceImplTest {
     User secondUser =
         new User(SECOND_USER_ID, SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
 
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME__FIRST_ID))
+        .thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
@@ -254,7 +258,8 @@ class TicTacToeGameRoomServiceImplTest {
 
     User thirdUser = new User("third-user-id", "Third", "third@example.com", "password");
 
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME__FIRST_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById("third-user-id")).thenReturn(thirdUser);
 
     authenticateAs("Third");
@@ -303,8 +308,8 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setSecondUser(SECOND_USER_ID);
     gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
-        .thenReturn(Optional.of(gameRoomOne));
+    when(gameRoomRepository.findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     // P1 fix: the join row must be deleted explicitly - the old
     // getUsers().remove(user) was a type-mismatch no-op that leaked rows.
@@ -331,7 +336,8 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME__FIRST_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     authenticateAs(SECOND_USER);
@@ -356,7 +362,8 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-    when(gameRoomRepository.findByGameRoomId(TIC_TAC_TOE_GAME__FIRST_ID)).thenReturn(gameRoomOne);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(TIC_TAC_TOE_GAME__FIRST_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     org.springframework.web.server.ResponseStatusException exception =
@@ -379,8 +386,8 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
-        .thenReturn(Optional.of(gameRoomOne));
+    when(gameRoomRepository.findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     authenticateAs(SECOND_USER);
@@ -408,8 +415,8 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
     User firstUser = new User(FIRST_USER_ID, FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
-    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
-        .thenReturn(Optional.of(gameRoomOne));
+    when(gameRoomRepository.findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(gameRoomOne);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     org.springframework.web.server.ResponseStatusException exception =
@@ -439,17 +446,66 @@ class TicTacToeGameRoomServiceImplTest {
     gameRoomOne.setSecondUser(SECOND_USER);
     gameRoomOne.setSecondUserSymbol(SECOND_USER_SYMBOL_O);
 
-    when(gameRoomRepository.findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
-        .thenReturn(Optional.of(gameRoomOne));
-    when(gameService.getGame(firstGame.getId())).thenReturn(firstGame);
+    when(gameRoomRepository.findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID))
+        .thenReturn(gameRoomOne);
+    when(gameService.getGameForUpdate(firstGame.getId())).thenReturn(firstGame);
 
     gameRoomService.closeRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
 
-    verify(gameRoomRepository).findById(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+    verify(gameRoomRepository).findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
 
-    verify(gameService).getGame(firstGame.getId());
+    verify(gameService).getGameForUpdate(firstGame.getId());
 
     assertFalse(gameRoomOne.isActive());
     assertEquals(FIRST_USER, firstGame.getWinnerUsername());
+  }
+
+  @Test
+  void shouldNotFinalizeAnAlreadyClosedRoomTwice() {
+
+    TicTacToeGameRoom closedRoom = new TicTacToeGameRoom();
+    closedRoom.setActive(false);
+    closedRoom.setGameRoomId(TIC_TAC_TOE_GAME_ROOM_ONE_ID);
+
+    when(gameRoomRepository.findByIdForUpdate(TIC_TAC_TOE_GAME_ROOM_ONE_ID)).thenReturn(closedRoom);
+
+    gameRoomService.closeRoom(TIC_TAC_TOE_GAME_ROOM_ONE_ID, FIRST_USER);
+
+    // GAME-11: a second close sees the room inactive and records no winner again.
+    verify(gameService, org.mockito.Mockito.never()).getGameForUpdate(any());
+    assertFalse(closedRoom.isActive());
+  }
+
+  @Test
+  void testMarkReadyTransitionsWaitingRoomToReadyWhenBothPlayersAreReady() {
+
+    TicTacToeGameRoom room = new TicTacToeGameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUser("user-1");
+    room.setSecondUser("user-2");
+    room.setRoomState(com.platform.common.room.RoomState.WAITING);
+    room.setFirstUserReady(true);
+    when(gameRoomRepository.findByGameRoomIdForUpdate("room-1")).thenReturn(room);
+
+    gameRoomService.markReady("room-1", "user-2");
+
+    org.junit.jupiter.api.Assertions.assertTrue(room.isSecondUserReady());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        com.platform.common.room.RoomState.READY, room.getRoomState());
+    org.junit.jupiter.api.Assertions.assertTrue(room.isActive());
+  }
+
+  @Test
+  void testMarkReadyRejectsTerminalRooms() {
+
+    TicTacToeGameRoom room = new TicTacToeGameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUser("user-1");
+    room.setRoomState(com.platform.common.room.RoomState.FINISHED);
+    when(gameRoomRepository.findByGameRoomIdForUpdate("room-1")).thenReturn(room);
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> gameRoomService.markReady("room-1", "user-1"));
   }
 }

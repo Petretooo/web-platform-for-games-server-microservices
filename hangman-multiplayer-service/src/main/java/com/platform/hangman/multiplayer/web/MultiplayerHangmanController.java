@@ -80,7 +80,7 @@ public class MultiplayerHangmanController {
     // SEC-02: sender username is derived from the verified handshake principal.
     message.setSenderUsername(requirePrincipalUsername(headers));
 
-    LobbyDto assignedMessage = multiplayerHangmanService.assignLobbySlot(message);
+    LobbyDto assignedMessage = multiplayerHangmanService.assignLobbySlot(gameRoomId, message);
     return assignedMessage;
   }
 

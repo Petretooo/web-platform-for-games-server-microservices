@@ -1,5 +1,9 @@
 package com.platform.dotsandboxes.service.multiplayer;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.platform.common.room.RoomState;
+import com.platform.common.room.RoomStateMachine;
 import com.platform.dotsandboxes.client.UserServiceClient;
 import com.platform.dotsandboxes.dto.BoxDetailsDto;
 import com.platform.dotsandboxes.dto.DotsAndBoxesDto;
@@ -11,14 +15,17 @@ import com.platform.dotsandboxes.model.Box;
 import com.platform.dotsandboxes.model.Edge;
 import com.platform.dotsandboxes.model.Game;
 import com.platform.dotsandboxes.model.GameRoom;
+import com.platform.dotsandboxes.model.ProcessedMove;
 import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
+import com.platform.dotsandboxes.repository.processedmove.ProcessedMoveRepository;
 import com.platform.dotsandboxes.rules.DotsAndBoxesRules;
 import com.platform.dotsandboxes.service.board.DotsAndBoxesBoardMapper;
 import com.platform.dotsandboxes.util.UserServiceException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +67,13 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
   private final UserServiceClient userServiceClient;
 
   /**
+   * The store of accepted moves for idempotency (GAME-14).
+   */
+  private final ProcessedMoveRepository processedMoveRepository;
+
+  private final ObjectMapper objectMapper = new ObjectMapper();
+
+  /**
    * {@inheritDoc}
    */
   @Override
@@ -77,6 +91,21 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
 
     String gameRoomId = room.getGameRoomId();
     GameRoom gameRoom = gameRoomRepository.findByGameRoomId(gameRoomId);
+
+    resultDto.setMoveId(message.getMoveId());
+    if (gameRoom != null) {
+      resultDto.setGameVersion(gameRoom.getVersion());
+    }
+
+    // GAME-14: a retry of an already-accepted move returns the stored result
+    // verbatim instead of re-claiming (the edge is now drawn and the version
+    // has moved on) or applying the move twice.
+    if (message.getMoveId() != null && gameRoom != null) {
+      DotsAndBoxesResultDto stored = findStoredResult(gameRoomId, message.getMoveId());
+      if (stored != null) {
+        return stored;
+      }
+    }
 
     String senderId = message.getSenderId();
 
@@ -113,10 +142,84 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
       return resultDto;
     }
 
-    GameDetailsDto gameDetailsDto = getGameDetails(gameRoom, message, resultDto);
+    // GAME-12: the pre-checks above are only a fast path on a stale read.
+    // The atomic claim is authoritative: it re-validates activity, membership,
+    // turn and the room version in one conditional write and bumps the version,
+    // so two parallel claims of the same edge cannot both apply. A lost claim
+    // (concurrent move, stale version, room closed) rejects the move and
+    // persists nothing - the client retries against the fresh board.
+    // GAME-14: when the client sent an expectedVersion, the claim is checked
+    // against it instead of the stale read, so a stale move loses the claim
+    // and is rejected with the current version as resync metadata.
+    long expectedVersion =
+        message.getExpectedVersion() != null ? message.getExpectedVersion() : gameRoom.getVersion();
+    Optional<GameRoom> claimed =
+        gameRoomRepository.claimMove(gameRoomId, expectedVersion, senderId);
+    if (claimed.isEmpty()) {
+      GameRoom current = gameRoomRepository.findByGameRoomId(gameRoomId);
+      if (current != null) {
+        resultDto.setGameVersion(current.getVersion());
+      }
+      resultDto.setTryAgain(true);
+      return resultDto;
+    }
+
+    // Re-read the room (game expanded, version bumped) so the edge/box state
+    // applied below is the committed state after the claim, not the stale read.
+    GameRoom claimedRoom = gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (claimedRoom == null) {
+      resultDto.setTryAgain(true);
+      return resultDto;
+    }
+
+    GameDetailsDto gameDetailsDto = getGameDetails(claimedRoom, message, resultDto);
     resultDto.setGameDetails(gameDetailsDto);
 
+    // GAME-14: stamp the result with the authoritative version after the move
+    // (a finalizing close bumps it again) and persist it for idempotent retries.
+    GameRoom afterMove = gameRoomRepository.findByGameRoomId(gameRoomId);
+    if (afterMove != null) {
+      resultDto.setGameVersion(afterMove.getVersion());
+    }
+    if (message.getMoveId() != null) {
+      storeResult(gameRoomId, message, resultDto);
+    }
+
     return resultDto;
+  }
+
+  private DotsAndBoxesResultDto findStoredResult(String gameRoomId, String moveId) {
+
+    return this.processedMoveRepository
+        .findByGameRoomIdAndMoveId(gameRoomId, moveId)
+        .flatMap(stored -> {
+          try {
+            return Optional.of(
+                this.objectMapper.readValue(stored.getResultJson(), DotsAndBoxesResultDto.class));
+          } catch (JsonProcessingException exception) {
+            // Unreadable stored result: fall through to normal validation,
+            // where the claim and version guards still apply.
+            return Optional.empty();
+          }
+        })
+        .orElse(null);
+  }
+
+  private void storeResult(
+      String gameRoomId, DotsAndBoxesDto message, DotsAndBoxesResultDto resultDto) {
+
+    try {
+      ProcessedMove processed = new ProcessedMove();
+      processed.setId(gameRoomId + ":" + message.getMoveId());
+      processed.setGameRoomId(gameRoomId);
+      processed.setMoveId(message.getMoveId());
+      processed.setSenderId(message.getSenderId());
+      processed.setResultJson(this.objectMapper.writeValueAsString(resultDto));
+      processed.setResultingVersion(resultDto.getGameVersion());
+      this.processedMoveRepository.save(processed);
+    } catch (JsonProcessingException exception) {
+      throw new IllegalStateException("Could not persist accepted move result", exception);
+    }
   }
 
   private boolean isRoomPlayer(String playerId, String senderId) {
@@ -138,6 +241,15 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     List<Edge> edgesByGame = this.edgeRepository.findAllByGameId(game.getId());
     List<Edge> drawnEdges = drawEdges(edgesByGame, senderId, edgePosition);
     boolean edgeApplied = !drawnEdges.isEmpty();
+
+    // GAME-13: the first accepted edge starts the game.
+    if (edgeApplied) {
+      RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+      if (current == RoomState.WAITING || current == RoomState.READY) {
+        room.setRoomState(RoomStateMachine.transition(current, RoomState.RUNNING));
+        room.setActive(RoomStateMachine.isActive(room.getRoomState()));
+      }
+    }
 
     List<Box> boxes = this.boxRepository.findByGameId(game.getId());
     // GAME-10: boxes are claimed only after an accepted edge - a rejected
@@ -223,9 +335,17 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
       }
     }
 
-    // P1 fix (pulled forward, one line): a finished room must leave the
-    // active lobby list - previously completed games stayed active forever.
-    room.setActive(false);
+    // GAME-13: a finished room leaves the active lobby list through the
+    // guarded state machine instead of only flipping the active flag.
+    RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+    if (!RoomStateMachine.isTerminal(current)) {
+      if (current == RoomState.CREATED) {
+        room.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+        current = RoomState.WAITING;
+      }
+      room.setRoomState(RoomStateMachine.moveTo(current, RoomState.FINISHED));
+    }
+    room.setActive(RoomStateMachine.isActive(room.getRoomState()));
   }
 
   private void advanceTurn(GameRoom room, String senderId, boolean edgeApplied, boolean playAgain) {

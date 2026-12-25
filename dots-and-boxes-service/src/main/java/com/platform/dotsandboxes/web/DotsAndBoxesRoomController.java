@@ -232,6 +232,27 @@ public class DotsAndBoxesRoomController {
   }
 
   /**
+   * Marks the player of the command ready in the given room (GAME-13): readiness is persisted
+   * server-side and the room transitions to READY when both players are ready.
+   *
+   * @param roomId the id of the room
+   * @param command the player marking themselves ready
+   * @return the room after marking ready
+   */
+  @Operation(summary = "Marks the player of the command ready in the given room")
+  @PostMapping(value = "/{roomId}/ready", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<GameResponse.GameRoomResponse> markReady(
+      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @Valid @RequestBody AddPlayerCommand command) {
+
+    this.gameRoomService.markReady(roomId, command.userId());
+
+    GameRoom room = this.gameRoomService.getRoom(roomId);
+
+    return ResponseEntity.ok(GameResponse.fromRoom(room));
+  }
+
+  /**
    * Closes the room and records the winner of its game.
    *
    * @param roomId the id of the room to close

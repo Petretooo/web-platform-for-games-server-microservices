@@ -1,5 +1,7 @@
 package com.platform.hangman.service.gameroom;
 
+import com.platform.common.room.RoomState;
+import com.platform.common.room.RoomStateMachine;
 import com.platform.hangman.client.UserServiceClient;
 import com.platform.hangman.dto.GameRoomInfoDto;
 import com.platform.hangman.dto.GameRoomTryDto;
@@ -90,6 +92,17 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
   @Transactional
   @Override
+  public HangmanGameRoom getRoomForUpdate(String gameRoomId) {
+
+    HangmanGameRoom room = gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
+    if (room == null) {
+      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+    }
+    return room;
+  }
+
+  @Transactional
+  @Override
   public HangmanGameRoom createRoom(String gameRoomName) {
 
     HangmanGameRoom room = new HangmanGameRoom();
@@ -97,6 +110,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     room.setGameTitle(GameTitle.HANGMAN.name());
     room.setWord(wordService.generateRandomWord().getWordName());
     room.setActive(true);
+    room.setRoomState(RoomState.CREATED);
 
     this.gameRoomRepository.save(room);
     return room;
@@ -108,8 +122,9 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     // The room no longer cascades REMOVE to its games (CODE-04): delete each player's game
     // explicitly first, then the room. The database foreign keys remove the games' symbols,
-    // join rows and stats. An unknown room id stays a no-op, as deleteById always was.
-    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(gameRoomId);
+    // join rows and stats. An unknown room id stays a no-op, as deleteById always was. The
+    // locked load (GAME-11) keeps a join or try from racing the delete.
+    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
     if (room != null) {
       if (room.getFirstUserGame() != null) {
         this.gameService.deleteGame(room.getFirstUserGame().getId());
@@ -125,7 +140,9 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   @Override
   public GameRoomInfoDto getRoomInfo(String gameRoomId) {
 
-    HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
+    // GAME-11: lock the room - mapping a room lazily creates player games and stats, so
+    // concurrent reads must not create the same player's game twice.
+    HangmanGameRoom room = gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
 
     if (room == null) {
       throw new EntityNotFoundException("Game room not found: " + gameRoomId);
@@ -145,6 +162,10 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     dto.setGameRoomName(room.getGameRoomName());
     dto.setGameTitle(room.getGameTitle());
     dto.setWord(room.getWord());
+    dto.setRoomState(RoomStateMachine.stateOrCreated(room.getRoomState()));
+    dto.setFirstUserReady(room.isFirstUserReady());
+    dto.setSecondUserReady(room.isSecondUserReady());
+    dto.setGameVersion(room.getVersion());
 
     String firstUserId = room.getFirstUserId();
     if (firstUserId != null) {
@@ -204,7 +225,10 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
   @Override
   public void joinRoom(HangmanPlayerDto roomPlayerDto) {
 
-    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId());
+    // GAME-11: lock the room first, so two concurrent joins cannot both see a free slot
+    // and overfill the room.
+    HangmanGameRoom room =
+        this.gameRoomRepository.findByGameRoomIdForUpdate(roomPlayerDto.getGameRoomId());
     User user = fetchUserById(roomPlayerDto.getUserId());
 
     List<String> userIds = Arrays.asList(room.getFirstUserId(), room.getSecondUserId());
@@ -228,20 +252,38 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
       }
     }
 
+    if (RoomStateMachine.isTerminal(RoomStateMachine.stateOrCreated(room.getRoomState()))) {
+      return;
+    }
+
     if (room.getFirstUserId() == null) {
       room.setFirstUser(user);
       room.setFirstUserId(user.getUserId());
+      room.setFirstUserReady(false);
     } else if (room.getSecondUserId() == null) {
       room.setSecondUser(user);
       room.setSecondUserId(user.getUserId());
+      room.setSecondUserReady(false);
+    } else {
+      return;
     }
+
+    // GAME-13: a newly seated player moves CREATED -> WAITING (or demotes a
+    // READY room back to WAITING until both players are ready again).
+    RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+    if (current == RoomState.CREATED || current == RoomState.READY) {
+      room.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+    }
+    room.setActive(RoomStateMachine.isActive(room.getRoomState()));
   }
 
   @Transactional
   @Override
   public void leaveRoom(HangmanPlayerDto roomPlayerDto) {
 
-    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomId(roomPlayerDto.getGameRoomId());
+    // GAME-11: lock the room first, so a leave cannot race a join on the same slot.
+    HangmanGameRoom room =
+        this.gameRoomRepository.findByGameRoomIdForUpdate(roomPlayerDto.getGameRoomId());
 
     String firstUserId = room.getFirstUserId();
     User firstUser = null;
@@ -259,16 +301,68 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     boolean leavingFirst =
         firstUser != null && firstUserId.equalsIgnoreCase(roomPlayerDto.getUserId());
-    if (leavingFirst) {
-      room.setFirstUserId(null);
-      return;
-    }
-
     boolean leavingSecond =
         secondUser != null && secondUserId.equalsIgnoreCase(roomPlayerDto.getUserId());
-    if (leavingSecond) {
-      room.setSecondUserId(null);
+    if (!leavingFirst && !leavingSecond) {
+      return;
     }
+    if (leavingFirst) {
+      room.setFirstUserId(null);
+      room.setFirstUserReady(false);
+    } else {
+      room.setSecondUserId(null);
+      room.setSecondUserReady(false);
+    }
+
+    // GAME-13: leaving mid-game abandons the room; leaving the last seated
+    // player before the game starts expires it; otherwise a READY room
+    // falls back to WAITING.
+    RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+    boolean roomEmpty = room.getFirstUserId() == null && room.getSecondUserId() == null;
+    if (current == RoomState.RUNNING) {
+      room.setRoomState(RoomStateMachine.transition(current, RoomState.ABANDONED));
+    } else if (roomEmpty && (current == RoomState.CREATED || current == RoomState.WAITING)) {
+      room.setRoomState(RoomStateMachine.transition(current, RoomState.EXPIRED));
+    } else if (current == RoomState.READY) {
+      room.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+    }
+    room.setActive(RoomStateMachine.isActive(room.getRoomState()));
+  }
+
+  @Transactional
+  @Override
+  public void markReady(String gameRoomId, String userId) {
+
+    HangmanGameRoom room = this.gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
+    if (room == null) {
+      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+    }
+    RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
+    if (RoomStateMachine.isTerminal(current)) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.CONFLICT,
+          "Room is terminal (" + current + ") and cannot accept readiness");
+    }
+    boolean isFirst = userId != null && userId.equalsIgnoreCase(room.getFirstUserId());
+    boolean isSecond = userId != null && userId.equalsIgnoreCase(room.getSecondUserId());
+    if (!isFirst && !isSecond) {
+      throw new EntityNotFoundException("Room player not found: " + userId);
+    }
+    if (isFirst) {
+      room.setFirstUserReady(true);
+    } else {
+      room.setSecondUserReady(true);
+    }
+    boolean bothSeated = room.getFirstUserId() != null && room.getSecondUserId() != null;
+    if (bothSeated && room.isFirstUserReady() && room.isSecondUserReady()) {
+      if (current == RoomState.CREATED) {
+        room.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
+        room.setRoomState(RoomStateMachine.transition(RoomState.WAITING, RoomState.READY));
+      } else if (current == RoomState.WAITING) {
+        room.setRoomState(RoomStateMachine.transition(current, RoomState.READY));
+      }
+    }
+    room.setActive(RoomStateMachine.isActive(room.getRoomState()));
   }
 
   private User fetchUserById(String userId) {

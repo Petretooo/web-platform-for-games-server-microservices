@@ -69,11 +69,12 @@ class MultiplayerDotsAndBoxesControllerTest {
     LobbyDto message = new LobbyDto();
     message.setSenderUsername("spoofed");
     LobbyDto assignedMessage = new LobbyDto();
-    when(multiplayerDotsAndBoxesService.assignLobbySlot(message)).thenReturn(assignedMessage);
+    when(multiplayerDotsAndBoxesService.assignLobbySlot(ROOM_ID, message))
+        .thenReturn(assignedMessage);
 
     LobbyDto returnedMessage = controller.lobby(ROOM_ID, message, headersFor("alice"));
 
-    verify(multiplayerDotsAndBoxesService).assignLobbySlot(message);
+    verify(multiplayerDotsAndBoxesService).assignLobbySlot(ROOM_ID, message);
     assertThat(returnedMessage).isSameAs(assignedMessage);
     assertThat(message.getSenderUsername()).isEqualTo("alice");
   }

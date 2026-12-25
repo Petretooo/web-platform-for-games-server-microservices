@@ -1,8 +1,10 @@
 package com.platform.tictactoe.repository.gameroom;
 
 import com.platform.tictactoe.model.TicTacToeGameRoom;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -19,6 +21,29 @@ public interface TicTacToeGameRoomRepository extends JpaRepository<TicTacToeGame
    * @return the room with the given id, or null when no room matches
    */
   TicTacToeGameRoom findByGameRoomId(String gameRoomId);
+
+  /**
+   * Finds one room by its id under a pessimistic write lock (GAME-11): the caller holds the row
+   * until the transaction ends, so concurrent joins, moves and closes serialize on the room
+   * instead of racing check-then-act. Only for write transactions.
+   *
+   * @param gameRoomId the id of the room to find
+   * @return the room with the given id, or null when no room matches
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM TicTacToeGameRoom r WHERE r.gameRoomId = :gameRoomId")
+  TicTacToeGameRoom findByGameRoomIdForUpdate(String gameRoomId);
+
+  /**
+   * Finds one room by its id under a pessimistic write lock (GAME-11), for the leave/close paths
+   * that address the room by its primary key.
+   *
+   * @param gameRoomId the id of the room to find
+   * @return the room with the given id, or null when no room matches
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM TicTacToeGameRoom r WHERE r.gameRoomId = :gameRoomId")
+  TicTacToeGameRoom findByIdForUpdate(String gameRoomId);
 
   /**
    * Finds every room still open for play.

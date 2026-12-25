@@ -2,6 +2,7 @@ package com.platform.dotsandboxes.multiplayer.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.platform.common.room.RoomState;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -60,4 +61,19 @@ public class GameRoom {
    * The board symbol of the second user.
    */
   @JsonProperty private String secondUserSymbol;
+
+  /**
+   * The authoritative lifecycle state of the room (GAME-13).
+   */
+  @JsonProperty private RoomState roomState;
+
+  /**
+   * Whether the first user has marked themselves ready (persisted, GAME-13).
+   */
+  @JsonProperty private boolean firstUserReady;
+
+  /**
+   * Whether the second user has marked themselves ready (persisted, GAME-13).
+   */
+  @JsonProperty private boolean secondUserReady;
 }

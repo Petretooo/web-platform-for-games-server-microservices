@@ -1,10 +1,13 @@
 package com.platform.dotsandboxes.multiplayer.service;
 
 import com.platform.dotsandboxes.multiplayer.client.DotsAndBoxesGameServiceClient;
+import com.platform.dotsandboxes.multiplayer.client.UserServiceClient;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesResultDto;
 import com.platform.dotsandboxes.multiplayer.dto.DotsAndBoxesTryDto;
 import com.platform.dotsandboxes.multiplayer.dto.LobbyDto;
+import com.platform.dotsandboxes.multiplayer.dto.PlayerCommand;
+import com.platform.dotsandboxes.multiplayer.dto.User;
 import com.platform.dotsandboxes.multiplayer.model.GameRoom;
 import com.platform.dotsandboxes.multiplayer.util.DotsAndBoxesServiceException;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +17,9 @@ import org.springframework.web.client.RestClientException;
 /**
  * The multiplayer operations over REST: rooms and game checks live in the dots-and-boxes game
  * service, so this implementation calls it through the declarative
- * {@link DotsAndBoxesGameServiceClient} and applies the lobby slot rules locally.
+ * {@link DotsAndBoxesGameServiceClient}. Lobby events (GAME-13) are applied against the persisted
+ * room state there, and the broadcast is rebuilt from the server-side room instead of echoing
+ * client-supplied slot payloads.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +41,11 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
   private final DotsAndBoxesGameServiceClient dotsAndBoxesGameServiceClient;
 
   /**
+   * The declarative client resolving usernames and ids against the user service.
+   */
+  private final UserServiceClient userServiceClient;
+
+  /**
    * {@inheritDoc}
    */
   @Override
@@ -50,16 +60,42 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
    * {@inheritDoc}
    */
   @Override
-  public LobbyDto assignLobbySlot(LobbyDto message) {
-    // Switch expression on the normalized status; unknown/null statuses are ignored.
-    switch (message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase()) {
-      case LOBBY_STATUS_JOIN -> assignJoinSlot(message);
-      case LOBBY_STATUS_READY -> assignReadySlot(message);
-      default -> {
-        // Unknown status: leave the lobby untouched.
+  public LobbyDto assignLobbySlot(String gameRoomId, LobbyDto message) {
+
+    String status =
+        message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase();
+    String senderUsername = message.getSenderUsername();
+    if (senderUsername == null) {
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    String userId = resolveUserId(senderUsername);
+    if (userId == null) {
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    if (LOBBY_STATUS_JOIN.equals(status)) {
+      try {
+        return buildLobby(
+            dotsAndBoxesGameServiceClient.joinRoom(gameRoomId, new PlayerCommand(userId)),
+            senderUsername,
+            status);
+      } catch (RestClientException exception) {
+        throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
       }
     }
-    return message;
+
+    if (LOBBY_STATUS_READY.equals(status)) {
+      try {
+        dotsAndBoxesGameServiceClient.markReady(gameRoomId, new PlayerCommand(userId));
+      } catch (RestClientException exception) {
+        throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
+      }
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    // Unknown status: re-read the room so a reconnect restores the persisted lobby state.
+    return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
   }
 
   private GameRoom fetchRoom(String gameRoomId) {
@@ -91,64 +127,47 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
     }
   }
 
-  private void assignJoinSlot(LobbyDto message) {
+  private LobbyDto buildLobby(GameRoom room, String senderUsername, String status) {
 
-    String senderUsername = message.getSenderUsername();
-    boolean senderUsernamePresent = senderUsername != null;
-    if (!senderUsernamePresent) {
-      return;
+    LobbyDto lobby = new LobbyDto();
+    lobby.setSenderUsername(senderUsername);
+    lobby.setSenderStatus(status);
+    if (room != null) {
+      lobby.setFirstUserUsername(usernameOf(room.getFirstUser()));
+      lobby.setFirstUserStatus(
+          room.getFirstUser() == null ? null : slotStatus(room.isFirstUserReady()));
+      lobby.setSecondUserUsername(usernameOf(room.getSecondUser()));
+      lobby.setSecondUserStatus(
+          room.getSecondUser() == null ? null : slotStatus(room.isSecondUserReady()));
     }
-
-    boolean senderIsFirstUser = senderUsername.equalsIgnoreCase(message.getFirstUserUsername());
-    if (senderIsFirstUser) {
-      // Re-join (e.g. reconnect): refresh the sender's own slot status.
-      message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean senderIsSecondUser = senderUsername.equalsIgnoreCase(message.getSecondUserUsername());
-    if (senderIsSecondUser) {
-      message.setSecondUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean firstSlotFree = isSlotFree(message.getFirstUserUsername());
-    if (firstSlotFree) {
-      message.setFirstUserUsername(senderUsername);
-      message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean secondSlotFree = isSlotFree(message.getSecondUserUsername());
-    if (secondSlotFree) {
-      message.setSecondUserUsername(senderUsername);
-      message.setSecondUserStatus(message.getSenderStatus());
-      return;
-    }
-    // The room is already full: the join is ignored.
+    return lobby;
   }
 
-  private void assignReadySlot(LobbyDto message) {
+  private String slotStatus(boolean ready) {
 
-    String senderUsername = message.getSenderUsername();
-    boolean senderUsernamePresent = senderUsername != null;
-    if (!senderUsernamePresent) {
-      return;
+    return ready ? LOBBY_STATUS_READY : LOBBY_STATUS_JOIN;
+  }
+
+  private String usernameOf(String userId) {
+
+    if (userId == null) {
+      return null;
     }
-
-    boolean senderIsFirstUser = senderUsername.equalsIgnoreCase(message.getFirstUserUsername());
-    if (senderIsFirstUser) {
-      message.setFirstUserStatus(message.getSenderStatus());
-      return;
-    }
-
-    boolean senderIsSecondUser = senderUsername.equalsIgnoreCase(message.getSecondUserUsername());
-    if (senderIsSecondUser) {
-      message.setSecondUserStatus(message.getSenderStatus());
+    try {
+      User resolved = userServiceClient.findById(userId);
+      return resolved == null ? null : resolved.getUsername();
+    } catch (RestClientException exception) {
+      throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
     }
   }
 
-  private boolean isSlotFree(String slotUsername) {
-    return slotUsername == null || slotUsername.isBlank();
+  private String resolveUserId(String username) {
+
+    try {
+      User user = userServiceClient.findByUsername(username);
+      return user == null ? null : user.getUserId();
+    } catch (RestClientException exception) {
+      throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
+    }
   }
 }

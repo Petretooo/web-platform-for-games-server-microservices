@@ -1,5 +1,6 @@
 package com.platform.hangman.multiplayer.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -11,6 +12,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class GameRoomResultsDto {
 
   /**
@@ -38,4 +40,10 @@ public class GameRoomResultsDto {
    * decided and no stats were saved. False for every decided outcome.
    */
   private boolean tryAgain;
+
+  /** GAME-14: the idempotency key of the try this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative room version at the time of this result (resync metadata). */
+  private long gameVersion;
 }

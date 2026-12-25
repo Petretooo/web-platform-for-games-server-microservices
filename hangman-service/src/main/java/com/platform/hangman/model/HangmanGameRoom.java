@@ -2,10 +2,13 @@ package com.platform.hangman.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.platform.common.room.RoomState;
 import com.platform.hangman.dto.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -42,8 +45,36 @@ public class HangmanGameRoom {
   /** The title of the game played in this room. */
   @Column @JsonProperty private String gameTitle;
 
-  /** Whether the room is still open for players. */
+  /** Whether the room is still open for players. Derived from {@link #roomState} (GAME-13). */
   @Column @JsonProperty private boolean active;
+
+  /**
+   * The authoritative lifecycle state of the room (GAME-13): CREATED, WAITING, READY, RUNNING,
+   * FINISHED, ABANDONED or EXPIRED. Persisted server-side; clients derive lobby state from it.
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "room_state")
+  @JsonProperty
+  private RoomState roomState = RoomState.CREATED;
+
+  /** Whether the first player has marked themselves ready (persisted, GAME-13). */
+  @Column(name = "first_user_ready")
+  @JsonProperty
+  private boolean firstUserReady;
+
+  /** Whether the second player has marked themselves ready (persisted, GAME-13). */
+  @Column(name = "second_user_ready")
+  @JsonProperty
+  private boolean secondUserReady;
+
+  /**
+   * The authoritative room version (GAME-14): bumped by every accepted try. Clients send the
+   * version they played against as {@code expectedVersion}; a stale value is rejected with the
+   * current snapshot so the client can resync instead of double-applying a try.
+   */
+  @Column(nullable = false)
+  @JsonProperty
+  private long version;
 
   /**
    * The secret word of the room. Never serialized to clients (P0 fix): it used to leak via every

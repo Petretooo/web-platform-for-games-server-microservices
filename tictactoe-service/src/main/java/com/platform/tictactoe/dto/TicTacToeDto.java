@@ -39,4 +39,10 @@ public class TicTacToeDto {
    * The room status the move was sent under.
    */
   @NotNull private GameRoomStatus status;
+
+  /** GAME-14: client-generated idempotency key; a retry with the same id returns the stored result. */
+  private String moveId;
+
+  /** GAME-14: the game version the move was played against; a stale value is rejected with the current version. */
+  private Long expectedVersion;
 }

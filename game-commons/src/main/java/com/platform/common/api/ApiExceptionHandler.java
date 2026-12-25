@@ -1,6 +1,7 @@
 package com.platform.common.api;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -8,7 +9,10 @@ import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -285,6 +289,35 @@ public class ApiExceptionHandler {
                 "conflict",
                 "Conflict",
                 "The request conflicts with existing data.",
+                request));
+  }
+
+  /**
+   * Builds the 409 problem for a lock conflict (GAME-11): a pessimistic lock could not be
+   * acquired, a deadlock loser was rolled back, or a version check failed. The request was
+   * not applied and is safe to retry; the underlying lock detail stays in the log.
+   *
+   * @param exception the lock-conflict failure
+   * @param request the request that lost the lock race
+   * @return the retryable 409 problem
+   */
+  @ExceptionHandler({
+    CannotAcquireLockException.class,
+    DeadlockLoserDataAccessException.class,
+    OptimisticLockingFailureException.class,
+    PessimisticLockException.class
+  })
+  public ResponseEntity<ProblemDetail> handleLockConflict(
+      Exception exception, HttpServletRequest request) {
+
+    logger.warn("Lock conflict, request is safe to retry", exception);
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            ApiProblemDetails.of(
+                HttpStatus.CONFLICT,
+                "conflict",
+                "Conflict",
+                "The request conflicts with a concurrent change. Please retry.",
                 request));
   }
 

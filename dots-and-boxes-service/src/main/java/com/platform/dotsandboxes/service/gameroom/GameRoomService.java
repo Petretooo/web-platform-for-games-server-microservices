@@ -67,6 +67,16 @@ public interface GameRoomService {
   void leaveRoom(DotsAndBoxesPlayerDto roomPlayerDto);
 
   /**
+   * Marks a seated player ready (GAME-13): readiness is persisted server-side, and when both
+   * players are seated and ready the room transitions WAITING -&gt; READY through the guarded
+   * state machine. Illegal events (unknown room, non-member, terminal room) are rejected.
+   *
+   * @param gameRoomId the id of the room
+   * @param userId the id of the player marking themselves ready
+   */
+  void markReady(String gameRoomId, String userId);
+
+  /**
    * Reads the full board state of one room: every box and every edge with its render data.
    *
    * @param room the room whose board is read

@@ -137,7 +137,7 @@ class HangmanGameRoomServiceImplTest {
     HangmanGameRoom room = new HangmanGameRoom();
     room.setFirstUserGame(firstGame);
     room.setSecondUserGame(secondGame);
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
 
     gameRoomService.deleteRoom(GAME_ROOM_ID);
 
@@ -150,7 +150,7 @@ class HangmanGameRoomServiceImplTest {
   @Test
   void shouldDeleteUnknownGameRoomWithoutDeletingGames() {
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(null);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(null);
 
     gameRoomService.deleteRoom(GAME_ROOM_ID);
 
@@ -162,13 +162,13 @@ class HangmanGameRoomServiceImplTest {
   @Test
   void shouldThrowWhenGetGameRoomInfoRoomMissing() {
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(null);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(null);
 
     assertThrows(
         jakarta.persistence.EntityNotFoundException.class,
         () -> gameRoomService.getRoomInfo(GAME_ROOM_ID));
 
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
   }
 
   @Test
@@ -240,7 +240,7 @@ class HangmanGameRoomServiceImplTest {
     message.setUserId(FIRST_USER_ID);
     message.setMessage(LETTER_A);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
@@ -276,7 +276,7 @@ class HangmanGameRoomServiceImplTest {
 
     User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     gameRoomService.joinRoom(roomPlayerDto);
@@ -284,7 +284,7 @@ class HangmanGameRoomServiceImplTest {
     assertEquals(FIRST_USER_ID, room.getFirstUserId());
     assertEquals(firstUser, room.getFirstUser());
     assertNull(room.getSecondUserId());
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
     verify(userServiceClient, times(1)).findById(FIRST_USER_ID);
   }
 
@@ -301,14 +301,14 @@ class HangmanGameRoomServiceImplTest {
 
     User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     gameRoomService.joinRoom(roomPlayerDto);
 
     assertNull(room.getFirstUser());
     assertNull(room.getSecondUserId());
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
   }
 
   @Test
@@ -324,13 +324,13 @@ class HangmanGameRoomServiceImplTest {
 
     User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
 
     gameRoomService.leaveRoom(roomPlayerDto);
 
     assertNull(room.getFirstUserId());
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
     verify(userServiceClient).findById(FIRST_USER_ID);
   }
 
@@ -349,7 +349,7 @@ class HangmanGameRoomServiceImplTest {
     User firstUser = user(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD, FIRST_USER_ID);
     User secondUser = user(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD, SECOND_USER_ID);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
     when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
 
@@ -357,7 +357,7 @@ class HangmanGameRoomServiceImplTest {
 
     assertEquals(FIRST_USER_ID, room.getFirstUserId());
     assertNull(room.getSecondUserId());
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
   }
 
   @Test
@@ -373,14 +373,14 @@ class HangmanGameRoomServiceImplTest {
 
     User otherUser = user(OTHER_USER, OTHER_USER_EMAIL, OTHER_USER_PASSWORD, OTHER_USER_ID);
 
-    when(gameRoomRepository.findByGameRoomId(GAME_ROOM_ID)).thenReturn(room);
+    when(gameRoomRepository.findByGameRoomIdForUpdate(GAME_ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(OTHER_USER_ID)).thenReturn(otherUser);
 
     gameRoomService.leaveRoom(roomPlayerDto);
 
     assertEquals(OTHER_USER_ID, room.getFirstUserId());
     assertNull(room.getSecondUserId());
-    verify(gameRoomRepository).findByGameRoomId(GAME_ROOM_ID);
+    verify(gameRoomRepository).findByGameRoomIdForUpdate(GAME_ROOM_ID);
     verify(userServiceClient).findById(OTHER_USER_ID);
   }
 
@@ -411,5 +411,38 @@ class HangmanGameRoomServiceImplTest {
     user.setUserId(userId);
 
     return user;
+  }
+
+  @Test
+  void testMarkReadyTransitionsWaitingRoomToReadyWhenBothPlayersAreReady() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUserId("user-1");
+    room.setSecondUserId("user-2");
+    room.setRoomState(com.platform.common.room.RoomState.WAITING);
+    room.setFirstUserReady(true);
+    when(gameRoomRepository.findByGameRoomIdForUpdate("room-1")).thenReturn(room);
+
+    gameRoomService.markReady("room-1", "user-2");
+
+    org.junit.jupiter.api.Assertions.assertTrue(room.isSecondUserReady());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        com.platform.common.room.RoomState.READY, room.getRoomState());
+    org.junit.jupiter.api.Assertions.assertTrue(room.isActive());
+  }
+
+  @Test
+  void testMarkReadyRejectsTerminalRooms() {
+
+    HangmanGameRoom room = new HangmanGameRoom();
+    room.setGameRoomId("room-1");
+    room.setFirstUserId("user-1");
+    room.setRoomState(com.platform.common.room.RoomState.FINISHED);
+    when(gameRoomRepository.findByGameRoomIdForUpdate("room-1")).thenReturn(room);
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> gameRoomService.markReady("room-1", "user-1"));
   }
 }

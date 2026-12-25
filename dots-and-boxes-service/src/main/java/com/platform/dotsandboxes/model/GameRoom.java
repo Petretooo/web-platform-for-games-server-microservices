@@ -2,6 +2,7 @@ package com.platform.dotsandboxes.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.platform.common.room.RoomState;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -36,9 +37,21 @@ public class GameRoom {
   @JsonProperty private String gameTitle;
 
   /**
-   * Whether the room still accepts moves.
+   * Whether the room still accepts moves. Derived from {@link #roomState} (GAME-13).
    */
   @JsonProperty private boolean active;
+
+  /**
+   * The authoritative lifecycle state of the room (GAME-13): CREATED, WAITING, READY, RUNNING,
+   * FINISHED, ABANDONED or EXPIRED. Persisted server-side; clients derive lobby state from it.
+   */
+  @JsonProperty private RoomState roomState = RoomState.CREATED;
+
+  /** Whether the first player has marked themselves ready (persisted, GAME-13). */
+  @JsonProperty private boolean firstUserReady;
+
+  /** Whether the second player has marked themselves ready (persisted, GAME-13). */
+  @JsonProperty private boolean secondUserReady;
 
   /**
    * The game the room is played on; hidden from the wire to keep the payload small.
@@ -83,4 +96,11 @@ public class GameRoom {
    * and a normal move passes it to the opponent.
    */
   @JsonProperty private String currentTurnUserId;
+
+  /**
+   * The optimistic-concurrency version of the room (GAME-12): bumped by every atomic claim, so a
+   * move validated against a stale read loses the claim instead of overwriting a concurrent move.
+   * Internal only - deliberately not part of the wire payload.
+   */
+  private long version;
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,11 +19,14 @@ import com.platform.dotsandboxes.model.Dot;
 import com.platform.dotsandboxes.model.Edge;
 import com.platform.dotsandboxes.model.Game;
 import com.platform.dotsandboxes.model.GameRoom;
+import com.platform.dotsandboxes.model.ProcessedMove;
 import com.platform.dotsandboxes.repository.box.BoxRepository;
 import com.platform.dotsandboxes.repository.edge.EdgeRepository;
 import com.platform.dotsandboxes.repository.gameroom.DotsAndBoxesGameRoomRepository;
+import com.platform.dotsandboxes.repository.processedmove.ProcessedMoveRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -48,6 +52,8 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
   @Mock private EdgeRepository edgeRepository;
 
   @Mock private UserServiceClient userServiceClient;
+
+  @Mock private ProcessedMoveRepository processedMoveRepository;
 
   @InjectMocks private DotsAndBoxesMultiplayerServiceImpl service;
 
@@ -118,6 +124,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     boxes.add(box1);
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
     when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
     when(boxRepository.findByGameId(game.getId())).thenReturn(boxes);
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
@@ -233,6 +240,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     }
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
     when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
     when(boxRepository.findByGameId(game.getId())).thenReturn(List.of(box1, box2));
     when(userServiceClient.findById(FIRST_USER_ID)).thenReturn(firstUser);
@@ -273,6 +281,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setCurrentTurnUserId(FIRST_USER_ID); // first player is on turn
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
 
     DotsAndBoxesDto message = new DotsAndBoxesDto();
     message.setSenderId(SECOND_USER_ID); // not on turn
@@ -366,6 +375,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     boxes.add(box);
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
     when(edgeRepository.findAllByGameId(game.getId())).thenReturn(edges);
     when(boxRepository.findByGameId(game.getId())).thenReturn(boxes);
 
@@ -385,6 +395,39 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     verify(gameRoomRepository).save(gameRoom);
     verify(edgeRepository).saveAll(List.of(top));
     verify(boxRepository).saveAll(List.of());
+  }
+
+  @Test
+  public void testCheckGame_LostClaimRejectsAndPersistsNothing() {
+
+    String gameRoomId = "room-lost-claim";
+    String senderId = FIRST_USER_ID;
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    // A concurrent move already bumped the version: the claim matches nothing.
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.empty());
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(senderId);
+    message.setMessage("A1-B1");
+
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
+
+    assertTrue(resultDto.isTryAgain());
+    verify(gameRoomRepository, never()).save(any());
+    verify(edgeRepository, never()).saveAll(any());
+    verify(boxRepository, never()).saveAll(any());
   }
 
   @Test
@@ -416,6 +459,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
 
     // Diagonal, out-of-bounds, malformed and trailing-character positions.
     String[] invalidPositions = {"A1-B2", "H1-H2", "A8-A9", "A1A2", "A1-A2X", "1A-2A", null};
@@ -499,6 +543,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     bottom.setOrderEdge(2);
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
     when(edgeRepository.findAllByGameId(game.getId()))
         .thenReturn(List.of(top, left, right, bottom));
     when(boxRepository.findByGameId(game.getId())).thenReturn(List.of(box));
@@ -531,6 +576,7 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
 
     when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any())).thenReturn(Optional.of(gameRoom));
 
     DotsAndBoxesDto message = new DotsAndBoxesDto();
     message.setSenderId(FIRST_USER_ID);
@@ -543,5 +589,178 @@ public class DotsAndBoxesMultiplayerServiceImplTest {
     verify(gameRoomRepository, never()).save(any(GameRoom.class));
     verify(edgeRepository, never()).saveAll(any());
     verify(boxRepository, never()).saveAll(any());
+  }
+
+  @Test
+  public void testCheckGame_DuplicateMoveIdReturnsStoredResult() throws Exception {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+    gameRoom.setVersion(3);
+
+    DotsAndBoxesResultDto storedDto = new DotsAndBoxesResultDto();
+    storedDto.setSenderId(FIRST_USER_ID);
+    storedDto.setMoveId("move-1");
+    storedDto.setGameVersion(4);
+
+    ProcessedMove stored = new ProcessedMove();
+    stored.setId(gameRoomId + ":move-1");
+    stored.setGameRoomId(gameRoomId);
+    stored.setMoveId("move-1");
+    stored.setResultJson(
+        new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(storedDto));
+    stored.setResultingVersion(4);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(processedMoveRepository.findByGameRoomIdAndMoveId(gameRoomId, "move-1"))
+        .thenReturn(Optional.of(stored));
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A1-A2");
+    message.setMoveId("move-1");
+    message.setExpectedVersion(3L);
+
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
+
+    assertEquals("move-1", resultDto.getMoveId());
+    assertEquals(4L, resultDto.getGameVersion());
+    verify(gameRoomRepository, never()).claimMove(any(), anyLong(), any());
+    verify(edgeRepository, never()).findAllByGameId(any());
+  }
+
+  @Test
+  public void testCheckGame_StaleExpectedVersionRejectedWithCurrentVersion() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+    gameRoom.setVersion(5);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(gameRoomId, 2L, FIRST_USER_ID)).thenReturn(Optional.empty());
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A1-B1");
+    message.setMoveId("move-2");
+    message.setExpectedVersion(2L);
+
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
+
+    assertTrue(resultDto.isTryAgain());
+    assertEquals(5L, resultDto.getGameVersion()); // resync metadata
+    verify(edgeRepository, never()).findAllByGameId(any());
+  }
+
+  @Test
+  public void testCheckGame_AcceptedMoveStampsVersionAndPersistsResult() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId("1L");
+
+    GameRoom gameRoom = new GameRoom();
+    gameRoom.setGameRoomId(gameRoomId);
+    gameRoom.setFirstUser(FIRST_USER_ID);
+    gameRoom.setSecondUser(SECOND_USER_ID);
+    gameRoom.setGame(game);
+    gameRoom.setActive(true);
+    gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+    gameRoom.setVersion(3);
+
+    Dot dotA1 = new Dot();
+    dotA1.setXAxis("A");
+    dotA1.setYAxis("1");
+
+    Dot dotB1 = new Dot();
+    dotB1.setXAxis("B");
+    dotB1.setYAxis("1");
+
+    Dot dotA2 = new Dot();
+    dotA2.setXAxis("A");
+    dotA2.setYAxis("2");
+
+    Dot dotB2 = new Dot();
+    dotB2.setXAxis("B");
+    dotB2.setYAxis("2");
+
+    Box box = new Box();
+    box.setBoxId("box-1");
+    box.setBoxName("A1B1A2B2"); // seed convention: TL, TR, BL, BR
+    box.setOrderBox(1);
+    box.setBoxAvailable(true);
+
+    Edge top = new Edge();
+    top.setBox(box);
+    top.setEdgeAvailable(true);
+    top.setFromDot(dotA1);
+    top.setToDot(dotB1);
+    top.setOrderEdge(1);
+
+    Edge left = new Edge();
+    left.setBox(box);
+    left.setEdgeAvailable(true);
+    left.setFromDot(dotA1);
+    left.setToDot(dotA2);
+    left.setOrderEdge(3);
+
+    Edge right = new Edge();
+    right.setBox(box);
+    right.setEdgeAvailable(true);
+    right.setFromDot(dotB1);
+    right.setToDot(dotB2);
+    right.setOrderEdge(4);
+
+    Edge bottom = new Edge();
+    bottom.setBox(box);
+    bottom.setEdgeAvailable(true);
+    bottom.setFromDot(dotA2);
+    bottom.setToDot(dotB2);
+    bottom.setOrderEdge(2);
+
+    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.claimMove(any(), anyLong(), any()))
+        .thenAnswer(invocation -> {
+          gameRoom.setVersion(4); // the claim bumps the version
+          return Optional.of(gameRoom);
+        });
+    when(edgeRepository.findAllByGameId(game.getId()))
+        .thenReturn(List.of(top, left, right, bottom));
+    when(boxRepository.findByGameId(game.getId())).thenReturn(List.of(box));
+
+    DotsAndBoxesDto message = new DotsAndBoxesDto();
+    message.setSenderId(FIRST_USER_ID);
+    message.setMessage("A1-A2");
+    message.setMoveId("move-3");
+    message.setExpectedVersion(3L);
+
+    DotsAndBoxesResultDto resultDto = service.validateTry(gameRoom, message);
+
+    assertFalse(resultDto.isTryAgain());
+    assertEquals(4L, resultDto.getGameVersion());
+    assertEquals("move-3", resultDto.getMoveId());
+    assertFalse(left.isEdgeAvailable());
+    verify(processedMoveRepository).save(any(ProcessedMove.class));
   }
 }

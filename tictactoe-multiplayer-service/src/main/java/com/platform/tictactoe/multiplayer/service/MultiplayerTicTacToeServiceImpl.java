@@ -1,10 +1,13 @@
 package com.platform.tictactoe.multiplayer.service;
 
 import com.platform.tictactoe.multiplayer.client.TicTacToeGameServiceClient;
+import com.platform.tictactoe.multiplayer.client.UserServiceClient;
 import com.platform.tictactoe.multiplayer.dto.LobbyDto;
+import com.platform.tictactoe.multiplayer.dto.PlayerCommand;
 import com.platform.tictactoe.multiplayer.dto.TicTacToeDto;
 import com.platform.tictactoe.multiplayer.dto.TicTacToeResultDto;
 import com.platform.tictactoe.multiplayer.dto.TicTacToeTryDto;
+import com.platform.tictactoe.multiplayer.dto.User;
 import com.platform.tictactoe.multiplayer.model.TicTacToeGameRoom;
 import com.platform.tictactoe.multiplayer.util.TicTacToeServiceException;
 import lombok.RequiredArgsConstructor;
@@ -13,8 +16,9 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * The multiplayer operations over REST: rooms and game checks live in the tictactoe game service,
- * so this implementation calls it through the declarative {@link TicTacToeGameServiceClient} and
- * applies the lobby slot rules locally.
+ * so this implementation calls it through the declarative {@link TicTacToeGameServiceClient}.
+ * Lobby events (GAME-13) are applied against the persisted room state there, and the broadcast
+ * is rebuilt from the server-side room instead of echoing client-supplied slot payloads.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +40,11 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   private final TicTacToeGameServiceClient ticTacToeGameServiceClient;
 
   /**
+   * The declarative client resolving usernames and ids against the user service.
+   */
+  private final UserServiceClient userServiceClient;
+
+  /**
    * {@inheritDoc}
    */
   @Override
@@ -50,16 +59,42 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
    * {@inheritDoc}
    */
   @Override
-  public LobbyDto assignLobbySlot(LobbyDto message) {
-    // Switch expression on the normalized status; unknown/null statuses are ignored.
-    switch (message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase()) {
-      case LOBBY_STATUS_JOIN -> assignJoinSlot(message);
-      case LOBBY_STATUS_READY -> assignReadySlot(message);
-      default -> {
-        // Unknown status: leave the lobby untouched.
+  public LobbyDto assignLobbySlot(String gameRoomId, LobbyDto message) {
+
+    String status =
+        message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase();
+    String senderUsername = message.getSenderUsername();
+    if (senderUsername == null) {
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    String userId = resolveUserId(senderUsername);
+    if (userId == null) {
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    if (LOBBY_STATUS_JOIN.equals(status)) {
+      try {
+        return buildLobby(
+            ticTacToeGameServiceClient.joinRoom(gameRoomId, new PlayerCommand(userId)),
+            senderUsername,
+            status);
+      } catch (RestClientException exception) {
+        throw new TicTacToeServiceException(exception.getMessage(), exception);
       }
     }
-    return message;
+
+    if (LOBBY_STATUS_READY.equals(status)) {
+      try {
+        ticTacToeGameServiceClient.markReady(gameRoomId, new PlayerCommand(userId));
+      } catch (RestClientException exception) {
+        throw new TicTacToeServiceException(exception.getMessage(), exception);
+      }
+      return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
+    }
+
+    // Unknown status: re-read the room so a reconnect restores the persisted lobby state.
+    return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
   }
 
   private TicTacToeGameRoom fetchRoom(String gameRoomId) {
@@ -91,39 +126,47 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
     }
   }
 
-  private void assignJoinSlot(LobbyDto message) {
-    String senderUsername = message.getSenderUsername();
-    if (senderUsername == null) {
-      return;
+  private LobbyDto buildLobby(TicTacToeGameRoom room, String senderUsername, String status) {
+
+    LobbyDto lobby = new LobbyDto();
+    lobby.setSenderUsername(senderUsername);
+    lobby.setSenderStatus(status);
+    if (room != null) {
+      lobby.setFirstUserUsername(usernameOf(room.getFirstUser()));
+      lobby.setFirstUserStatus(
+          room.getFirstUser() == null ? null : slotStatus(room.isFirstUserReady()));
+      lobby.setSecondUserUsername(usernameOf(room.getSecondUser()));
+      lobby.setSecondUserStatus(
+          room.getSecondUser() == null ? null : slotStatus(room.isSecondUserReady()));
     }
-    if (senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-      // Re-join (e.g. reconnect): refresh the sender's own slot status.
-      message.setFirstUserStatus(message.getSenderStatus());
-    } else if (senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-      message.setSecondUserStatus(message.getSenderStatus());
-    } else if (isSlotFree(message.getFirstUserUsername())) {
-      message.setFirstUserUsername(senderUsername);
-      message.setFirstUserStatus(message.getSenderStatus());
-    } else if (isSlotFree(message.getSecondUserUsername())) {
-      message.setSecondUserUsername(senderUsername);
-      message.setSecondUserStatus(message.getSenderStatus());
-    }
-    // Otherwise the room is already full: the join is ignored.
+    return lobby;
   }
 
-  private void assignReadySlot(LobbyDto message) {
-    String senderUsername = message.getSenderUsername();
-    if (senderUsername == null) {
-      return;
+  private String slotStatus(boolean ready) {
+
+    return ready ? LOBBY_STATUS_READY : LOBBY_STATUS_JOIN;
+  }
+
+  private String usernameOf(String userId) {
+
+    if (userId == null) {
+      return null;
     }
-    if (senderUsername.equalsIgnoreCase(message.getFirstUserUsername())) {
-      message.setFirstUserStatus(message.getSenderStatus());
-    } else if (senderUsername.equalsIgnoreCase(message.getSecondUserUsername())) {
-      message.setSecondUserStatus(message.getSenderStatus());
+    try {
+      User resolved = userServiceClient.findById(userId);
+      return resolved == null ? null : resolved.getUsername();
+    } catch (RestClientException exception) {
+      throw new TicTacToeServiceException(exception.getMessage(), exception);
     }
   }
 
-  private boolean isSlotFree(String slotUsername) {
-    return slotUsername == null || slotUsername.isBlank();
+  private String resolveUserId(String username) {
+
+    try {
+      User user = userServiceClient.findByUsername(username);
+      return user == null ? null : user.getUserId();
+    } catch (RestClientException exception) {
+      throw new TicTacToeServiceException(exception.getMessage(), exception);
+    }
   }
 }

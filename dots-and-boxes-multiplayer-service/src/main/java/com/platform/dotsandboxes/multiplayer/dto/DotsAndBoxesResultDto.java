@@ -1,5 +1,6 @@
 package com.platform.dotsandboxes.multiplayer.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -11,6 +12,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class DotsAndBoxesResultDto {
 
   /**
@@ -42,4 +44,10 @@ public class DotsAndBoxesResultDto {
    * True when the try ended the game in a draw.
    */
   private boolean isDraw;
+
+  /** GAME-14: the idempotency key of the move this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative room version after this move (or the current version on rejection). */
+  private long gameVersion;
 }

@@ -1,6 +1,7 @@
 package com.platform.tictactoe.multiplayer.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import lombok.Getter;
@@ -12,6 +13,7 @@ import lombok.Setter;
  */
 @Setter
 @Getter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TicTacToeResultDto {
 
   /**
@@ -44,6 +46,12 @@ public class TicTacToeResultDto {
    */
   private boolean isDraw;
 
+  /** GAME-14: the idempotency key of the move this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative game version after this move (or the current version on rejection). */
+  private long gameVersion;
+
   /**
    * Constructs an empty result, filled in by the service before broadcasting.
    */
@@ -67,12 +75,16 @@ public class TicTacToeResultDto {
       @JsonProperty("squares") List<String> squares,
       @JsonProperty("tryAgain") boolean tryAgain,
       // Wire key is "draw": the game service's isDraw field serializes under that name.
-      @JsonProperty("draw") boolean isDraw) {
+      @JsonProperty("draw") boolean isDraw,
+      @JsonProperty("moveId") String moveId,
+      @JsonProperty("gameVersion") long gameVersion) {
     this.senderId = senderId;
     this.winnerId = winnerId;
     this.loserId = loserId;
     this.squares = squares;
     this.tryAgain = tryAgain;
     this.isDraw = isDraw;
+    this.moveId = moveId;
+    this.gameVersion = gameVersion;
   }
 }

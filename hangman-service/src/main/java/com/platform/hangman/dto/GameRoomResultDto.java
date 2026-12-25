@@ -32,6 +32,12 @@ public class GameRoomResultDto {
    */
   private boolean tryAgain;
 
+  /** GAME-14: the idempotency key of the try this result answers, echoed for retry matching. */
+  private String moveId;
+
+  /** GAME-14: the authoritative room version at the time of this result (resync metadata). */
+  private long gameVersion;
+
   /**
    * Constructs a draw result.
    *

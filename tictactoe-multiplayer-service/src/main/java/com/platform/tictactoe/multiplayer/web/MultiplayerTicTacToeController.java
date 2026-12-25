@@ -79,7 +79,7 @@ public class MultiplayerTicTacToeController {
     // SEC-02: sender username is derived from the verified handshake principal.
     message.setSenderUsername(requirePrincipalUsername(headers));
 
-    LobbyDto assignedMessage = multiplayerTicTacToeService.assignLobbySlot(message);
+    LobbyDto assignedMessage = multiplayerTicTacToeService.assignLobbySlot(gameRoomId, message);
     return assignedMessage;
   }
 

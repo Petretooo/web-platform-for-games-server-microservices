@@ -5,11 +5,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -130,6 +133,41 @@ class ApiExceptionHandlerTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     assertThat(response.getBody().getType()).hasToString("/errors/conflict");
     assertThat(response.getBody().getDetail()).doesNotContain("Duplicate entry");
+  }
+
+  @Test
+  void lockTimeoutReturnsRetryable409() {
+
+    ResponseEntity<ProblemDetail> response =
+        handler.handleLockConflict(new CannotAcquireLockException("lock wait timeout"), request());
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getBody().getType()).hasToString("/errors/conflict");
+    assertThat(response.getBody().getDetail()).contains("retry");
+    assertThat(response.getBody().getDetail()).doesNotContain("lock wait timeout");
+  }
+
+  @Test
+  void deadlockLoserReturnsRetryable409() {
+
+    ResponseEntity<ProblemDetail> response =
+        handler.handleLockConflict(
+            new DeadlockLoserDataAccessException("deadlock", new RuntimeException("deadlock")),
+            request());
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getBody().getDetail()).contains("retry");
+  }
+
+  @Test
+  void pessimisticLockFailureReturnsRetryable409() {
+
+    ResponseEntity<ProblemDetail> response =
+        handler.handleLockConflict(
+            new PessimisticLockException("could not obtain lock"), request());
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getBody().getDetail()).contains("retry");
   }
 
   @Test

@@ -26,6 +26,16 @@ public interface TicTacToeGameService {
   TicTacToeGame getGame(String gameId);
 
   /**
+   * Returns one game by its id under a pessimistic write lock (GAME-11), for write paths that
+   * must serialize against concurrent moves on the same game.
+   *
+   * @param gameId the id of the game to load
+   * @return the game with the given id
+   * @throws jakarta.persistence.EntityNotFoundException when no game matches the id
+   */
+  TicTacToeGame getGameForUpdate(String gameId);
+
+  /**
    * Deletes one game by its id.
    *
    * @param gameId the id of the game to delete

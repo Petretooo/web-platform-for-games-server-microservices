@@ -32,6 +32,24 @@ class TransactionScopeTest {
   }
 
   @Test
+  void lockedLoadsAreReadWrite() throws Exception {
+    assertThat(isReadOnly(TicTacToeGameRoomServiceImpl.class, "getRoomForUpdate", String.class))
+        .isFalse();
+    Class<?> gameService =
+        Class.forName("com.platform.tictactoe.service.game.TicTacToeGameServiceImpl");
+    assertThat(isReadOnly(gameService, "getGameForUpdate", String.class)).isFalse();
+    Class<?> multiplayer =
+        Class.forName("com.platform.tictactoe.service.multiplayer.TicTacToeMultiplayerServiceImpl");
+    assertThat(
+            isReadOnly(
+                multiplayer,
+                "validateTry",
+                com.platform.tictactoe.model.TicTacToeGameRoom.class,
+                com.platform.tictactoe.dto.TicTacToeDto.class))
+        .isFalse();
+  }
+
+  @Test
   void roomWritersAreReadWrite() throws Exception {
     assertThat(isReadOnly(TicTacToeGameRoomServiceImpl.class, "createRoom", String.class))
         .isFalse();

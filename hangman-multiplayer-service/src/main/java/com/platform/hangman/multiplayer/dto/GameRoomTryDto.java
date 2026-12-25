@@ -1,5 +1,6 @@
 package com.platform.hangman.multiplayer.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.platform.hangman.multiplayer.util.GameRoomStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +13,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class GameRoomTryDto {
 
   /**
@@ -38,4 +40,10 @@ public class GameRoomTryDto {
    * The status of the room message.
    */
   private GameRoomStatus status;
+
+  /** GAME-14: client-generated idempotency key; a retry with the same id returns the stored result. */
+  private String moveId;
+
+  /** GAME-14: the room version the try was played against; a stale value is rejected with the current snapshot. */
+  private Long expectedVersion;
 }

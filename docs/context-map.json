@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "description": "ARC-01 bounded-context map: the single source of truth for which context owns which module, store and data, and which synchronous dependencies are allowed. Verified by ContextMapTest in game-commons. See docs/BOUNDED-CONTEXTS.md.",
+  "contexts": [
+    {
+      "id": "identity",
+      "name": "Identity",
+      "modules": ["user-service", "security-service"],
+      "store": {
+        "type": "mysql",
+        "database": "social_gaming_platform_user_service",
+        "ownerModule": "user-service"
+      },
+      "ownedData": ["User", "Role", "Permission", "UserRole", "RolePermission"],
+      "sourceOfTruth": [
+        "user id, username, email and password hash",
+        "role and permission assignments",
+        "JWT issuance and validation policy (security-service, no persisted data)"
+      ],
+      "invariants": [
+        "username and email are unique",
+        "a user has at least one role",
+        "security-service never writes user data; it reads user-service over HTTP"
+      ],
+      "synchronousDependencies": ["user-service"],
+      "asynchronousDependencies": []
+    },
+    {
+      "id": "games",
+      "name": "Games",
+      "modules": ["hangman-service", "tictactoe-service", "dots-and-boxes-service"],
+      "store": {
+        "type": "per-module",
+        "database": null,
+        "ownerModule": null
+      },
+      "ownedData": [
+        "HangmanGame",
+        "HangmanGameRoom",
+        "HangmanGameUser",
+        "HangmanGameStats",
+        "UserStats",
+        "Ranking",
+        "Word",
+        "Symbol",
+        "HangmanAcceptedMove",
+        "GameCompletion",
+        "TicTacToeGame",
+        "TicTacToeGameRoom",
+        "TicTacToeGameUser",
+        "TicTacToeAcceptedMove",
+        "DotsGameRoom",
+        "DotsGame",
+        "DotsEdge",
+        "DotsBox",
+        "DotsDot",
+        "DotsPlayer",
+        "DotsProcessedMove"
+      ],
+      "sourceOfTruth": [
+        "room state, capacity, turn and board for every game",
+        "accepted moves and their idempotency results",
+        "game completion, rank and per-game statistics (hangman)"
+      ],
+      "invariants": [
+        "room capacity is 2 and only the player whose turn it is may move",
+        "room state transitions follow RoomStateMachine (GAME-13)",
+        "duplicate moveId returns the stored result; stale expectedVersion is rejected (GAME-14)",
+        "completion is applied exactly once (GAME-15)"
+      ],
+      "synchronousDependencies": ["user-service"],
+      "asynchronousDependencies": [
+        "hangmanStatsDataTopic",
+        "ticTacToeStatsDataTopic",
+        "dotsAndBoxesStatsDataTopic",
+        "dataAggregationDataTopic"
+      ]
+    },
+    {
+      "id": "matchmaking",
+      "name": "Matchmaking (live play)",
+      "modules": [
+        "hangman-multiplayer-service",
+        "tictactoe-multiplayer-service",
+        "dots-and-boxes-multiplayer-service"
+      ],
+      "store": {
+        "type": "in-memory",
+        "database": null,
+        "ownerModule": null
+      },
+      "ownedData": [],
+      "sourceOfTruth": [
+        "nothing persisted: live room state is re-derived from the owning game service on every broadcast"
+      ],
+      "invariants": [
+        "relays never decide game rules, readiness or room state; they forward to the game service and broadcast its answer",
+        "relay state is ephemeral and must be rebuildable from the game service"
+      ],
+      "synchronousDependencies": ["user-service", "hangman-service", "tictactoe-service", "dots-and-boxes-service"],
+      "asynchronousDependencies": []
+    },
+    {
+      "id": "chat",
+      "name": "Chat",
+      "modules": ["chat-service"],
+      "store": {
+        "type": "mongodb",
+        "database": "webplatformchat",
+        "ownerModule": "chat-service"
+      },
+      "ownedData": ["Message"],
+      "sourceOfTruth": ["chat rooms and message history"],
+      "invariants": [
+        "chat membership is checked against the owning game service over HTTP, never by reading game data",
+        "chat never writes game or identity data"
+      ],
+      "synchronousDependencies": ["user-service", "hangman-service", "tictactoe-service", "dots-and-boxes-service"],
+      "asynchronousDependencies": []
+    },
+    {
+      "id": "analytics",
+      "name": "Analytics",
+      "modules": ["data-aggregation-service"],
+      "store": {
+        "type": "mysql",
+        "database": "social_gaming_platofrm_stats",
+        "ownerModule": "data-aggregation-service"
+      },
+      "ownedData": ["Stats"],
+      "sourceOfTruth": ["derived popularity counters only; never a source of truth for games or identity"],
+      "invariants": [
+        "Stats rows are derived from Kafka events (EVT-02 envelope, EVT-03 topics) and may be rebuilt by replay",
+        "analytics is never called synchronously by any other context"
+      ],
+      "synchronousDependencies": [],
+      "asynchronousDependencies": [
+        "hangmanStatsDataTopic",
+        "ticTacToeStatsDataTopic",
+        "dotsAndBoxesStatsDataTopic",
+        "dataAggregationDataTopic"
+      ]
+    },
+    {
+      "id": "platform",
+      "name": "Platform (supporting, not a bounded context)",
+      "modules": ["api-gateway", "eureka-server", "game-commons"],
+      "store": {
+        "type": "none",
+        "database": null,
+        "ownerModule": null
+      },
+      "ownedData": [],
+      "sourceOfTruth": [
+        "routing and JWT enforcement (api-gateway)",
+        "service discovery (eureka-server)",
+        "shared kernel only: error handling, JWT, STOMP protocol, room state machine, event envelope (game-commons)"
+      ],
+      "invariants": [
+        "game-commons owns no data and must not depend on any context's store",
+        "api-gateway owns no data; it routes and enforces tokens issued by security-service"
+      ],
+      "synchronousDependencies": [],
+      "asynchronousDependencies": []
+    }
+  ],
+  "modules": [
+    {"id": "api-gateway", "context": "platform", "port": 8080, "store": null},
+    {"id": "eureka-server", "context": "platform", "port": 8761, "store": null},
+    {"id": "game-commons", "context": "platform", "port": null, "store": null},
+    {"id": "user-service", "context": "identity", "port": 8081, "store": "social_gaming_platform_user_service"},
+    {"id": "security-service", "context": "identity", "port": 8085, "store": null},
+    {"id": "hangman-service", "context": "games", "port": 8082, "store": "social_gaming_platform_hangman_service"},
+    {"id": "tictactoe-service", "context": "games", "port": 8083, "store": "social_gaming_platform_tictactoe_service"},
+    {"id": "dots-and-boxes-service", "context": "games", "port": 8089, "store": "neo4j"},
+    {"id": "hangman-multiplayer-service", "context": "matchmaking", "port": 8087, "store": null},
+    {"id": "tictactoe-multiplayer-service", "context": "matchmaking", "port": 8086, "store": null},
+    {"id": "dots-and-boxes-multiplayer-service", "context": "matchmaking", "port": 8090, "store": null},
+    {"id": "chat-service", "context": "chat", "port": 8084, "store": "webplatformchat"},
+    {"id": "data-aggregation-service", "context": "analytics", "port": 8088, "store": "social_gaming_platofrm_stats"}
+  ],
+  "dependencyRules": [
+    "Synchronous dependencies form a DAG: identity is the only context every other context may call, and analytics is called by nobody synchronously.",
+    "Game services call only user-service synchronously; they never call another game service.",
+    "Matchmaking relays call only user-service and their own game service; they persist nothing.",
+    "Chat calls user-service and the game services for membership checks only; it never writes outside its own store.",
+    "Cross-context data flows asynchronously over Kafka (EVT-02/EVT-03) from games to analytics, and status feedback from analytics back to games.",
+    "game-commons is a shared kernel: contexts may depend on it, it depends on no context."
+  ],
+  "forbiddenRules": [
+    "No service may read or write another context's database, schema, collection or graph directly (no cross-schema joins, no shared JDBC/Mongo/Neo4j credentials).",
+    "security-service must hold no datasource; it reaches user data only through user-service over HTTP.",
+    "No synchronous call to data-aggregation-service from any other service.",
+    "No synchronous call between different game services (hangman, tictactoe, dots-and-boxes).",
+    "Matchmaking relays must not persist room, game or player state; persisted state belongs to the game service.",
+    "Chat must not write game or identity data, and game services must not write chat data.",
+    "Analytics must not be treated as a source of truth; Stats rows are derived and rebuildable by replay.",
+    "game-commons must not own data or depend on any context's store, repository or client."
+  ]
+}

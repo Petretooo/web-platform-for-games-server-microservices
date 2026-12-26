@@ -406,6 +406,7 @@ public class GameRoomServiceImpl implements GameRoomService {
     gameDetailsDto.setBoxDetails(boxDetailsDtos);
     gameDetailsDto.setEdges(mappedEdges);
     gameDetailsDto.setGameSize(DotsAndBoxesRules.GAME_SIZE);
+    gameDetailsDto.setGameVersion(room.getVersion());
 
     return gameDetailsDto;
   }

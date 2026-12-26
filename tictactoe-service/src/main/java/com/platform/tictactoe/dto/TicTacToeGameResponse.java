@@ -13,8 +13,11 @@ import com.platform.tictactoe.model.TicTacToeGameRoom;
  * @param id the database identifier of the game
  * @param winnerUsername the username of the winner; null while undecided
  * @param board the authoritative board of nine cells ('.' = empty)
+ * @param gameVersion the authoritative game version (GAME-14); clients adopt it on
+ *     resync and reject older snapshots and broadcasts (RT-03)
  */
-public record TicTacToeGameResponse(String id, String winnerUsername, String board) {
+public record TicTacToeGameResponse(
+    String id, String winnerUsername, String board, long gameVersion) {
 
   /**
    * The public game-room representation returned by the multiplayer
@@ -52,7 +55,8 @@ public record TicTacToeGameResponse(String id, String winnerUsername, String boa
    */
   public static TicTacToeGameResponse from(TicTacToeGame game) {
 
-    return new TicTacToeGameResponse(game.getId(), game.getWinnerUsername(), game.getBoard());
+    return new TicTacToeGameResponse(
+        game.getId(), game.getWinnerUsername(), game.getBoard(), game.getVersion());
   }
 
   /**

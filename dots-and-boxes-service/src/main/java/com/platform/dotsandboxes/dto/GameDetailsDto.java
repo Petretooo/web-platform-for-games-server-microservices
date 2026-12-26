@@ -38,4 +38,10 @@ public class GameDetailsDto {
    * The size of the board rendered by the clients.
    */
   private int gameSize;
+
+  /**
+   * The authoritative room version (GAME-14); clients adopt it on resync and reject older
+   * snapshots and broadcasts (RT-03).
+   */
+  private long gameVersion;
 }

@@ -119,6 +119,7 @@ class TicTacToeRoomControllerTest {
   void testGetGameByRoomReturnsTheGameOfTheRoom() {
 
     TicTacToeGame game = new TicTacToeGame();
+    game.setVersion(7L);
     TicTacToeGameRoom room = new TicTacToeGameRoom();
     room.setGame(game);
     when(gameRoomService.getRoom(ROOM_ID)).thenReturn(room);
@@ -128,6 +129,8 @@ class TicTacToeRoomControllerTest {
     verify(gameRoomService).getRoom(ROOM_ID);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isNotNull();
+    // RT-03: the snapshot carries the authoritative version for resync guards.
+    assertThat(response.getBody().gameVersion()).isEqualTo(7L);
   }
 
   @Test

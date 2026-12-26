@@ -277,6 +277,7 @@ public class DotsAndBoxesMultiplayerServiceImpl implements DotsAndBoxesMultiplay
     gameDetailsDto.setBoxDetails(boxDetailsDtos);
     gameDetailsDto.setEdges(mappedEdges);
     gameDetailsDto.setGameSize(DotsAndBoxesRules.GAME_SIZE);
+    gameDetailsDto.setGameVersion(room.getVersion());
 
     // P0 fix: tryAgain now also signals "move rejected" (edge already drawn or
     // not part of this game) so the client knows to retry.

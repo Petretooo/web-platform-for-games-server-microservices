@@ -173,6 +173,7 @@ class GameRoomServiceImplBoardTest {
     room.setGame(game);
     room.setFirstUser(FIRST_USER_ID);
     room.setSecondUser(SECOND_USER_ID);
+    room.setVersion(9L);
 
     List<Edge> edges = new ArrayList<>();
     List<Box> boxes = buildFullBoard(edges);
@@ -182,6 +183,8 @@ class GameRoomServiceImplBoardTest {
     GameDetailsDto gameDetails = service.getGameDetails(room);
 
     assertEquals(GAME_ID, gameDetails.getGameId());
+    // RT-03: the snapshot carries the authoritative room version for resync guards.
+    assertEquals(9L, gameDetails.getGameVersion());
     assertEquals(GAME_SIZE, gameDetails.getGameSize());
     assertEquals(FULL_BOARD_BOX_COUNT, gameDetails.getBoxDetails().size());
     assertEquals(EXPECTED_EDGE_DTO_COUNT, gameDetails.getEdges().size());

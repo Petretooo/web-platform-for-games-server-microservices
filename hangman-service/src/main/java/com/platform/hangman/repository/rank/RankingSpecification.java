@@ -5,9 +5,12 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -24,12 +27,19 @@ public class RankingSpecification implements Specification<Ranking> {
   private static final long serialVersionUID = 1L;
 
   /** The filter criteria added so far, combined with AND. */
-  private List<SearchCriteria> criteriaList;
+  private transient List<SearchCriteria> criteriaList;
 
   /**
    * Constructs an empty specification.
    */
   public RankingSpecification() {
+    criteriaList = new ArrayList<>();
+  }
+
+  // SearchCriteria is not serializable, so the criteria list is transient;
+  // restore an empty list on deserialization (CI-04 SpotBugs SE_BAD_FIELD).
+  private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+    in.defaultReadObject();
     criteriaList = new ArrayList<>();
   }
 
@@ -79,13 +89,16 @@ public class RankingSpecification implements Specification<Ranking> {
       case EQUAL -> criteriaBuilder.equal(root.get(key), value);
       case MATCH ->
           criteriaBuilder.like(
-              criteriaBuilder.lower(root.get(key)), "%" + value.toString().toLowerCase() + "%");
+              criteriaBuilder.lower(root.get(key)),
+              "%" + value.toString().toLowerCase(Locale.ROOT) + "%");
       case MATCH_END ->
           criteriaBuilder.like(
-              criteriaBuilder.lower(root.get(key)), value.toString().toLowerCase() + "%");
+              criteriaBuilder.lower(root.get(key)),
+              value.toString().toLowerCase(Locale.ROOT) + "%");
       case MATCH_START ->
           criteriaBuilder.like(
-              criteriaBuilder.lower(root.get(key)), "%" + value.toString().toLowerCase());
+              criteriaBuilder.lower(root.get(key)),
+              "%" + value.toString().toLowerCase(Locale.ROOT));
       case IN -> criteriaBuilder.in(root.get(key)).value(value);
       case NOT_IN -> criteriaBuilder.not(root.get(key)).in(value);
     };

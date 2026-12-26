@@ -8,6 +8,7 @@ import com.platform.tictactoe.model.TicTacToeGameRoom;
  * The contract for the multiplayer game check: validating a played move against the server-side
  * truth, applying it and reporting the authoritative result.
  */
+@FunctionalInterface
 public interface TicTacToeMultiplayerService {
 
   /**

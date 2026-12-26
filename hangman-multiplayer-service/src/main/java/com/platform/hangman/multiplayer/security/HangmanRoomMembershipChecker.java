@@ -44,8 +44,10 @@ public class HangmanRoomMembershipChecker implements RoomMembershipChecker {
       return occupiesSlot(room.getFirstUser(), user.getUserId())
           || occupiesSlot(room.getSecondUser(), user.getUserId());
     } catch (RestClientException exception) {
-      logger.debug(
-          "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
+      if (logger.isDebugEnabled()) {
+        logger.debug(
+            "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
+      }
       return false;
     }
   }

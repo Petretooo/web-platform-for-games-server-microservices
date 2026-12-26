@@ -57,6 +57,13 @@
 		<maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
 		<maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
 		<maven-failsafe-plugin.version>3.5.4</maven-failsafe-plugin.version>
+		<!-- CI-04: static analysis / secure coding gates. SpotBugs scans
+		     bytecode for bug patterns (including security-relevant ones);
+		     PMD scans sources for error-prone, best-practice, security and
+		     multithreading violations. Both run at verify for every module
+		     via the parent <plugins> below. -->
+		<spotbugs.version>4.10.5.0</spotbugs.version>
+		<pmd.version>3.28.0</pmd.version>
 	</properties>
 
 	<dependencyManagement>
@@ -221,6 +228,55 @@
 					<artifactId>maven-failsafe-plugin</artifactId>
 					<version>${maven-failsafe-plugin.version}</version>
 				</plugin>
+				<plugin>
+					<groupId>com.github.spotbugs</groupId>
+					<artifactId>spotbugs-maven-plugin</artifactId>
+					<version>${spotbugs.version}</version>
+					<configuration>
+						<effort>default</effort>
+						<threshold>medium</threshold>
+						<failOnError>true</failOnError>
+						<!-- Reviewed false-positive exclusions, shared by all
+						     modules (see the file header for the policy). -->
+						<excludeFilterFile>${project.parent.basedir}/spotbugs-exclude.xml</excludeFilterFile>
+					</configuration>
+					<executions>
+						<execution>
+							<id>spotbugs-check</id>
+							<phase>verify</phase>
+							<goals>
+								<goal>check</goal>
+							</goals>
+						</execution>
+					</executions>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-pmd-plugin</artifactId>
+					<version>${pmd.version}</version>
+					<configuration>
+						<!-- Curated rulesets: error-prone and security are the
+						     secure-coding core; best-practices and multithreading
+						     cover the concurrency-heavy game services. -->
+						<rulesets>
+							<ruleset>category/java/bestpractices.xml</ruleset>
+							<ruleset>category/java/errorprone.xml</ruleset>
+							<ruleset>category/java/security.xml</ruleset>
+							<ruleset>category/java/multithreading.xml</ruleset>
+						</rulesets>
+						<failOnViolation>true</failOnViolation>
+						<printFailingErrors>true</printFailingErrors>
+					</configuration>
+					<executions>
+						<execution>
+							<id>pmd-check</id>
+							<phase>verify</phase>
+							<goals>
+								<goal>check</goal>
+							</goals>
+						</execution>
+					</executions>
+				</plugin>
 			</plugins>
 		</pluginManagement>
 		<plugins>
@@ -257,6 +313,15 @@
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
+			</plugin>
+			<!-- CI-04: static analysis gates, inherited by every module. -->
+			<plugin>
+				<groupId>com.github.spotbugs</groupId>
+				<artifactId>spotbugs-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-pmd-plugin</artifactId>
 			</plugin>
 		</plugins>
 	</build>

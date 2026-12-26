@@ -56,6 +56,9 @@ public class ChatController {
    */
   @MessageMapping(MESSAGE_DESTINATION)
   @SendTo(CHATROOM_DESTINATION)
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public MessageDiscussion receiveMessage(
       @DestinationVariable String roomId, @Payload Message message, MessageHeaders headers) {
 
@@ -72,7 +75,7 @@ public class ChatController {
     } catch (ChatValidationException exception) {
       // CHAT-05: surface the rejection to the sender as a STOMP ERROR frame
       // instead of persisting or silently dropping the message.
-      throw new MessagingException(exception.getMessage());
+      throw new MessagingException(exception.getMessage(), exception);
     }
   }
 }

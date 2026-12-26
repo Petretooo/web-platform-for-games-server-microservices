@@ -36,7 +36,8 @@ public class InternalServiceGuardFilter extends OncePerRequestFilter {
 
   public InternalServiceGuardFilter(String expectedSecret, List<String> guardedPatterns) {
     this.expectedSecret = expectedSecret;
-    this.guardedPatterns = guardedPatterns;
+    // Defensive copy: the caller may mutate the list after construction.
+    this.guardedPatterns = List.copyOf(guardedPatterns);
   }
 
   @Override
@@ -50,9 +51,11 @@ public class InternalServiceGuardFilter extends OncePerRequestFilter {
     if (guarded) {
       String presented = request.getHeader(HEADER);
       if (presented == null || !Objects.equals(presented, expectedSecret)) {
-        logger.warn(
-            "Rejected internal request to {} without a valid service credential",
-            request.getRequestURI());
+        if (logger.isWarnEnabled()) {
+          logger.warn(
+              "Rejected internal request to {} without a valid service credential",
+              request.getRequestURI());
+        }
         response.setStatus(HttpStatus.FORBIDDEN.value());
         return;
       }

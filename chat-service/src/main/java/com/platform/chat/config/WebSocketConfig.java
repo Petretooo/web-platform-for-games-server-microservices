@@ -58,12 +58,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
    * @param tokenValidator validates the Bearer token on STOMP CONNECT frames
    * @param membershipCheckerProvider the room membership checker, when the service has one
    */
+  // The origins arrive as a @Value-injected array; varargs would change the
+  // injection contract (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.UseVarargs")
   public WebSocketConfig(
       JwtTokenValidator tokenValidator,
       ObjectProvider<RoomMembershipChecker> membershipCheckerProvider,
       @Value("${platform.app.allowed-origins:http://localhost:3000}") String[] allowedOrigins) {
     this.tokenValidator = tokenValidator;
-    this.allowedOrigins = allowedOrigins;
+    // Defensive copy: the injected array must not be mutable by the caller.
+    this.allowedOrigins = allowedOrigins == null ? new String[0] : allowedOrigins.clone();
     this.membershipCheckerProvider = membershipCheckerProvider;
   }
 

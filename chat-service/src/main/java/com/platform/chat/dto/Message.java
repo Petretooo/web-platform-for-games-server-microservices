@@ -35,6 +35,9 @@ public class Message {
   /**
    * The message text.
    */
+  // Field name matches the type name on purpose: the getter is the JSON /
+  // document key of the chat wire contract (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.AvoidFieldNameMatchingTypeName")
   private String message;
 
   /**

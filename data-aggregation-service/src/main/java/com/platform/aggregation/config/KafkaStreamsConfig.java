@@ -133,7 +133,9 @@ public class KafkaStreamsConfig {
     } catch (RuntimeException exception) {
       // Both callees fail unchecked only (JPA DataAccessException, KafkaException);
       // report the failure status instead of losing the stream record.
-      logger.warn("Error saving stats: {}", exception.getMessage(), exception);
+      if (logger.isWarnEnabled()) {
+        logger.warn("Error saving stats: {}", exception.getMessage(), exception);
+      }
       sendStatusRecord(STATUS_FAILURE);
     }
   }

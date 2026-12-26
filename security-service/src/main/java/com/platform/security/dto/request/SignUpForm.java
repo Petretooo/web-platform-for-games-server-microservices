@@ -21,4 +21,10 @@ public record SignUpForm(
     @NotBlank @Size(max = 20) String username,
     @NotBlank @Size(max = 50) @Email String email,
     Set<String> role,
-    @NotBlank @Size(min = 10, max = 100) String password) {}
+    @NotBlank @Size(min = 10, max = 100) String password) {
+
+  /** Defensive copy: the caller's set must not mutate this immutable command. */
+  public SignUpForm {
+    role = role == null ? Set.of() : Set.copyOf(role);
+  }
+}

@@ -52,7 +52,8 @@ public class StompChannelInterceptor implements ChannelInterceptor {
       String[] brokerDestinations,
       RoomMembershipChecker membershipChecker,
       JwtTokenValidator tokenValidator) {
-    this.brokerDestinations = brokerDestinations;
+    // Defensive copy: the caller may mutate the array after construction.
+    this.brokerDestinations = brokerDestinations.clone();
     this.membershipChecker = membershipChecker;
     this.tokenValidator = tokenValidator;
   }
@@ -94,10 +95,9 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     if (username == null) {
       throw new MessagingException("STOMP CONNECT without a valid Bearer token");
     }
+    java.util.Map<String, Object> existingAttributes = accessor.getSessionAttributes();
     java.util.Map<String, Object> sessionAttributes =
-        accessor.getSessionAttributes() == null
-            ? new java.util.HashMap<>()
-            : accessor.getSessionAttributes();
+        existingAttributes == null ? new java.util.HashMap<>() : existingAttributes;
     sessionAttributes.put(SESSION_ATTRIBUTE_USERNAME, username);
     accessor.setSessionAttributes(sessionAttributes);
     return org.springframework.messaging.support.MessageBuilder.createMessage(

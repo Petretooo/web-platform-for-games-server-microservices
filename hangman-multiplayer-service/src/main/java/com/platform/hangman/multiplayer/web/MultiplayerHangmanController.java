@@ -50,6 +50,9 @@ public class MultiplayerHangmanController {
    */
   @MessageMapping("/message/hangman/{gameRoomId}")
   @SendTo("/hangman/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public GameRoomResultsDto receiveHangmanTry(
       @DestinationVariable String gameRoomId,
       @Payload GameRoomTryDto message,
@@ -74,6 +77,9 @@ public class MultiplayerHangmanController {
    */
   @MessageMapping("/message/hangman/lobby/{gameRoomId}")
   @SendTo("/hangman/public/lobby/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public LobbyDto lobby(
       @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
 
@@ -84,6 +90,9 @@ public class MultiplayerHangmanController {
     return assignedMessage;
   }
 
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   private String requirePrincipalUsername(MessageHeaders headers) {
     return HandshakePrincipal.username(headers)
         .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));

@@ -45,6 +45,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Tic-Tac-Toe Rooms", description = "Tic-tac-toe multiplayer rooms")
 public class TicTacToeRoomController {
 
+  /** Name of the room-id path variable used by every room endpoint. */
+  private static final String ROOM_ID_PATH_VARIABLE = "roomId";
+
   /**
    * The base path every tic-tac-toe multiplayer endpoint lives under.
    */
@@ -119,7 +122,7 @@ public class TicTacToeRoomController {
   @Operation(summary = "Returns one game room by its id")
   @GetMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> getRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     return ResponseEntity.ok(TicTacToeGameResponse.fromRoom(gameRoomService.getRoom(roomId)));
   }
@@ -159,7 +162,7 @@ public class TicTacToeRoomController {
   @Operation(summary = "Deletes one game room by its id")
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     gameRoomService.deleteRoom(roomId);
     return ResponseEntity.noContent().build();
@@ -174,7 +177,7 @@ public class TicTacToeRoomController {
   @Operation(summary = "Returns the game of one room by the room's id")
   @GetMapping(value = "/{roomId}/game", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse> getRoomGame(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     TicTacToeGameRoom room = gameRoomService.getRoom(roomId);
     return ResponseEntity.ok(TicTacToeGameResponse.from(room.getGame()));
@@ -191,7 +194,7 @@ public class TicTacToeRoomController {
       summary = "Adds the player of the command to the given room and returns the updated room")
   @PostMapping(value = "/{roomId}/players", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> addPlayer(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody AddPlayerCommand command) {
 
     TicTacToePlayerDto roomPlayerDto = new TicTacToePlayerDto();
@@ -215,7 +218,7 @@ public class TicTacToeRoomController {
           "Removes the player with the given id from the given room and returns the updated room")
   @DeleteMapping(value = "/{roomId}/players/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> removePlayer(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
 
     TicTacToePlayerDto roomPlayerDto = new TicTacToePlayerDto();
@@ -238,7 +241,7 @@ public class TicTacToeRoomController {
   @Operation(summary = "Marks the player of the command ready in the given room")
   @PostMapping(value = "/{roomId}/ready", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeGameResponse.TicTacToeGameRoomResponse> markReady(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody AddPlayerCommand command) {
 
     gameRoomService.markReady(roomId, command.userId());
@@ -257,7 +260,7 @@ public class TicTacToeRoomController {
   @Operation(summary = "Closes the given room and records the winner's username on its game")
   @PostMapping(value = "/{roomId}/close", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> closeRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody CloseRoomCommand command) {
 
     gameRoomService.closeRoom(roomId, command.winnerUsername());
@@ -276,7 +279,7 @@ public class TicTacToeRoomController {
           "Checks one played move against the server-side truth and returns the authoritative result")
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<TicTacToeResultDto> validateMove(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody TicTacToeTryDto tryDto) {
 
     TicTacToeGameRoom room = tryDto.getRoom();

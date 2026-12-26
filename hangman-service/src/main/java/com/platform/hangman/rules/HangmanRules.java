@@ -132,7 +132,7 @@ public final class HangmanRules {
    * @param hiddenWord the current hidden word
    * @return true when every position is uncovered
    */
-  public static boolean isSolved(String currentWord, char[] hiddenWord) {
+  public static boolean isSolved(String currentWord, char... hiddenWord) {
 
     return currentWord != null
         && hiddenWord != null
@@ -147,7 +147,7 @@ public final class HangmanRules {
    * @param hiddenWord the current hidden word
    * @return true when no further guess may be applied
    */
-  public static boolean isTerminal(int numberTries, String currentWord, char[] hiddenWord) {
+  public static boolean isTerminal(int numberTries, String currentWord, char... hiddenWord) {
 
     return numberTries <= 0 || isSolved(currentWord, hiddenWord);
   }
@@ -160,7 +160,7 @@ public final class HangmanRules {
    * @param hiddenWord the current hidden word
    * @return {@code "gameover"} when out of tries, {@code "win"} when solved, else null
    */
-  public static String resultWord(int numberTries, String currentWord, char[] hiddenWord) {
+  public static String resultWord(int numberTries, String currentWord, char... hiddenWord) {
 
     if (numberTries <= 0) {
       return GAME_OVER_RESULT;

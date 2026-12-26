@@ -52,6 +52,9 @@ public class MultiplayerDotsAndBoxesController {
    */
   @MessageMapping("/message/dotsandboxes/{gameRoomId}")
   @SendTo("/dotsandboxes/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public DotsAndBoxesResultDto receiveTry(
       @DestinationVariable String gameRoomId,
       @Payload DotsAndBoxesDto message,
@@ -75,6 +78,9 @@ public class MultiplayerDotsAndBoxesController {
    */
   @MessageMapping("/message/dotsandboxes/lobby/{gameRoomId}")
   @SendTo("/dotsandboxes/public/lobby/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public LobbyDto lobby(
       @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
 
@@ -85,6 +91,9 @@ public class MultiplayerDotsAndBoxesController {
     return assignedMessage;
   }
 
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   private String requirePrincipalUsername(MessageHeaders headers) {
     return HandshakePrincipal.username(headers)
         .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));

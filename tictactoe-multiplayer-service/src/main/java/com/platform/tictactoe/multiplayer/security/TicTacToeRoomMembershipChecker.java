@@ -42,8 +42,10 @@ public class TicTacToeRoomMembershipChecker implements RoomMembershipChecker {
           && (user.getUserId().equals(room.getFirstUser())
               || user.getUserId().equals(room.getSecondUser()));
     } catch (RestClientException exception) {
-      logger.debug(
-          "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
+      if (logger.isDebugEnabled()) {
+        logger.debug(
+            "Membership lookup failed for {} in {}: {}", username, roomId, exception.getMessage());
+      }
       return false;
     }
   }

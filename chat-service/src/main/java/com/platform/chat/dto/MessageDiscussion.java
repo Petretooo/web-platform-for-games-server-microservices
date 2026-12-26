@@ -33,6 +33,7 @@ public class MessageDiscussion {
    */
   public MessageDiscussion(GameRoomStatus status, List<Message> messages) {
     this.status = status;
-    this.messages = messages;
+    // Defensive copy: the broadcast must not change after construction.
+    this.messages = messages == null ? List.of() : List.copyOf(messages);
   }
 }

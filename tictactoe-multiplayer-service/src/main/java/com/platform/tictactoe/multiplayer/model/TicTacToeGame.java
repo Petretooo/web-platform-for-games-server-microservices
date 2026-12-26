@@ -45,6 +45,11 @@ public class TicTacToeGame {
       @JsonProperty("users") Set<TicTacToeGameUser> users) {
     this.id = id;
     this.winnerUsername = winnerUsername;
-    this.users = users;
+    this.users = copySet(users);
+  }
+
+  private static <T> Set<T> copySet(Set<T> value) {
+
+    return value == null ? null : new java.util.HashSet<>(value);
   }
 }

@@ -93,7 +93,7 @@ public final class TicTacToeRules {
    * @param board the board as a character array
    * @return true when some line holds three equal, non-empty marks
    */
-  public static boolean hasWinningLine(char[] board) {
+  public static boolean hasWinningLine(char... board) {
 
     for (int[] winnerPositions : WINNER_LINES) {
       char first = board[winnerPositions[0]];
@@ -183,7 +183,7 @@ public final class TicTacToeRules {
         .toList();
   }
 
-  private static boolean isLineComplete(List<String> board, int[] winnerPositions) {
+  private static boolean isLineComplete(List<String> board, int... winnerPositions) {
 
     String first = board.get(winnerPositions[0]);
     String second = board.get(winnerPositions[1]);

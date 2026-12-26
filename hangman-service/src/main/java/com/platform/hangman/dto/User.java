@@ -61,6 +61,9 @@ public class User {
     this.username = username;
     this.email = email;
     this.password = password;
-    this.rank = rank;
+    // Defensive copy (CI-04 SpotBugs EI_EXPOSE_REP2).
+    if (rank != null) {
+      this.rank = Set.copyOf(rank);
+    }
   }
 }

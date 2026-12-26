@@ -128,9 +128,12 @@ public final class GatewayProblemDetails {
     ServerHttpResponse response = exchange.getResponse();
     response.setStatusCode(HttpStatus.resolve(problem.getStatus()));
     response.getHeaders().setContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    java.util.Map<String, Object> properties = problem.getProperties();
     response
         .getHeaders()
-        .set(REQUEST_ID_HEADER, String.valueOf(problem.getProperties().get("requestId")));
+        .set(
+            REQUEST_ID_HEADER,
+            String.valueOf(properties == null ? null : properties.get("requestId")));
     byte[] body;
     try {
       body = objectMapper.writeValueAsBytes(problem);

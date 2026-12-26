@@ -62,7 +62,9 @@ public class MultiplayerTicTacToeServiceImpl implements MultiplayerTicTacToeServ
   public LobbyDto assignLobbySlot(String gameRoomId, LobbyDto message) {
 
     String status =
-        message.getSenderStatus() == null ? null : message.getSenderStatus().toUpperCase();
+        message.getSenderStatus() == null
+            ? null
+            : message.getSenderStatus().toUpperCase(java.util.Locale.ROOT);
     String senderUsername = message.getSenderUsername();
     if (senderUsername == null) {
       return buildLobby(fetchRoom(gameRoomId), senderUsername, status);

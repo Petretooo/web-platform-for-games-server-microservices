@@ -1,6 +1,7 @@
 package com.platform.security.dto.response;
 
 import java.util.Collection;
+import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
 
 /**
@@ -22,6 +23,11 @@ public record JwtResponse(
     String userId,
     String username,
     Collection<? extends GrantedAuthority> authorities) {
+
+  /** Defensive copy: the caller's collection must not mutate this immutable response. */
+  public JwtResponse {
+    authorities = authorities == null ? List.of() : List.copyOf(authorities);
+  }
 
   /** The token type reported to the client. Wire contract: always "Bearer". */
   public static final String TOKEN_TYPE = "Bearer";

@@ -10,6 +10,7 @@ import org.springframework.web.service.annotation.HttpExchange;
  * tictactoe services make. Wire contract: the path and payload must not change.
  */
 @HttpExchange
+@FunctionalInterface
 public interface UserServiceClient {
 
   /**

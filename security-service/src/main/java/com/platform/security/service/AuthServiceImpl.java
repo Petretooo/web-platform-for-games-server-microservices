@@ -69,9 +69,14 @@ public class AuthServiceImpl implements AuthService {
     context.setAuthentication(authentication);
 
     String jwt = jwtProvider.generateJwtToken(authentication);
-    UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+    if (!(authentication.getPrincipal() instanceof UserDetails userDetails)) {
+      throw new UserServiceException("Authentication principal is not a UserDetails");
+    }
 
     User user = fetchInternalUser(userDetails.getUsername());
+    if (user == null) {
+      throw new UserServiceException("Authenticated user not found: " + userDetails.getUsername());
+    }
 
     JwtResponse jwtResponse =
         new JwtResponse(
@@ -116,19 +121,22 @@ public class AuthServiceImpl implements AuthService {
   @Override
   public CurrentUserResponse getCurrentUser() {
 
-    Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    org.springframework.security.core.Authentication authentication =
+        SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null) {
+      return null;
+    }
+    Object principal = authentication.getPrincipal();
 
-    try {
-      UserPrincipal userPrincipal = (UserPrincipal) principal;
+    if (principal instanceof UserPrincipal userPrincipal) {
       return new CurrentUserResponse(
           userPrincipal.getId(),
           userPrincipal.getUsername(),
           userPrincipal.getAuthorities().stream()
               .map(org.springframework.security.core.GrantedAuthority::getAuthority)
               .toList());
-    } catch (ClassCastException exception) {
-      return null;
     }
+    return null;
   }
 
   private User fetchInternalUser(String username) {
@@ -139,7 +147,7 @@ public class AuthServiceImpl implements AuthService {
     } catch (org.springframework.web.client.HttpStatusCodeException exception) {
       // The user was just authenticated, so a 404 here is an upstream
       // inconsistency, not a missing user.
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }
@@ -156,7 +164,7 @@ public class AuthServiceImpl implements AuthService {
       if (UserServiceClient.isNotFound(exception)) {
         return null;
       }
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }
@@ -173,9 +181,11 @@ public class AuthServiceImpl implements AuthService {
       // no enumeration of registered identifiers).
       if (exception.getStatusCode() == org.springframework.http.HttpStatus.CONFLICT) {
         throw new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.CONFLICT, "Username or email is already taken!");
+            org.springframework.http.HttpStatus.CONFLICT,
+            "Username or email is already taken!",
+            exception);
       }
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }

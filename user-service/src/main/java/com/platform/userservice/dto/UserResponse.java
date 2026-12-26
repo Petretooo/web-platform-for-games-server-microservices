@@ -18,6 +18,14 @@ import java.util.List;
 public record UserResponse(String userId, String username, String email, List<RoleResponse> roles) {
 
   /**
+   * Defensive copy: the caller's list must not be able to mutate this immutable representation
+   * after construction.
+   */
+  public UserResponse {
+    roles = roles == null ? List.of() : List.copyOf(roles);
+  }
+
+  /**
    * One role of the account.
    *
    * @param roleId generated UUID identifying the role

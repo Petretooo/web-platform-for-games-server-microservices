@@ -79,8 +79,12 @@ public final class ApiProblemDetails {
     problem.setTitle(title);
     problem.setType(URI.create(TYPE_BASE + slug));
     problem.setDetail(detail);
-    problem.setInstance(URI.create(request.getRequestURI()));
-    problem.setProperty("requestId", requestId(request));
+    // The resolver may invoke handlers without a request context; never
+    // dereference a null request (CI-04 SpotBugs NP_NULL_ON_SOME_PATH).
+    if (request != null) {
+      problem.setInstance(URI.create(request.getRequestURI()));
+      problem.setProperty("requestId", requestId(request));
+    }
     return problem;
   }
 

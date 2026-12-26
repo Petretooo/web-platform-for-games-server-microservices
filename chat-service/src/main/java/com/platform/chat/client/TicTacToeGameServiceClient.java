@@ -10,6 +10,7 @@ import org.springframework.web.service.annotation.HttpExchange;
  * checks (CHAT-02).
  */
 @HttpExchange("/api/v1/tictactoe/rooms")
+@FunctionalInterface
 public interface TicTacToeGameServiceClient {
 
   /**

@@ -21,6 +21,14 @@ public record UserCredentialsDto(
     String userId, String username, String email, String password, Set<Role> roles) {
 
   /**
+   * Defensive copy: the caller's set (the persisted user's live roles) must not be able to
+   * mutate this immutable transport object after construction.
+   */
+  public UserCredentialsDto {
+    roles = roles == null ? Set.of() : Set.copyOf(roles);
+  }
+
+  /**
    * Maps a persisted user to the internal credentials dto.
    *
    * @param user the account to map

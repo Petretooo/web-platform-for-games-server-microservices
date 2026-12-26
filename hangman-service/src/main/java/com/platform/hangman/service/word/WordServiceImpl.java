@@ -3,7 +3,7 @@ package com.platform.hangman.service.word;
 import com.platform.hangman.model.Word;
 import com.platform.hangman.repository.word.WordDao;
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -43,8 +43,7 @@ public class WordServiceImpl implements WordService {
 
     List<Word> words = findAllWords();
 
-    Random random = new Random();
-    return words.get(random.nextInt(words.size()));
+    return words.get(ThreadLocalRandom.current().nextInt(words.size()));
   }
 
   @Transactional

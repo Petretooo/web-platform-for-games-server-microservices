@@ -143,14 +143,13 @@ public class ApiExceptionHandler {
   public ResponseEntity<ProblemDetail> handleResponseStatus(
       ResponseStatusException exception, HttpServletRequest request) {
 
-    HttpStatus status = HttpStatus.resolve(exception.getStatusCode().value());
+    org.springframework.http.HttpStatusCode statusCode = exception.getStatusCode();
+    HttpStatus status = statusCode == null ? null : HttpStatus.resolve(statusCode.value());
     if (status == null) {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
     }
-    String detail =
-        exception.getReason() != null && !exception.getReason().isBlank()
-            ? exception.getReason()
-            : status.getReasonPhrase();
+    String reason = exception.getReason();
+    String detail = reason != null && !reason.isBlank() ? reason : status.getReasonPhrase();
     return ResponseEntity.status(status)
         .body(
             ApiProblemDetails.of(

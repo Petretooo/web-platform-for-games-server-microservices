@@ -409,9 +409,9 @@ public class HangmanRoomController {
       return userServiceClient.findByUsername(username);
     } catch (HttpStatusCodeException exception) {
       if (exception.getStatusCode() == HttpStatus.NOT_FOUND) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found", exception);
       }
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }

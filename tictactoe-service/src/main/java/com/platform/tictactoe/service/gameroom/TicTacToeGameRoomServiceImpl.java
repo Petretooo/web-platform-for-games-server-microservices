@@ -160,6 +160,9 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     TicTacToeGameRoom gameRoom = getRoomForUpdate(roomPlayerDto.getGameRoomId());
 
     User user = userServiceClient.findById(roomPlayerDto.getUserId());
+    if (user == null) {
+      return;
+    }
 
     // SEC-01: the body userId must belong to the verified principal.
     AuthenticatedUser.requireUsernameEquals(user.getUsername());
@@ -167,7 +170,7 @@ public class TicTacToeGameRoomServiceImpl implements TicTacToeGameRoomService {
     boolean alreadyJoined =
         isPlayerInSlot(gameRoom.getFirstUser(), playerId)
             || isPlayerInSlot(gameRoom.getSecondUser(), playerId);
-    if (alreadyJoined || user == null) {
+    if (alreadyJoined) {
       return;
     }
 

@@ -15,6 +15,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom, String> {
 
+  /** Cypher fragment matching one room by its {@code gameRoomId} property. */
+  String MATCH_ROOM_BY_GAME_ROOM_ID = "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) ";
+
+  /** Cypher fragment returning the matched room. */
+  String RETURN_ROOM = "RETURN room";
+
+  /** Cypher fragment bumping the room version (legacy rooms count as version 0). */
+  String VERSION_BUMP = "room.version = coalesce(room.version, 0) + 1 ";
+
+  /** Name of the {@code gameRoomId} query parameter. */
+  String PARAM_GAME_ROOM_ID = "gameRoomId";
+
+  /** Name of the {@code expectedVersion} query parameter. */
+  String PARAM_EXPECTED_VERSION = "expectedVersion";
+
   /**
    * Finds one room by its id together with the game it is played on. The room id is the entity
    * id, so the CRUD findById performs the lookup — and SDN expands the {@code PLAYS_ON}
@@ -55,7 +70,7 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
    * @return the claimed room, empty when the claim lost or the room is no longer playable
    */
   @Query(
-      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+      MATCH_ROOM_BY_GAME_ROOM_ID
           + "WHERE coalesce(room.version, 0) = $expectedVersion "
           + "AND room.active = true "
           + "AND room.firstUser IS NOT NULL AND room.secondUser IS NOT NULL "
@@ -64,10 +79,10 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
           + "AND (room.currentTurnUserId IS NULL "
           + "OR toLower(room.currentTurnUserId) = toLower($senderId)) "
           + "SET room.version = coalesce(room.version, 0) + 1 "
-          + "RETURN room")
+          + RETURN_ROOM)
   Optional<GameRoom> claimMove(
-      @Param("gameRoomId") String gameRoomId,
-      @Param("expectedVersion") long expectedVersion,
+      @Param(PARAM_GAME_ROOM_ID) String gameRoomId,
+      @Param(PARAM_EXPECTED_VERSION) long expectedVersion,
       @Param("senderId") String senderId);
 
   /**
@@ -82,8 +97,8 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
       "MATCH (room:GameRoom {gameRoomId: $roomId}) "
           + "WHERE room.active = true "
           + "SET room.active = false, room.roomState = 'FINISHED', "
-          + "room.version = coalesce(room.version, 0) + 1 "
-          + "RETURN room")
+          + VERSION_BUMP
+          + RETURN_ROOM)
   Optional<GameRoom> closeRoomIfActive(@Param("roomId") String roomId);
 
   /**
@@ -104,7 +119,7 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
    *     already seated
    */
   @Query(
-      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+      MATCH_ROOM_BY_GAME_ROOM_ID
           + "WHERE coalesce(room.version, 0) = $expectedVersion AND room.active = true "
           + "AND coalesce(room.roomState, 'CREATED') NOT IN ['FINISHED', 'ABANDONED', 'EXPIRED'] "
           + "AND NOT (toLower(coalesce(room.firstUser, '')) = toLower($userId) "
@@ -125,11 +140,11 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
           + "ELSE room.currentTurnUserId END, "
           + "room.roomState = CASE WHEN coalesce(room.roomState, 'CREATED') IN ['CREATED', 'READY'] "
           + "THEN 'WAITING' ELSE room.roomState END, "
-          + "room.version = coalesce(room.version, 0) + 1 "
-          + "RETURN room")
+          + VERSION_BUMP
+          + RETURN_ROOM)
   Optional<GameRoom> joinRoomClaim(
-      @Param("gameRoomId") String gameRoomId,
-      @Param("expectedVersion") long expectedVersion,
+      @Param(PARAM_GAME_ROOM_ID) String gameRoomId,
+      @Param(PARAM_EXPECTED_VERSION) long expectedVersion,
       @Param("userId") String userId);
 
   /**
@@ -143,7 +158,7 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
    * @return the updated room, empty when the claim lost or the room is no longer playable
    */
   @Query(
-      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+      MATCH_ROOM_BY_GAME_ROOM_ID
           + "WHERE coalesce(room.version, 0) = $expectedVersion AND room.active = true "
           + "AND (toLower(room.firstUser) = toLower($userId) "
           + "OR toLower(room.secondUser) = toLower($userId)) "
@@ -151,11 +166,11 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
           + "THEN true ELSE coalesce(room.firstUserReady, false) END, "
           + "room.secondUserReady = CASE WHEN toLower(room.secondUser) = toLower($userId) "
           + "THEN true ELSE coalesce(room.secondUserReady, false) END, "
-          + "room.version = coalesce(room.version, 0) + 1 "
-          + "RETURN room")
+          + VERSION_BUMP
+          + RETURN_ROOM)
   Optional<GameRoom> markReadyClaim(
-      @Param("gameRoomId") String gameRoomId,
-      @Param("expectedVersion") long expectedVersion,
+      @Param(PARAM_GAME_ROOM_ID) String gameRoomId,
+      @Param(PARAM_EXPECTED_VERSION) long expectedVersion,
       @Param("userId") String userId);
 
   /**
@@ -170,15 +185,15 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
    * @return the updated room, empty when the claim lost
    */
   @Query(
-      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+      MATCH_ROOM_BY_GAME_ROOM_ID
           + "WHERE coalesce(room.version, 0) = $expectedVersion "
           + "AND coalesce(room.roomState, 'CREATED') = $fromState "
           + "SET room.roomState = $toState, room.active = $active, "
-          + "room.version = coalesce(room.version, 0) + 1 "
-          + "RETURN room")
+          + VERSION_BUMP
+          + RETURN_ROOM)
   Optional<GameRoom> transitionRoomState(
-      @Param("gameRoomId") String gameRoomId,
-      @Param("expectedVersion") long expectedVersion,
+      @Param(PARAM_GAME_ROOM_ID) String gameRoomId,
+      @Param(PARAM_EXPECTED_VERSION) long expectedVersion,
       @Param("fromState") String fromState,
       @Param("toState") String toState,
       @Param("active") boolean active);

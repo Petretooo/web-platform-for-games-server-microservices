@@ -7,6 +7,8 @@ package com.platform.chat.service;
  */
 public class ChatValidationException extends RuntimeException {
 
+  private static final long serialVersionUID = 1L;
+
   /**
    * Constructs the exception with the reason the message was rejected.
    *

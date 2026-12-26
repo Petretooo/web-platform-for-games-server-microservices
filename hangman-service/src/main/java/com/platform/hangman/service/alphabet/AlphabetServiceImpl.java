@@ -4,10 +4,10 @@ import static java.util.Map.entry;
 
 import com.platform.hangman.model.Symbol;
 import com.platform.hangman.repository.symbol.SymbolDao;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,14 +74,15 @@ public class AlphabetServiceImpl implements AlphabetService {
   public AlphabetServiceImpl(SymbolDao characterDao) {
 
     this.characterDao = characterDao;
-    this.gameAlphabet = new HashMap<>();
+    // Shared across request threads (singleton service): concurrent map.
+    this.gameAlphabet = new ConcurrentHashMap<>();
   }
 
   @Transactional
   @Override
   public void setGameAlphabet(String gameId) {
 
-    Map<Character, Boolean> alphabet = new HashMap<>(ENTRY_ALPHABET);
+    Map<Character, Boolean> alphabet = new ConcurrentHashMap<>(ENTRY_ALPHABET);
     gameAlphabet.put(gameId, alphabet);
   }
 

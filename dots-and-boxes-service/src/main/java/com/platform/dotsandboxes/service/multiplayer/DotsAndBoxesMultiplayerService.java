@@ -8,6 +8,7 @@ import com.platform.dotsandboxes.model.GameRoom;
  * The move check of the dots-and-boxes multiplayer: a move is validated against the
  * server-side room, applied to the board and the outcome (turn, boxes, winner) is reported.
  */
+@FunctionalInterface
 public interface DotsAndBoxesMultiplayerService {
 
   /**

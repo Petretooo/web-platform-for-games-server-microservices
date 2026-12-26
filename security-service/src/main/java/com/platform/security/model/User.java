@@ -88,8 +88,14 @@ public class User {
     this.username = username;
     this.email = email;
     this.password = password;
-    this.roles = roles;
-    this.userStats = userStats;
-    this.rank = rank;
+    // Defensive copies: the deserialized sets must not alias the caller's.
+    this.roles = roles == null ? new HashSet<>() : new HashSet<>(roles);
+    this.userStats = copySet(userStats);
+    this.rank = copySet(rank);
+  }
+
+  private static <T> Set<T> copySet(Set<T> set) {
+
+    return set == null ? null : new HashSet<>(set);
   }
 }

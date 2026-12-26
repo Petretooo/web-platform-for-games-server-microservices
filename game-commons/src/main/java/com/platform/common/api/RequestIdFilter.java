@@ -32,15 +32,20 @@ public class RequestIdFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
 
     String supplied = request.getHeader(ApiProblemDetails.REQUEST_ID_HEADER);
-    boolean alreadyAssigned = supplied != null && SAFE_ID.matcher(supplied).matches();
-    String requestId = alreadyAssigned ? supplied : UUID.randomUUID().toString();
-    request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, requestId);
-    // When the gateway assigned the id it already set the response header;
-    // only set it here for direct (non-gateway) calls.
-    if (!alreadyAssigned) {
-      response.setHeader(ApiProblemDetails.REQUEST_ID_HEADER, requestId);
+    if (supplied != null && SAFE_ID.matcher(supplied).matches()) {
+      // Gateway-assigned id: echo it via the request attribute only. The
+      // gateway already set the response header, and a client-supplied
+      // value is never written to a response header here (CI-04 SpotBugs
+      // HRS_REQUEST_PARAMETER_TO_HTTP_HEADER).
+      request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, supplied);
+      MDC.put(MDC_KEY, supplied);
+    } else {
+      // Generate a fresh id and set it on both the request and response.
+      String generated = UUID.randomUUID().toString();
+      request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, generated);
+      response.setHeader(ApiProblemDetails.REQUEST_ID_HEADER, generated);
+      MDC.put(MDC_KEY, generated);
     }
-    MDC.put(MDC_KEY, requestId);
     try {
       filterChain.doFilter(request, response);
     } finally {

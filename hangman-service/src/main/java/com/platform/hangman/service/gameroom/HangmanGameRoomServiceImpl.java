@@ -39,6 +39,9 @@ import org.springframework.web.client.RestClientException;
 @RequiredArgsConstructor
 public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
+  /** Prefix of the not-found message for a missing game room. */
+  private static final String ROOM_NOT_FOUND_PREFIX = "Game room not found: ";
+
   /**
    * The repository persisting the rooms.
    */
@@ -85,7 +88,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     HangmanGameRoom room = gameRoomRepository.findByGameRoomId(gameRoomId);
     if (room == null) {
-      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+      throw new EntityNotFoundException(ROOM_NOT_FOUND_PREFIX + gameRoomId);
     }
     return room;
   }
@@ -96,7 +99,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     HangmanGameRoom room = gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
     if (room == null) {
-      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+      throw new EntityNotFoundException(ROOM_NOT_FOUND_PREFIX + gameRoomId);
     }
     return room;
   }
@@ -145,7 +148,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     HangmanGameRoom room = gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
 
     if (room == null) {
-      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+      throw new EntityNotFoundException(ROOM_NOT_FOUND_PREFIX + gameRoomId);
     }
 
     GameRoomInfoDto roomDto = toGameRoomInfoDto(room);
@@ -335,7 +338,7 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
 
     HangmanGameRoom room = this.gameRoomRepository.findByGameRoomIdForUpdate(gameRoomId);
     if (room == null) {
-      throw new EntityNotFoundException("Game room not found: " + gameRoomId);
+      throw new EntityNotFoundException(ROOM_NOT_FOUND_PREFIX + gameRoomId);
     }
     RoomState current = RoomStateMachine.stateOrCreated(room.getRoomState());
     if (RoomStateMachine.isTerminal(current)) {
@@ -381,14 +384,12 @@ public class HangmanGameRoomServiceImpl implements HangmanGameRoomService {
     roomUserDto.setUserTurn(false);
     roomUserDto.setGameInfo(game);
 
-    boolean gameMissing = game == null;
-    if (gameMissing) {
-      game = this.gameService.createGameWithWord(user, word);
-      userStatsService.saveForUser(user, game.getCurrentWord());
-      gameStatsService.saveGameStats(game);
-      roomUserDto.setGameInfo(game);
-      roomUserDto.setUnusedCharacters(
-          alphabetService.getUnusedLetters(roomUserDto.getGameInfo().getId()));
+    if (game == null) {
+      HangmanGame createdGame = this.gameService.createGameWithWord(user, word);
+      userStatsService.saveForUser(user, createdGame.getCurrentWord());
+      gameStatsService.saveGameStats(createdGame);
+      roomUserDto.setGameInfo(createdGame);
+      roomUserDto.setUnusedCharacters(alphabetService.getUnusedLetters(createdGame.getId()));
     }
 
     return roomUserDto;

@@ -33,13 +33,14 @@ public class RequestIdFilter extends OncePerRequestFilter {
 
     String supplied = request.getHeader(ApiProblemDetails.REQUEST_ID_HEADER);
     boolean alreadyAssigned = supplied != null && SAFE_ID.matcher(supplied).matches();
-    String requestId = alreadyAssigned ? supplied : UUID.randomUUID().toString();
-    request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, requestId);
+    String requestId = supplied;
     // When the gateway assigned the id it already set the response header;
-    // only set it here for direct (non-gateway) calls.
+    // only set it here for direct (non-gateway) calls, with a fresh id.
     if (!alreadyAssigned) {
+      requestId = UUID.randomUUID().toString();
       response.setHeader(ApiProblemDetails.REQUEST_ID_HEADER, requestId);
     }
+    request.setAttribute(ApiProblemDetails.REQUEST_ID_ATTRIBUTE, requestId);
     MDC.put(MDC_KEY, requestId);
     try {
       filterChain.doFilter(request, response);

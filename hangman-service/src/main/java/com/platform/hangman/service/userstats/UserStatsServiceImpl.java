@@ -148,7 +148,7 @@ public class UserStatsServiceImpl implements UserStatsService {
     userStatsDao.delete(userStat);
   }
 
-  private int scoreCalc(HangmanGameStats gameStats, char[] hiddenWord) {
+  private int scoreCalc(HangmanGameStats gameStats, char... hiddenWord) {
 
     int score = 0;
     for (char c : hiddenWord) {

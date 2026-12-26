@@ -112,6 +112,9 @@ public class GameCompletionServiceImpl implements GameCompletionService {
     completion.setPublished(true);
   }
 
+  // Local, single-threaded payload map (CI-04 PMD UseConcurrentHashMap
+  // false positive).
+  @SuppressWarnings("PMD.UseConcurrentHashMap")
   private String eventPayload(String gameId, GameStatus status, UserStats stat) {
 
     Map<String, Object> event = new LinkedHashMap<>();

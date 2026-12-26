@@ -46,11 +46,13 @@ public class GatewayErrorHandler implements WebExceptionHandler, Ordered {
     }
 
     ProblemDetail problem = problemFor(exception, exchange);
-    logger.warn(
-        "Gateway error {} on {}: {}",
-        problem.getStatus(),
-        exchange.getRequest().getURI().getRawPath(),
-        exception.getMessage());
+    if (logger.isWarnEnabled()) {
+      logger.warn(
+          "Gateway error {} on {}: {}",
+          problem.getStatus(),
+          exchange.getRequest().getURI().getRawPath(),
+          exception.getMessage());
+    }
     return GatewayProblemDetails.write(exchange, problem, objectMapper);
   }
 
@@ -74,11 +76,10 @@ public class GatewayErrorHandler implements WebExceptionHandler, Ordered {
         return GatewayProblemDetails.of(
             status, "A required service is unavailable. Please try again later.", exchange);
       }
+      String reason = statusException.getReason();
       return GatewayProblemDetails.of(
           statusException.getStatusCode(),
-          statusException.getReason() != null && !statusException.getReason().isBlank()
-              ? statusException.getReason()
-              : status.getReasonPhrase(),
+          reason != null && !reason.isBlank() ? reason : status.getReasonPhrase(),
           exchange);
     }
     if (exception instanceof NotFoundException) {

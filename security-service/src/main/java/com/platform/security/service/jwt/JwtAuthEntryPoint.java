@@ -65,16 +65,18 @@ public class JwtAuthEntryPoint implements AuthenticationEntryPoint {
       AuthenticationException authException)
       throws IOException, ServletException {
 
-    logger.error("Unauthorized error. Message - {}", authException.getMessage());
+    if (logger.isErrorEnabled()) {
+      logger.error("Unauthorized error. Message - {}", authException.getMessage());
+    }
     ProblemDetail problem =
         ApiProblemDetails.of(
             HttpStatus.UNAUTHORIZED, "unauthorized", "Unauthorized", UNAUTHORIZED_MESSAGE, request);
     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-    response.setHeader(
-        ApiProblemDetails.REQUEST_ID_HEADER,
-        String.valueOf(problem.getProperties().get("requestId")));
+    java.util.Map<String, Object> properties = problem.getProperties();
+    Object requestId = properties == null ? null : properties.get("requestId");
+    response.setHeader(ApiProblemDetails.REQUEST_ID_HEADER, String.valueOf(requestId));
     objectMapper.writeValue(response.getOutputStream(), problem);
   }
 }

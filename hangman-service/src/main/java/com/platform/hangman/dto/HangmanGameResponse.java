@@ -27,6 +27,36 @@ public record HangmanGameResponse(
     List<GameUserResponse> users,
     HangmanGameStatsResponse gameStats) {
 
+  // Defensive copies (CI-04 SpotBugs EI_EXPOSE_REP): callers must not be
+  // able to mutate the arrays/lists after construction or through the
+  // accessors.
+  public HangmanGameResponse {
+    if (hiddenWord != null) {
+      hiddenWord = hiddenWord.clone();
+    }
+    if (characters != null) {
+      characters = List.copyOf(characters);
+    }
+    if (users != null) {
+      users = List.copyOf(users);
+    }
+  }
+
+  @Override
+  public char[] hiddenWord() {
+    return hiddenWord == null ? null : hiddenWord.clone();
+  }
+
+  @Override
+  public List<SymbolResponse> characters() {
+    return characters == null ? null : List.copyOf(characters);
+  }
+
+  @Override
+  public List<GameUserResponse> users() {
+    return users == null ? null : List.copyOf(users);
+  }
+
   /**
    * One letter a player has tried.
    *

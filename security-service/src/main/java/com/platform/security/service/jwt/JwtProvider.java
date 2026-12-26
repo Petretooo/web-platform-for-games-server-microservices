@@ -88,9 +88,14 @@ public class JwtProvider {
    * @param authentication the authentication whose principal carries the username
    * @return the signed platform JWT
    */
+  // JJWT's builder takes java.util.Date; java.time has no equivalent API
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.ReplaceJavaUtilDate")
   public String generateJwtToken(Authentication authentication) {
 
-    UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+    if (!(authentication.getPrincipal() instanceof UserPrincipal userPrincipal)) {
+      throw new IllegalArgumentException("Authentication principal is not a UserPrincipal");
+    }
 
     // Only role authorities belong in the claim; Spring Security also
     // adds internal markers such as FACTOR_PASSWORD.
@@ -129,7 +134,9 @@ public class JwtProvider {
     } catch (JwtException | IllegalArgumentException exception) {
       // Expired, premature, malformed, wrongly signed, or wrong issuer/audience/subject -
       // all mean "not authenticated".
-      logger.error("Invalid JWT token -> Message: {}", exception.getMessage());
+      if (logger.isErrorEnabled()) {
+        logger.error("Invalid JWT token -> Message: {}", exception.getMessage());
+      }
     }
 
     return false;

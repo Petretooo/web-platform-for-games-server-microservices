@@ -45,6 +45,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Dots and Boxes Rooms", description = "Dots-and-boxes multiplayer rooms")
 public class DotsAndBoxesRoomController {
 
+  /** Name of the room-id path variable used by every room endpoint. */
+  private static final String ROOM_ID_PATH_VARIABLE = "roomId";
+
   /**
    * The base path every dots-and-boxes multiplayer endpoint lives under.
    */
@@ -118,7 +121,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Reads one room by its id")
   @GetMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> getRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     return ResponseEntity.ok(GameResponse.fromRoom(this.gameRoomService.getRoom(roomId)));
   }
@@ -158,7 +161,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Deletes the room with the given id")
   @DeleteMapping(value = "/{roomId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> deleteRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     this.gameRoomService.deleteRoom(roomId);
     return ResponseEntity.noContent().build();
@@ -173,7 +176,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Reads the full board state of one room")
   @GetMapping(value = "/{roomId}/game", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameDetailsDto> getRoomGame(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId) {
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId) {
 
     GameRoom room = this.gameRoomService.getRoom(roomId);
 
@@ -193,7 +196,7 @@ public class DotsAndBoxesRoomController {
       summary = "Adds the player of the command to the room and returns the room after the join")
   @PostMapping(value = "/{roomId}/players", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> addPlayer(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody AddPlayerCommand command) {
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
@@ -218,7 +221,7 @@ public class DotsAndBoxesRoomController {
           "Removes the player with the given id from the room and returns the room after the leave")
   @DeleteMapping(value = "/{roomId}/players/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> removePlayer(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @PathVariable("userId") @NotBlank @Size(max = 100) String userId) {
 
     DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
@@ -242,7 +245,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Marks the player of the command ready in the given room")
   @PostMapping(value = "/{roomId}/ready", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<GameResponse.GameRoomResponse> markReady(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody AddPlayerCommand command) {
 
     this.gameRoomService.markReady(roomId, command.userId());
@@ -262,7 +265,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Closes the room and records the winner of its game")
   @PostMapping(value = "/{roomId}/close", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Void> closeRoom(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody CloseRoomCommand command) {
 
     this.gameRoomService.closeRoom(roomId, command.winnerUsername());
@@ -279,7 +282,7 @@ public class DotsAndBoxesRoomController {
   @Operation(summary = "Checks one edge move against the server-side truth of the room")
   @PostMapping(value = "/{roomId}/validations", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<DotsAndBoxesResultDto> validateMove(
-      @PathVariable("roomId") @NotBlank @Size(max = 100) String roomId,
+      @PathVariable(ROOM_ID_PATH_VARIABLE) @NotBlank @Size(max = 100) String roomId,
       @Valid @RequestBody DotsAndBoxesTryDto tryDto) {
 
     DotsAndBoxesResultDto dto =

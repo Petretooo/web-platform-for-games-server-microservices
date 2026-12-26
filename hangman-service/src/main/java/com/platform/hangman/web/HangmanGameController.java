@@ -243,9 +243,10 @@ public class HangmanGameController {
       return userServiceClient.findByUsername(username);
     } catch (HttpStatusCodeException exception) {
       if (exception.getStatusCode() == HttpStatus.NOT_FOUND) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + username);
+        throw new ResponseStatusException(
+            HttpStatus.NOT_FOUND, "User not found: " + username, exception);
       }
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }

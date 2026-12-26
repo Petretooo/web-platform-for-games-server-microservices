@@ -54,7 +54,9 @@ public class GameRoomMembershipChecker implements RoomMembershipChecker {
       }
       userId = user.getUserId();
     } catch (RestClientException exception) {
-      logger.debug("User lookup failed for {}: {}", username, exception.getMessage());
+      if (logger.isDebugEnabled()) {
+        logger.debug("User lookup failed for {}: {}", username, exception.getMessage());
+      }
       return false;
     }
     return occupiesTicTacToeSlot(userId, roomId)

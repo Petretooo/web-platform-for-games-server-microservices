@@ -186,7 +186,8 @@ public class GameRoomServiceImpl implements GameRoomService {
     // the room. A lost claim re-reads the room and retries against the new
     // state; a full room, a terminal room, or an already-seated player is a
     // no-op, so a third player never changes the slots.
-    for (int attempt = 0; attempt < 3; attempt++) {
+    boolean claimed = false;
+    for (int attempt = 0; attempt < 3 && !claimed; attempt++) {
 
       GameRoom gameRoom =
           this.gameRoomRepository
@@ -238,7 +239,7 @@ public class GameRoomServiceImpl implements GameRoomService {
           this.gameRepository.save(game);
         }
       }
-      return;
+      claimed = true;
     }
   }
 

@@ -5,6 +5,7 @@ package com.platform.common.security;
  * occupies a slot in the given room. Services back this with their game-service room lookup;
  * unknown rooms and lookup failures deny membership.
  */
+@FunctionalInterface
 public interface RoomMembershipChecker {
 
   /**

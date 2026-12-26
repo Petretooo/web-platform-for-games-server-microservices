@@ -18,6 +18,10 @@ public final class HandshakePrincipal {
    * The username stored in the handshake session attributes, or empty when the connection has no
    * verified principal.
    */
+  // MessageHeaders is the interface type Spring exposes for STOMP
+  // headers; there is no more abstract type to depend on (CI-04 PMD
+  // LooseCoupling false positive).
+  @SuppressWarnings("PMD.LooseCoupling")
   public static Optional<String> username(MessageHeaders headers) {
     if (headers == null) {
       return Optional.empty();

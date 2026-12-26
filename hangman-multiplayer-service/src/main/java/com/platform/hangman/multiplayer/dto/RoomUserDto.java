@@ -57,6 +57,11 @@ public class RoomUserDto {
     this.userId = userId;
     this.userTurn = userTurn;
     this.gameInfo = gameInfo;
-    this.unusedCharacters = unusedCharacters;
+    this.unusedCharacters = copyList(unusedCharacters);
+  }
+
+  private static List<Character> copyList(List<Character> value) {
+
+    return value == null ? null : new java.util.ArrayList<>(value);
   }
 }

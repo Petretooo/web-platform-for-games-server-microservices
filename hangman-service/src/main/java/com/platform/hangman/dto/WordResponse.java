@@ -21,7 +21,20 @@ public record WordResponse(String wordId, String wordName, int levelDifficulty) 
    * @param words the words of the requested page
    * @param pageCount the total number of pages of the word pool
    */
-  public record WordPageResponse(List<WordResponse> words, long pageCount) {}
+  public record WordPageResponse(List<WordResponse> words, long pageCount) {
+
+    // Defensive copies (CI-04 SpotBugs EI_EXPOSE_REP).
+    public WordPageResponse {
+      if (words != null) {
+        words = List.copyOf(words);
+      }
+    }
+
+    @Override
+    public List<WordResponse> words() {
+      return words == null ? null : List.copyOf(words);
+    }
+  }
 
   /**
    * Maps a persisted word to its public representation.

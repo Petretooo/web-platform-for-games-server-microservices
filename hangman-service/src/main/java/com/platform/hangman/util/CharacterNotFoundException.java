@@ -17,6 +17,9 @@ public class CharacterNotFoundException extends RuntimeException {
    *
    * @param string the message that would have described the failure
    */
+  // Documented preserved quirk (see class javadoc): the useless pure
+  // call is intentional, so PMD is suppressed here (CI-04).
+  @SuppressWarnings("PMD.UselessPureMethodCall")
   public CharacterNotFoundException(String string) {
     super.getMessage();
   }

@@ -62,7 +62,7 @@ public class ChatServiceImpl implements ChatService {
     return switch (message.getStatus()) {
       case MESSAGE -> messageDiscussionForNewMessage(roomId, message);
       case JOIN -> messageDiscussionForRoomHistory(roomId);
-      case LEAVE -> messageDiscussionAfterLeave(roomId);
+      case LEAVE -> messageDiscussionAfterLeave();
       case null -> null;
     };
   }
@@ -157,7 +157,7 @@ public class ChatServiceImpl implements ChatService {
     return discussion;
   }
 
-  private MessageDiscussion messageDiscussionAfterLeave(String roomId) {
+  private MessageDiscussion messageDiscussionAfterLeave() {
 
     // CHAT-03: a participant leaving is not a room closure. Persisted history is
     // preserved for the remaining players; only an explicit deleteMessagesByRoomId() call

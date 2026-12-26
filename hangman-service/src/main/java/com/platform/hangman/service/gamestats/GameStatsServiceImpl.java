@@ -98,7 +98,7 @@ public class GameStatsServiceImpl implements GameStatsService {
     gameStat.setGameEnd(LocalDate.now());
     gameStat.setWrongTries(INITIAL_TRIES - game.getNumberTries());
 
-    boolean wordFound = gameService.getResultWord(gameId).equals(WIN_RESULT);
+    boolean wordFound = WIN_RESULT.equals(gameService.getResultWord(gameId));
     gameStat.setWordFound(wordFound);
 
     if (wordFound) {

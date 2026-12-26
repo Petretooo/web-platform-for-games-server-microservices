@@ -5,6 +5,8 @@ package com.platform.hangman.multiplayer.util;
  */
 public class HangmanServiceException extends RuntimeException {
 
+  private static final long serialVersionUID = 1L;
+
   /**
    * Constructs the exception over the upstream failure message.
    *

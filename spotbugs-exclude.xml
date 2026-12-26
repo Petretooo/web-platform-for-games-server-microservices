@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Reviewed SpotBugs exclusions (CI-04). Every entry here is a triaged
+  false positive: the code is safe by construction, and the exclusion
+  records why. Do not add entries to silence real findings — fix the
+  code instead. New exclusions need a justification comment like the
+  ones below and a review.
+
+  Referenced from the parent POM's spotbugs-maven-plugin
+  configuration via ${project.parent.basedir}, so every module
+  inherits the same reviewed set.
+-->
+<FindBugsFilter>
+  <!-- JwtTokenValidator fails fast in its constructor (null/blank
+       secret, or a secret too short for HS512) so misconfiguration
+       surfaces at startup instead of at the first handshake. The
+       object under construction is never published (no `this`
+       escape), so the partially-initialized instance cannot be
+       observed; CT_CONSTRUCTOR_THROW is a false positive here. -->
+  <Match>
+    <Class name="com.platform.common.security.JwtTokenValidator" />
+    <Bug pattern="CT_CONSTRUCTOR_THROW" />
+  </Match>
+
+  <!-- Spring constructor injection: the stored collaborators are
+       Spring-managed beans (interfaces / KafkaTemplate) whose lifecycle
+       Spring owns, so the caller cannot mutate them after construction.
+       EI_EXPOSE_REP2 is a false positive for every DI constructor. -->
+  <Match>
+    <Class name="com.platform.hangman.web.WordController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.web.RankingController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.service.gamestats.GameStatsServiceImpl" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.service.game.HangmanGameServiceImpl" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.kafka.GameRecordProducerService" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- JPA entity: identity semantics are correct for a persisted
+       aggregate; equals/hashCode over mutable fields would break the
+       persistence context. -->
+  <Match>
+    <Class name="com.platform.hangman.model.HangmanGame" />
+    <Bug pattern="EQ_DOESNT_OVERRIDE_EQUALS" />
+  </Match>
+
+  <!-- Spring constructor injection (tictactoe-service): same DI
+       false positive as the hangman-service entries above. -->
+  <Match>
+    <Class name="com.platform.tictactoe.kafka.GameRecordProducerService" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.tictactoe.web.TicTacToeGameController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.tictactoe.web.TicTacToeRoomController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- JPA entity: identity semantics are correct (see HangmanGame). -->
+  <Match>
+    <Class name="com.platform.tictactoe.model.TicTacToeGame" />
+    <Bug pattern="EQ_DOESNT_OVERRIDE_EQUALS" />
+  </Match>
+
+  <!-- Spring constructor injection (dots-and-boxes-service): same DI
+       false positive as the entries above. -->
+  <Match>
+    <Class name="com.platform.dotsandboxes.kafka.GameRecordProducerService" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.dotsandboxes.service.game.GameServiceImpl" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.dotsandboxes.web.DotsAndBoxesGameController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.dotsandboxes.web.DotsAndBoxesRoomController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- Spring constructor injection (user-service): same DI false
+       positive as the entries above. -->
+  <Match>
+    <Class name="com.platform.userservice.web.InternalUserController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.userservice.web.UserController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- Spring constructor injection (chat-service): same DI false
+       positive as the entries above. -->
+  <Match>
+    <Class name="com.platform.chat.service.ChatServiceImpl" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.chat.web.ChatController" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- Spring constructor injection (security-service): ObjectMapper is a
+       shared, thread-safe singleton (CI-04 reviewed exclusion). -->
+  <Match>
+    <Class name="com.platform.security.service.jwt.JwtAuthEntryPoint" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- Spring constructor injection (data-aggregation-service): same DI
+       false positive as the entries above. -->
+  <Match>
+    <Class name="com.platform.aggregation.config.KafkaStreamsConfig" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+
+  <!-- Spring constructor injection (api-gateway): ObjectMapper is a
+       shared, thread-safe singleton (CI-04 reviewed exclusion). -->
+  <Match>
+    <Class name="com.platform.gateway.config.AuthenticationFilter" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.gateway.config.GatewayErrorHandler" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <!-- Fail-fast startup validation: the constructor rejects a JWT secret
+       shorter than 512 bits before the filter is ever used (CI-04
+       reviewed exclusion; the class has no finalizer). -->
+  <Match>
+    <Class name="com.platform.gateway.config.AuthenticationFilter" />
+    <Bug pattern="CT_CONSTRUCTOR_THROW" />
+  </Match>
+
+  <!-- Jackson @JsonCreator DTOs in the multiplayer front-ends: the nested
+       DTO references are freshly deserialized per message and the DTOs are
+       mutable by design (CI-04 reviewed exclusions). Arrays and collections
+       in the same constructors are defensively copied instead. -->
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.model.HangmanGame" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.model.HangmanGameStats" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.model.HangmanGameUser" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.dto.GameRoomInfoDto" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.dto.RoomUserDto" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.tictactoe.multiplayer.model.TicTacToeGameRoom" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.tictactoe.multiplayer.model.TicTacToeGameUser" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <Match>
+    <Class name="com.platform.dotsandboxes.multiplayer.model.GameUser" />
+    <Bug pattern="EI_EXPOSE_REP2" />
+  </Match>
+  <!-- buildLobby only stores the (possibly null) sender username in the
+       outgoing DTO; it never dereferences it (CI-04 reviewed exclusions). -->
+  <Match>
+    <Class name="com.platform.hangman.multiplayer.service.MultiplayerHangmanServiceImpl" />
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE" />
+  </Match>
+  <Match>
+    <Class name="com.platform.tictactoe.multiplayer.service.MultiplayerTicTacToeServiceImpl" />
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE" />
+  </Match>
+  <Match>
+    <Class name="com.platform.dotsandboxes.multiplayer.service.MultiplayerDotsAndBoxesServiceImpl" />
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE" />
+  </Match>
+
+  <!-- Documented preserved quirk: CharacterNotFoundException calls
+       super.getMessage() instead of super(message) on purpose (see the
+       class javadoc); the call site is unreachable in practice. -->
+  <Match>
+    <Class name="com.platform.hangman.util.CharacterNotFoundException" />
+    <Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT" />
+  </Match>
+</FindBugsFilter>

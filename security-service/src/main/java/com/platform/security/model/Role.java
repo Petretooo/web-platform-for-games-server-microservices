@@ -18,6 +18,9 @@ public class Role {
   /**
    * The name of the role.
    */
+  // Field name matches the type name on purpose: the getter is the JSON
+  // key of the internal credentials wire contract (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.AvoidFieldNameMatchingTypeName")
   private RoleEnum role;
 
   /**

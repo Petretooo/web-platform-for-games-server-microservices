@@ -10,6 +10,7 @@ import org.springframework.web.service.annotation.HttpExchange;
  * (CHAT-02).
  */
 @HttpExchange("/api/v1/hangman/rooms")
+@FunctionalInterface
 public interface HangmanGameServiceClient {
 
   /**

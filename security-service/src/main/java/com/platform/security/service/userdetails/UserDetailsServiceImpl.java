@@ -51,9 +51,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
       // API-03: a 404 means the user does not exist, not an upstream outage.
       if (UserServiceClient.isNotFound(exception)) {
         throw new UsernameNotFoundException(
-            "User Not Found with -> username or email : " + username);
+            "User Not Found with -> username or email : " + username, exception);
       }
-      throw new UserServiceException(exception.getMessage());
+      throw new UserServiceException(exception.getMessage(), exception);
     } catch (RestClientException exception) {
       throw new UserServiceException(exception.getMessage(), exception);
     }

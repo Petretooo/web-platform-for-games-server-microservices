@@ -10,6 +10,7 @@ import org.springframework.web.service.annotation.HttpExchange;
  * username to a user id for chat room membership checks (CHAT-02).
  */
 @HttpExchange
+@FunctionalInterface
 public interface UserServiceClient {
 
   /**

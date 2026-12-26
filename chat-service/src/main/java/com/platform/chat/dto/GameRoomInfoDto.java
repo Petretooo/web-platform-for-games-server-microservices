@@ -19,12 +19,19 @@ public class GameRoomInfoDto {
 
   private RoomUserDto secondUser;
 
+  private static RoomUserDto copySlot(RoomUserDto slot) {
+
+    return slot == null ? null : new RoomUserDto(slot.getUserId());
+  }
+
   public GameRoomInfoDto(
       @JsonProperty("gameRoomId") String gameRoomId,
       @JsonProperty("firstUser") RoomUserDto firstUser,
       @JsonProperty("secondUser") RoomUserDto secondUser) {
     this.gameRoomId = gameRoomId;
-    this.firstUser = firstUser;
-    this.secondUser = secondUser;
+    // Defensive copies: the slots are mutable DTOs, so the caller's instances
+    // must not be able to change this room identity after construction.
+    this.firstUser = copySlot(firstUser);
+    this.secondUser = copySlot(secondUser);
   }
 }

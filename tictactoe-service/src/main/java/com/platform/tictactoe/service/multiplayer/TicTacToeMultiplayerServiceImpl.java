@@ -19,6 +19,8 @@ import com.platform.tictactoe.util.UserServiceException;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
@@ -36,6 +38,8 @@ import org.springframework.web.client.RestClientException;
 @Transactional
 @RequiredArgsConstructor
 public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerService {
+
+  private static final Logger log = LoggerFactory.getLogger(TicTacToeMultiplayerServiceImpl.class);
 
   /**
    * The room service loading the rooms and closing them with the winner.
@@ -72,7 +76,10 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
         // instead of both validating against the same pre-move state.
         persistedRoom = gameRoomService.getRoomForUpdate(room.getGameRoomId());
       } catch (EntityNotFoundException exception) {
-        persistedRoom = null; // unknown room - move rejected below
+        // Unknown room: persistedRoom stays null and the move is rejected below.
+        if (log.isDebugEnabled()) {
+          log.debug("Move rejected: unknown room {}", room.getGameRoomId(), exception);
+        }
       }
     }
 
@@ -201,7 +208,7 @@ public class TicTacToeMultiplayerServiceImpl implements TicTacToeMultiplayerServ
       result.setWinnerId(senderId);
       result.setLoserId(competitorId);
 
-      User winnerUser = null;
+      User winnerUser;
 
       try {
         winnerUser = userServiceClient.findById(senderId);

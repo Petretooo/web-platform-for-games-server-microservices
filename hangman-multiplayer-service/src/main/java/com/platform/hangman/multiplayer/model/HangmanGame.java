@@ -76,9 +76,22 @@ public class HangmanGame {
     this.id = id;
     this.numberTries = numberTries;
     this.currentWord = currentWord;
-    this.hiddenWord = hiddenWord;
-    this.characters = characters;
-    this.users = users;
+    // Defensive copies: the deserialized array and sets must not alias the caller's.
+    this.hiddenWord = copyArray(hiddenWord);
+    this.characters = copySet(characters);
+    this.users = copySet(users);
     this.gameStats = gameStats;
+  }
+
+  // Array copy helper: varargs would change the parameter type (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.UseVarargs")
+  private static char[] copyArray(char[] value) {
+
+    return value == null ? null : value.clone();
+  }
+
+  private static <T> Set<T> copySet(Set<T> value) {
+
+    return value == null ? null : new java.util.HashSet<>(value);
   }
 }

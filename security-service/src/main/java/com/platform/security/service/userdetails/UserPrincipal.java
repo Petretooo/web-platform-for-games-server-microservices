@@ -66,7 +66,8 @@ public class UserPrincipal implements UserDetails {
     this.username = username;
     this.email = email;
     this.password = password;
-    this.authorities = authorities;
+    // Defensive copy: the caller's collection must not mutate this principal.
+    this.authorities = authorities == null ? List.of() : List.copyOf(authorities);
   }
 
   /**
@@ -183,5 +184,10 @@ public class UserPrincipal implements UserDetails {
 
     UserPrincipal userPrinciple = (UserPrincipal) other;
     return Objects.equals(id, userPrinciple.id);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(id);
   }
 }

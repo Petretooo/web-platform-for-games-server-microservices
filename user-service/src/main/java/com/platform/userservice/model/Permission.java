@@ -30,5 +30,9 @@ public class Permission {
   /**
    * The permission name.
    */
-  @Column private String permission;
+  // Field name matches the type name on purpose: the getter is the JSON
+  // key of the internal credentials wire contract (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.AvoidFieldNameMatchingTypeName")
+  @Column
+  private String permission;
 }

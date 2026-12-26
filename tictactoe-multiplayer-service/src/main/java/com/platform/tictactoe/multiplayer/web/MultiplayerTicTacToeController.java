@@ -51,6 +51,9 @@ public class MultiplayerTicTacToeController {
    */
   @MessageMapping("/message/tictactoe/{gameRoomId}")
   @SendTo("/tictactoe/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public TicTacToeResultDto receiveTry(
       @DestinationVariable String gameRoomId,
       @Payload TicTacToeDto message,
@@ -73,6 +76,9 @@ public class MultiplayerTicTacToeController {
    */
   @MessageMapping("/message/tictactoe/lobby/{gameRoomId}")
   @SendTo("/tictactoe/public/lobby/{gameRoomId}")
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   public LobbyDto lobby(
       @DestinationVariable String gameRoomId, @Payload LobbyDto message, MessageHeaders headers) {
 
@@ -83,6 +89,9 @@ public class MultiplayerTicTacToeController {
     return assignedMessage;
   }
 
+  // MessageHeaders is a concrete Spring messaging type with no interface
+  // (CI-04 PMD suppression).
+  @SuppressWarnings("PMD.LooseCoupling")
   private String requirePrincipalUsername(MessageHeaders headers) {
     return HandshakePrincipal.username(headers)
         .orElseThrow(() -> new MessagingException("STOMP message without a verified principal"));

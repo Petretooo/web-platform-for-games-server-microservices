@@ -81,10 +81,15 @@ public class TicTacToeResultDto {
     this.senderId = senderId;
     this.winnerId = winnerId;
     this.loserId = loserId;
-    this.squares = squares;
+    this.squares = copyList(squares);
     this.tryAgain = tryAgain;
     this.isDraw = isDraw;
     this.moveId = moveId;
     this.gameVersion = gameVersion;
+  }
+
+  private static List<String> copyList(List<String> value) {
+
+    return value == null ? null : new java.util.ArrayList<>(value);
   }
 }

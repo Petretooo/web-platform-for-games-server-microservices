@@ -3,6 +3,7 @@ package com.platform.gateway.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.InetSocketAddress;
 import java.time.Clock;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
@@ -53,7 +54,7 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
 
   private final ObjectMapper objectMapper;
 
-  private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
+  private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
   @Autowired
   public RateLimitGlobalFilter(
@@ -111,8 +112,10 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
     if (used > limit) {
       long retryAfterSeconds = Math.max(1L, resetEpochSeconds - clock.millis() / 1000L);
       response.getHeaders().set("Retry-After", String.valueOf(retryAfterSeconds));
-      logger.warn(
-          "Rate limit exceeded for {} on {} ({} per minute)", clientIp(exchange), bucket, limit);
+      if (logger.isWarnEnabled()) {
+        logger.warn(
+            "Rate limit exceeded for {} on {} ({} per minute)", clientIp(exchange), bucket, limit);
+      }
       ProblemDetail problem =
           GatewayProblemDetails.of(
               HttpStatus.TOO_MANY_REQUESTS,

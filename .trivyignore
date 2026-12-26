@@ -1,0 +1,10 @@
+# CI-05: reviewed Trivy exceptions. Each entry needs a reason and a
+# re-check trigger; do not add entries to silence a gate without triage.
+#
+# CVE-2026-142242 (jjwt-impl 0.13.0, JWE decompression memory exhaustion):
+# no fixed release exists as of 2026-12-27 (0.13.0 is the latest jjwt
+# release). The platform only issues and validates HS512-signed JWTs
+# (no JWE), so the vulnerable decompression path is not exercised.
+# Re-check on every jjwt release; remove this entry once a fixed
+# version ships.
+CVE-2026-142242

@@ -207,18 +207,47 @@ class MultiplayerHangmanServiceImplTest {
   }
 
   @Test
-  void testJoinWrapsGameServiceFailuresInAServiceException() {
+  void testJoinFailureBroadcastsThePersistedRoomInsteadOfErroring() {
 
+    GameRoomInfoDto room = roomInfoWithUsers("user-1", "user-2", true, false);
     when(userServiceClient.findByUsername(SENDER_USERNAME))
         .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
     when(hangmanGameServiceClient.joinRoom(ROOM_ID, new PlayerCommand("user-1")))
         .thenThrow(new RestClientException(FAILURE_MESSAGE));
+    when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    assertThatThrownBy(() ->
-            multiplayerHangmanService.assignLobbySlot(
-                ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null)))
-        .isInstanceOf(HangmanServiceException.class)
-        .hasMessage(FAILURE_MESSAGE);
+    LobbyDto assignedMessage =
+        multiplayerHangmanService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null));
+
+    assertThat(assignedMessage.getFirstUserUsername()).isEqualTo(SENDER_USERNAME);
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_READY);
+    assertThat(assignedMessage.getSecondUserUsername()).isEqualTo(OTHER_USERNAME);
+    verify(hangmanGameServiceClient).findRoom(ROOM_ID);
+  }
+
+  @Test
+  void testReadyFailureBroadcastsThePersistedRoomInsteadOfErroring() {
+
+    GameRoomInfoDto room = roomInfoWithUsers("user-1", "user-2", false, false);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
+    org.mockito.Mockito.doThrow(new RestClientException(FAILURE_MESSAGE))
+        .when(hangmanGameServiceClient)
+        .markReady(ROOM_ID, new PlayerCommand("user-1"));
+    when(hangmanGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
+
+    LobbyDto assignedMessage =
+        multiplayerHangmanService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_READY, null, null, null, null));
+
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_JOIN);
+    assertThat(assignedMessage.getSecondUserStatus()).isEqualTo(STATUS_JOIN);
+    verify(hangmanGameServiceClient).findRoom(ROOM_ID);
   }
 
   private static LobbyDto lobbyMessage(

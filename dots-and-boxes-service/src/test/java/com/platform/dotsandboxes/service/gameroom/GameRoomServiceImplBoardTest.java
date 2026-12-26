@@ -282,8 +282,6 @@ class GameRoomServiceImplBoardTest {
     roomPlayerDto.setGameRoomId(ROOM_ID);
     roomPlayerDto.setUserId(FIRST_USER_ID);
 
-    GameRoom room = new GameRoom();
-    when(gameRoomRepository.findByGameRoomId(ROOM_ID)).thenReturn(room);
     when(userServiceClient.findById(FIRST_USER_ID))
         .thenThrow(new RestClientException(USER_SERVICE_ERROR_MESSAGE));
 

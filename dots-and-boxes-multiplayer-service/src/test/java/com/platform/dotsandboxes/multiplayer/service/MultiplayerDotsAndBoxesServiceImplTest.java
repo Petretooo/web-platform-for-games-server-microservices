@@ -207,18 +207,47 @@ class MultiplayerDotsAndBoxesServiceImplTest {
   }
 
   @Test
-  void testJoinWrapsGameServiceFailuresInAServiceException() {
+  void testJoinFailureBroadcastsThePersistedRoomInsteadOfErroring() {
 
+    GameRoom room = roomWithUsers("user-1", "user-2", true, false);
     when(userServiceClient.findByUsername(SENDER_USERNAME))
         .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
     when(dotsAndBoxesGameServiceClient.joinRoom(ROOM_ID, new PlayerCommand("user-1")))
         .thenThrow(new RestClientException(FAILURE_MESSAGE));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
 
-    assertThatThrownBy(() ->
-            multiplayerDotsAndBoxesService.assignLobbySlot(
-                ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null)))
-        .isInstanceOf(DotsAndBoxesServiceException.class)
-        .hasMessage(FAILURE_MESSAGE);
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_JOIN, null, null, null, null));
+
+    assertThat(assignedMessage.getFirstUserUsername()).isEqualTo(SENDER_USERNAME);
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_READY);
+    assertThat(assignedMessage.getSecondUserUsername()).isEqualTo(OTHER_USERNAME);
+    verify(dotsAndBoxesGameServiceClient).findRoom(ROOM_ID);
+  }
+
+  @Test
+  void testReadyFailureBroadcastsThePersistedRoomInsteadOfErroring() {
+
+    GameRoom room = roomWithUsers("user-1", "user-2", false, false);
+    when(userServiceClient.findByUsername(SENDER_USERNAME))
+        .thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-1")).thenReturn(new User("user-1", SENDER_USERNAME));
+    when(userServiceClient.findById("user-2")).thenReturn(new User("user-2", OTHER_USERNAME));
+    org.mockito.Mockito.doThrow(new RestClientException(FAILURE_MESSAGE))
+        .when(dotsAndBoxesGameServiceClient)
+        .markReady(ROOM_ID, new PlayerCommand("user-1"));
+    when(dotsAndBoxesGameServiceClient.findRoom(ROOM_ID)).thenReturn(room);
+
+    LobbyDto assignedMessage =
+        multiplayerDotsAndBoxesService.assignLobbySlot(
+            ROOM_ID, lobbyMessage(SENDER_USERNAME, STATUS_READY, null, null, null, null));
+
+    assertThat(assignedMessage.getFirstUserStatus()).isEqualTo(STATUS_JOIN);
+    assertThat(assignedMessage.getSecondUserStatus()).isEqualTo(STATUS_JOIN);
+    verify(dotsAndBoxesGameServiceClient).findRoom(ROOM_ID);
   }
 
   private static LobbyDto lobbyMessage(

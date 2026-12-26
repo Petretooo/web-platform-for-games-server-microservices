@@ -81,7 +81,9 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
             senderUsername,
             status);
       } catch (RestClientException exception) {
-        throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
+        // RT-04: a lost join race (full room, concurrent seat) must still
+        // converge - broadcast the persisted room instead of erroring.
+        return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
       }
     }
 
@@ -89,7 +91,9 @@ public class MultiplayerDotsAndBoxesServiceImpl implements MultiplayerDotsAndBox
       try {
         dotsAndBoxesGameServiceClient.markReady(gameRoomId, new PlayerCommand(userId));
       } catch (RestClientException exception) {
-        throw new DotsAndBoxesServiceException(exception.getMessage(), exception);
+        // RT-04: a rejected readiness (terminal room, concurrent change)
+        // still converges on the persisted room state.
+        return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
       }
       return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
     }

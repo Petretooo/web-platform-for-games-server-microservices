@@ -87,6 +87,52 @@ public interface DotsAndBoxesGameRoomRepository extends Neo4jRepository<GameRoom
   Optional<GameRoom> closeRoomIfActive(@Param("roomId") String roomId);
 
   /**
+   * Seats one player in the first free slot (RT-04) as a version compare-and-swap: the single
+   * conditional write that serializes simultaneous joins. The claim succeeds only when the room
+   * is still active and non-terminal, the player is not already seated, a slot is free, and the
+   * room version still equals the caller's read - a concurrent join that already bumped the
+   * version makes this claim match nothing, so the caller re-reads and retries against the new
+   * state instead of overwriting the other player's slot. On success the slot, its readiness
+   * flag, the turn (first player starts once the room is full) and the lifecycle state
+   * (CREATED/READY demote to WAITING) are set and the version is bumped in the same statement.
+   * Legacy rooms without a version property count as version 0.
+   *
+   * @param gameRoomId the id of the room to join
+   * @param expectedVersion the room version the caller validated against
+   * @param userId the id of the player joining
+   * @return the seated room, empty when the claim lost, the room is full, or the player is
+   *     already seated
+   */
+  @Query(
+      "MATCH (room:GameRoom {gameRoomId: $gameRoomId}) "
+          + "WHERE coalesce(room.version, 0) = $expectedVersion AND room.active = true "
+          + "AND coalesce(room.roomState, 'CREATED') NOT IN ['FINISHED', 'ABANDONED', 'EXPIRED'] "
+          + "AND NOT (toLower(coalesce(room.firstUser, '')) = toLower($userId) "
+          + "OR toLower(coalesce(room.secondUser, '')) = toLower($userId)) "
+          + "AND (room.firstUser IS NULL OR room.secondUser IS NULL) "
+          + "SET room.firstUser = CASE WHEN room.firstUser IS NULL THEN $userId "
+          + "ELSE room.firstUser END, "
+          + "room.secondUser = CASE WHEN room.firstUser IS NULL THEN room.secondUser "
+          + "WHEN room.secondUser IS NULL THEN $userId ELSE room.secondUser END, "
+          + "room.firstUserReady = CASE WHEN room.firstUser IS NULL THEN false "
+          + "ELSE coalesce(room.firstUserReady, false) END, "
+          + "room.secondUserReady = CASE WHEN room.firstUser IS NULL "
+          + "THEN coalesce(room.secondUserReady, false) "
+          + "WHEN room.secondUser IS NULL THEN false "
+          + "ELSE coalesce(room.secondUserReady, false) END, "
+          + "room.currentTurnUserId = CASE WHEN room.firstUser IS NULL "
+          + "THEN room.currentTurnUserId WHEN room.secondUser IS NULL THEN room.firstUser "
+          + "ELSE room.currentTurnUserId END, "
+          + "room.roomState = CASE WHEN coalesce(room.roomState, 'CREATED') IN ['CREATED', 'READY'] "
+          + "THEN 'WAITING' ELSE room.roomState END, "
+          + "room.version = coalesce(room.version, 0) + 1 "
+          + "RETURN room")
+  Optional<GameRoom> joinRoomClaim(
+      @Param("gameRoomId") String gameRoomId,
+      @Param("expectedVersion") long expectedVersion,
+      @Param("userId") String userId);
+
+  /**
    * Persists one player's readiness (GAME-13) as a version compare-and-swap: the flag is set
    * only when the room is still active and the version still matches the caller's read, so a
    * concurrent move or close cannot be overwritten by a stale readiness write.

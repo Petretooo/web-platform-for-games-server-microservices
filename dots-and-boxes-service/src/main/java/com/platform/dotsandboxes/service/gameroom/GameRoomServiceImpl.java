@@ -172,8 +172,6 @@ public class GameRoomServiceImpl implements GameRoomService {
   @Override
   public void joinRoom(DotsAndBoxesPlayerDto roomPlayerDto) {
 
-    GameRoom gameRoom = getRoom(roomPlayerDto.getGameRoomId());
-
     User user = fetchUser(roomPlayerDto.getUserId());
 
     if (user == null) {
@@ -183,53 +181,65 @@ public class GameRoomServiceImpl implements GameRoomService {
     // SEC-01: the body userId must belong to the verified principal.
     AuthenticatedUser.requireUsernameEquals(user.getUsername());
 
-    boolean alreadyMember =
-        isPlayer(gameRoom.getFirstUser(), user.getUserId())
-            || isPlayer(gameRoom.getSecondUser(), user.getUserId());
-    if (alreadyMember) {
+    // RT-04: seating is a version compare-and-swap claim, not a check-then-act
+    // write - two simultaneous joins cannot both see a free slot and overfill
+    // the room. A lost claim re-reads the room and retries against the new
+    // state; a full room, a terminal room, or an already-seated player is a
+    // no-op, so a third player never changes the slots.
+    for (int attempt = 0; attempt < 3; attempt++) {
+
+      GameRoom gameRoom =
+          this.gameRoomRepository
+              .findById(roomPlayerDto.getGameRoomId())
+              .orElseThrow(() ->
+                  new EntityNotFoundException(
+                      GAME_ROOM_NOT_FOUND_MESSAGE + roomPlayerDto.getGameRoomId()));
+
+      boolean alreadyMember =
+          isPlayer(gameRoom.getFirstUser(), user.getUserId())
+              || isPlayer(gameRoom.getSecondUser(), user.getUserId());
+      if (alreadyMember) {
+        return;
+      }
+
+      if (RoomStateMachine.isTerminal(RoomStateMachine.stateOrCreated(gameRoom.getRoomState()))) {
+        return;
+      }
+
+      // GAME-04: capacity first - a full room records no Player association.
+      if (gameRoom.getFirstUser() != null && gameRoom.getSecondUser() != null) {
+        return;
+      }
+
+      if (this.gameRoomRepository
+          .joinRoomClaim(roomPlayerDto.getGameRoomId(), gameRoom.getVersion(), user.getUserId())
+          .isEmpty()) {
+        continue;
+      }
+
+      // The claim won: re-read the room so the Player association is recorded
+      // against the seated state, not the stale read.
+      GameRoom seated =
+          this.gameRoomRepository
+              .findById(roomPlayerDto.getGameRoomId())
+              .orElseThrow(() ->
+                  new EntityNotFoundException(
+                      GAME_ROOM_NOT_FOUND_MESSAGE + roomPlayerDto.getGameRoomId()));
+      Game game = seated.getGame();
+      if (game != null) {
+        if (game.getPlayers() == null) {
+          game.setPlayers(new HashSet<>());
+        }
+        boolean alreadyAssociated =
+            game.getPlayers().stream()
+                .anyMatch(player -> player.getUserId().equalsIgnoreCase(user.getUserId()));
+        if (!alreadyAssociated) {
+          game.getPlayers().add(new Player(user.getUserId()));
+          this.gameRepository.save(game);
+        }
+      }
       return;
     }
-
-    // GAME-04: capacity first - a full room records no Player association.
-    boolean firstSlotFree = gameRoom.getFirstUser() == null;
-    boolean secondSlotFree = gameRoom.getSecondUser() == null;
-    if (!firstSlotFree && !secondSlotFree) {
-      return;
-    }
-
-    Game game = gameRoom.getGame();
-
-    Player player = new Player(user.getUserId());
-
-    if (game.getPlayers() == null) {
-      game.setPlayers(new HashSet<>());
-    }
-
-    game.getPlayers().add(player);
-
-    this.gameRepository.save(game);
-
-    if (firstSlotFree) {
-      gameRoom.setFirstUser(user.getUserId());
-      gameRoom.setFirstUserReady(false);
-    } else {
-      gameRoom.setSecondUser(user.getUserId());
-      gameRoom.setSecondUserReady(false);
-
-      // P1 fix: the first player starts once the room is full.
-      gameRoom.setCurrentTurnUserId(gameRoom.getFirstUser());
-    }
-
-    // GAME-13: a newly seated player moves CREATED -> WAITING (or demotes a
-    // READY room back to WAITING until both players are ready again).
-    RoomState current = RoomStateMachine.stateOrCreated(gameRoom.getRoomState());
-    if (current == RoomState.CREATED || current == RoomState.READY) {
-      gameRoom.setRoomState(RoomStateMachine.transition(current, RoomState.WAITING));
-    }
-    gameRoom.setActive(RoomStateMachine.isActive(gameRoom.getRoomState()));
-
-    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
-    this.gameRoomRepository.save(gameRoom);
   }
 
   /**

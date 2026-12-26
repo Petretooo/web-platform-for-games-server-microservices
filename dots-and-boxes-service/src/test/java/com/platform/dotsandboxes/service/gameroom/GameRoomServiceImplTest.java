@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -176,7 +177,14 @@ public class GameRoomServiceImplTest {
     gameRoom.setGameRoomId(gameRoomId);
     gameRoom.setFirstUser(null);
     gameRoom.setSecondUser(null);
-    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+    // The claim is the write: it seats the player and bumps the version.
+    when(gameRoomRepository.joinRoomClaim(gameRoomId, 0L, FIRST_USER_ID))
+        .thenAnswer(invocation -> {
+          gameRoom.setFirstUser(FIRST_USER_ID);
+          gameRoom.setVersion(1L);
+          return Optional.of(gameRoom);
+        });
 
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
@@ -190,15 +198,15 @@ public class GameRoomServiceImplTest {
     authenticateAs(FIRST_USER);
     service.joinRoom(roomPlayerDto);
 
-    verify(gameRoomRepository).findByGameRoomId(gameRoomId);
+    verify(gameRoomRepository).joinRoomClaim(gameRoomId, 0L, FIRST_USER_ID);
     verify(userServiceClient).findById(FIRST_USER_ID);
 
     assertEquals(FIRST_USER_ID, gameRoom.getFirstUser());
     assertNull(gameRoom.getSecondUser());
     assertEquals(Set.of(FIRST_USER_ID), playerIds(game));
     verify(gameRepository).save(game);
-    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
-    verify(gameRoomRepository).save(gameRoom);
+    // The claim persists the slot; no separate room save is needed.
+    verify(gameRoomRepository, never()).save(any(GameRoom.class));
   }
 
   @Test
@@ -217,7 +225,14 @@ public class GameRoomServiceImplTest {
     gameRoom.setGameRoomId(gameRoomId);
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(null);
-    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
+    when(gameRoomRepository.joinRoomClaim(gameRoomId, 0L, SECOND_USER_ID))
+        .thenAnswer(invocation -> {
+          gameRoom.setSecondUser(SECOND_USER_ID);
+          gameRoom.setCurrentTurnUserId(FIRST_USER_ID);
+          gameRoom.setVersion(1L);
+          return Optional.of(gameRoom);
+        });
 
     User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
     secondUser.setUserId(SECOND_USER_ID);
@@ -236,8 +251,61 @@ public class GameRoomServiceImplTest {
     assertEquals(FIRST_USER_ID, gameRoom.getCurrentTurnUserId());
     assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
     verify(gameRepository).save(game);
-    // Neo4j has no dirty checking: the slot assignment is persisted explicitly.
-    verify(gameRoomRepository).save(gameRoom);
+    verify(gameRoomRepository, never()).save(any(GameRoom.class));
+  }
+
+  @Test
+  public void shouldRetryJoinAfterLosingTheClaimToASimultaneousJoin() {
+
+    String gameRoomId = "room1";
+
+    Game game = new Game();
+    game.setId(GAME_ID);
+    Set<Player> players = new HashSet<>();
+    players.add(new Player(FIRST_USER_ID));
+    game.setPlayers(players);
+
+    GameRoom emptyRoom = new GameRoom();
+    emptyRoom.setGame(game);
+    emptyRoom.setGameRoomId(gameRoomId);
+    emptyRoom.setFirstUser(null);
+    emptyRoom.setSecondUser(null);
+
+    GameRoom seatedRoom = new GameRoom();
+    seatedRoom.setGame(game);
+    seatedRoom.setGameRoomId(gameRoomId);
+    seatedRoom.setFirstUser(FIRST_USER_ID);
+    seatedRoom.setVersion(1L);
+
+    when(gameRoomRepository.findById(gameRoomId))
+        .thenReturn(Optional.of(emptyRoom), Optional.of(seatedRoom), Optional.of(seatedRoom));
+    // The first claim loses to a simultaneous join; the retry seats the
+    // second player against the bumped version.
+    when(gameRoomRepository.joinRoomClaim(gameRoomId, 0L, SECOND_USER_ID))
+        .thenReturn(Optional.empty());
+    when(gameRoomRepository.joinRoomClaim(gameRoomId, 1L, SECOND_USER_ID))
+        .thenAnswer(invocation -> {
+          seatedRoom.setSecondUser(SECOND_USER_ID);
+          seatedRoom.setCurrentTurnUserId(FIRST_USER_ID);
+          seatedRoom.setVersion(2L);
+          return Optional.of(seatedRoom);
+        });
+
+    User secondUser = new User(SECOND_USER, SECOND_USER_EMAIL, SECOND_USER_PASSWORD);
+    secondUser.setUserId(SECOND_USER_ID);
+    when(userServiceClient.findById(SECOND_USER_ID)).thenReturn(secondUser);
+
+    DotsAndBoxesPlayerDto roomPlayerDto = new DotsAndBoxesPlayerDto();
+    roomPlayerDto.setGameRoomId(gameRoomId);
+    roomPlayerDto.setUserId(SECOND_USER_ID);
+
+    authenticateAs(SECOND_USER);
+    service.joinRoom(roomPlayerDto);
+
+    assertEquals(SECOND_USER_ID, seatedRoom.getSecondUser());
+    assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
+    verify(gameRoomRepository).joinRoomClaim(gameRoomId, 0L, SECOND_USER_ID);
+    verify(gameRoomRepository).joinRoomClaim(gameRoomId, 1L, SECOND_USER_ID);
   }
 
   @Test
@@ -256,7 +324,7 @@ public class GameRoomServiceImplTest {
     gameRoom.setGameRoomId(gameRoomId);
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(null);
-    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 
     User firstUser = new User(FIRST_USER, FIRST_USER_EMAIL, FIRST_USER_PASSWORD);
     firstUser.setUserId(FIRST_USER_ID);
@@ -273,7 +341,8 @@ public class GameRoomServiceImplTest {
     assertNull(gameRoom.getSecondUser());
     assertEquals(Set.of(FIRST_USER_ID), playerIds(game));
     verify(gameRepository, never()).save(any(Game.class));
-    // A re-join of an existing member changes nothing, so nothing is persisted.
+    // A re-join of an existing member changes nothing, so no claim is made.
+    verify(gameRoomRepository, never()).joinRoomClaim(anyString(), anyLong(), anyString());
     verify(gameRoomRepository, never()).save(any(GameRoom.class));
   }
 
@@ -294,7 +363,7 @@ public class GameRoomServiceImplTest {
     gameRoom.setGameRoomId(gameRoomId);
     gameRoom.setFirstUser(FIRST_USER_ID);
     gameRoom.setSecondUser(SECOND_USER_ID);
-    when(gameRoomRepository.findByGameRoomId(gameRoomId)).thenReturn(gameRoom);
+    when(gameRoomRepository.findById(gameRoomId)).thenReturn(Optional.of(gameRoom));
 
     User thirdUser = new User("thirdUser", "third@example.com", "password");
     thirdUser.setUserId("third-user-id");
@@ -309,6 +378,8 @@ public class GameRoomServiceImplTest {
 
     assertEquals(Set.of(FIRST_USER_ID, SECOND_USER_ID), playerIds(game));
     verify(gameRepository, never()).save(any(Game.class));
+    // A third player never changes the slots: no claim is attempted.
+    verify(gameRoomRepository, never()).joinRoomClaim(anyString(), anyLong(), anyString());
     verify(gameRoomRepository, never()).save(any(GameRoom.class));
   }
 

@@ -82,7 +82,9 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
             senderUsername,
             status);
       } catch (RestClientException exception) {
-        throw new HangmanServiceException(exception.getMessage(), exception);
+        // RT-04: a lost join race (full room, concurrent seat) must still
+        // converge - broadcast the persisted room instead of erroring.
+        return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
       }
     }
 
@@ -90,7 +92,9 @@ public class MultiplayerHangmanServiceImpl implements MultiplayerHangmanService 
       try {
         hangmanGameServiceClient.markReady(gameRoomId, new PlayerCommand(userId));
       } catch (RestClientException exception) {
-        throw new HangmanServiceException(exception.getMessage(), exception);
+        // RT-04: a rejected readiness (terminal room, concurrent change)
+        // still converges on the persisted room state.
+        return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
       }
       return buildLobby(fetchRoom(gameRoomId), senderUsername, status);
     }

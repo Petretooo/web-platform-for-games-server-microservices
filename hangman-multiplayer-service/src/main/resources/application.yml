@@ -1,4 +1,6 @@
 spring:
+  profiles:
+    default: local
   application:
     # P0: was copy-pasted as "tictactoe-multiplayer-service" on the hangman relay.
     name: hangman-multiplayer-service
@@ -14,7 +16,7 @@ platform:
     # SEC-10: explicit browser origins allowed to call this service
     # (comma-separated). Local default is the Vite dev origin; production
     # sets PLATFORM_ALLOWED_ORIGINS and has no default (fail closed).
-    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
     # P1: shared platform JWT secret - WebSocket handshake auth must verify the
     # same tokens api-gateway / security-service issue.
     jwtSecret: ${JWT_SECRET}
@@ -23,6 +25,6 @@ platform:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_SERVICE_URL}
     fetch-registry: true
     register-with-eureka: true

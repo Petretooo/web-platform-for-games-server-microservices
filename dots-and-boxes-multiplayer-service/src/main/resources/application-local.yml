@@ -1,0 +1,11 @@
+# INF-01: local profile - the ONLY profile with localhost defaults.
+# Activated by default (spring.profiles.default: local) for host runs
+# against `docker compose up -d` infrastructure. Never use in compose/prod.
+platform:
+  app:
+    env: local
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}

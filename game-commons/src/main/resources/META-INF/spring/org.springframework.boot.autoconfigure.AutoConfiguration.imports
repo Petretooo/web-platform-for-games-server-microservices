@@ -1,3 +1,4 @@
+com.platform.common.config.PlatformAppPropertiesAutoConfiguration
 com.platform.common.security.JwtHandshakeAutoConfiguration
 com.platform.common.security.JwtAuthAutoConfiguration
 com.platform.common.security.SecretStartupAutoConfiguration

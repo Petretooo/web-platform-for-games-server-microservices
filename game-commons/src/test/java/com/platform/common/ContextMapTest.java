@@ -126,7 +126,27 @@ class ContextMapTest {
         assertThat(module.get("store").isNull()).as("%s must hold no store", id).isTrue();
         continue;
       }
-      String content = Files.readString(applicationYml);
+      // INF-01: deployment endpoints live in profile files (application-local.yml,
+      // application-compose.yml, application-prod.yml), not the base file, so the
+      // store check scans every profile file of the module.
+      Path resources = applicationYml.getParent();
+      String content =
+          java.util.stream.Stream.of(
+                  "application.yml",
+                  "application-local.yml",
+                  "application-compose.yml",
+                  "application-test.yml",
+                  "application-prod.yml")
+              .map(resources::resolve)
+              .filter(Files::exists)
+              .map(path -> {
+                try {
+                  return Files.readString(path);
+                } catch (Exception e) {
+                  throw new RuntimeException(e);
+                }
+              })
+              .collect(java.util.stream.Collectors.joining("\n"));
       JsonNode store = module.get("store");
       if (store.isNull()) {
         assertThat(content)

@@ -1,0 +1,8 @@
+# INF-01: test profile - hermetic tests: no Eureka registry, no
+# deployment endpoints. Activate with --spring.profiles.active=test.
+platform:
+  app:
+    env: test
+eureka:
+  client:
+    enabled: false

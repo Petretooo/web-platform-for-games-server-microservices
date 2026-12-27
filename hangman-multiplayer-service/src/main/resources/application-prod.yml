@@ -1,6 +1,13 @@
-# Production profile (SEC-10): no default origin - PLATFORM_ALLOWED_ORIGINS
-# must be set explicitly or startup fails. HTTPS/WSS termination is the
-# reverse proxy's job (INF-04); the gateway adds HSTS once TLS is on.
+# INF-01: production profile - no localhost defaults and no deployment
+# defaults: every endpoint below is a required environment variable, so a
+# missing value fails startup with an unresolved-placeholder error.
+# platform.app.env=production also enables the fail-closed secret guard
+# (game-commons SecretStartupValidator).
 platform:
   app:
+    env: production
     allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL}

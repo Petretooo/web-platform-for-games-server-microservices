@@ -64,7 +64,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   public WebSocketConfig(
       JwtTokenValidator tokenValidator,
       ObjectProvider<RoomMembershipChecker> membershipCheckerProvider,
-      @Value("${platform.app.allowed-origins:http://localhost:3000}") String[] allowedOrigins) {
+      @Value("${platform.app.allowed-origins}") String[] allowedOrigins) {
     this.tokenValidator = tokenValidator;
     // Defensive copy: the injected array must not be mutable by the caller.
     this.allowedOrigins = allowedOrigins == null ? new String[0] : allowedOrigins.clone();

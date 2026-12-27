@@ -1,0 +1,12 @@
+# INF-01: production profile - no localhost defaults and no deployment
+# defaults: every endpoint below is a required environment variable, so a
+# missing value fails startup with an unresolved-placeholder error.
+# platform.app.env=production also enables the fail-closed secret guard
+# (game-commons SecretStartupValidator).
+platform:
+  app:
+    env: production
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL}

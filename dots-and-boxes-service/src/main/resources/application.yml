@@ -1,8 +1,10 @@
 spring:
+  profiles:
+    default: local
   kafka:
     # P0 config fix: "bootstrap-server" (singular) is not a real Boot property and
     # was silently ignored; the correct key is "bootstrap-servers".
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: com.platform.dotsandboxes.util.GameRecordDeserializer
@@ -17,7 +19,7 @@ spring:
   # The board graph lives in Neo4j (docker compose service "neo4j"); the
   # credentials default to the compose NEO4J_AUTH values (neo4j/rootpass).
   neo4j:
-    uri: ${NEO4J_URI:bolt://localhost:7687}
+    uri: ${NEO4J_URI}
     authentication:
       username: ${NEO4J_USERNAME:neo4j}
       password: ${NEO4J_PASSWORD}
@@ -34,7 +36,7 @@ server:
 eureka:
     client:
         service-url:
-            defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+            defaultZone: ${EUREKA_SERVICE_URL}
         fetch-registry: true
         register-with-eureka: true
         enabled: true

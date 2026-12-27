@@ -3,10 +3,10 @@ server:
 
 eureka:
     instance:
-        hostname: localhost
+        hostname: ${APPLICATION_DOMAIN}
     client:
         service-url:
-            defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+            defaultZone: ${EUREKA_SERVICE_URL}
         fetch-registry: true
         register-with-eureka: true
 
@@ -16,6 +16,8 @@ logging:
     org.springframework.web: DEBUG
 
 spring:
+  profiles:
+    default: local
   application:
     name: api-gateway
   cloud:
@@ -46,7 +48,7 @@ platform:
     # SEC-10: explicit browser origins allowed to call this service
     # (comma-separated). Local default is the Vite dev origin; production
     # sets PLATFORM_ALLOWED_ORIGINS and has no default (fail closed).
-    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
     # Signing secret shared with security-service (it issues the tokens this gateway validates).
     # Override with the JWT_SECRET environment variable in any real deployment.
     jwtSecret: ${JWT_SECRET}

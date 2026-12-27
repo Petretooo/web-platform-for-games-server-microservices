@@ -1,9 +1,11 @@
 spring:
+  profiles:
+    default: local
   application:
     name: chat-service
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/webplatformchat}
+      uri: ${MONGODB_URI}
       auto-index-creation: true
 
 server:
@@ -16,7 +18,7 @@ platform:
     # SEC-10: explicit browser origins allowed to call this service
     # (comma-separated). Local default is the Vite dev origin; production
     # sets PLATFORM_ALLOWED_ORIGINS and has no default (fail closed).
-    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
     # Shared platform JWT secret: the WebSocket handshake auth verifies the
     # same tokens api-gateway / security-service issue.
     jwtSecret: ${JWT_SECRET}
@@ -24,6 +26,6 @@ platform:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_SERVICE_URL}
     fetch-registry: true
     register-with-eureka: true

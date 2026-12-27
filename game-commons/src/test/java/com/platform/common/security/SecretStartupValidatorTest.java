@@ -62,6 +62,55 @@ class SecretStartupValidatorTest {
   }
 
   @Test
+  void productionWithBlankJwtSecretFailsStartup() {
+    when(environment.getProperty("platform.app.env", "local")).thenReturn("production");
+    when(environment.getProperty("platform.app.jwtSecret")).thenReturn("");
+
+    assertThrows(
+        IllegalStateException.class, () -> new SecretStartupValidator(environment).validate());
+  }
+
+  @Test
+  void productionWithLocalhostAllowedOriginFailsStartup() {
+    when(environment.getProperty("platform.app.env", "local")).thenReturn("production");
+    when(environment.getProperty("platform.app.jwtSecret")).thenReturn("real-secret");
+    when(environment.getProperty("platform.app.allowed-origins"))
+        .thenReturn("http://localhost:3000");
+
+    assertThrows(
+        IllegalStateException.class, () -> new SecretStartupValidator(environment).validate());
+  }
+
+  @Test
+  void productionWithLocalhostEurekaFailsStartup() {
+    when(environment.getProperty("platform.app.env", "local")).thenReturn("production");
+    when(environment.getProperty("platform.app.jwtSecret")).thenReturn("real-secret");
+    when(environment.getProperty("eureka.client.service-url.defaultZone"))
+        .thenReturn("http://localhost:8761/eureka");
+
+    assertThrows(
+        IllegalStateException.class, () -> new SecretStartupValidator(environment).validate());
+  }
+
+  @Test
+  void productionWithRealEndpointsPasses() {
+    when(environment.getProperty("platform.app.env", "local")).thenReturn("production");
+    when(environment.getProperty("platform.app.jwtSecret")).thenReturn("real-secret");
+    when(environment.getProperty("platform.app.allowed-origins"))
+        .thenReturn("https://games.example.com");
+    when(environment.getProperty("eureka.client.service-url.defaultZone"))
+        .thenReturn("http://eureka-server:8761/eureka");
+    when(environment.getProperty("spring.kafka.bootstrap-servers")).thenReturn("kafka:9092");
+    when(environment.getProperty("spring.datasource.url"))
+        .thenReturn("jdbc:mysql://mysql:3306/app");
+    when(environment.getProperty("spring.data.mongodb.uri"))
+        .thenReturn("mongodb://mongo:27017/webplatformchat");
+    when(environment.getProperty("spring.neo4j.uri")).thenReturn("bolt://neo4j:7687");
+
+    assertDoesNotThrow(() -> new SecretStartupValidator(environment).validate());
+  }
+
+  @Test
   void localWithDevSecretsPasses() {
     when(environment.getProperty("platform.app.env", "local")).thenReturn("local");
     when(environment.getProperty("platform.app.jwtSecret"))

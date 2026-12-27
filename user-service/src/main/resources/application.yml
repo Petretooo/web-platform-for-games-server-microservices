@@ -1,4 +1,6 @@
 spring:
+  profiles:
+    default: local
   eureka:
     instance:
       hostname: ${APPLICATION_DOMAIN}
@@ -20,7 +22,7 @@ spring:
     # least-privilege user (created by mysql/init/01-per-service-users.sh).
     password: ${USER_SERVICE_DB_PASSWORD}
     username: ${USER_SERVICE_DB_USERNAME:user_service_app}
-    url: ${USER_SERVICE_DB_URL:jdbc:mysql://localhost:3306/social_gaming_platform_user_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+    url: ${USER_SERVICE_DB_URL}
 
 server:
   port: '8081'
@@ -28,7 +30,7 @@ server:
 eureka:
     client:
         service-url:
-              defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+              defaultZone: ${EUREKA_SERVICE_URL}
         fetch-registry: true
         register-with-eureka: true
 

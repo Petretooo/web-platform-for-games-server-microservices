@@ -1,0 +1,15 @@
+# INF-01: compose profile - services run inside the compose network,
+# so endpoints use compose service names, never localhost. Browser
+# origins are deployment-specific: PLATFORM_ALLOWED_ORIGINS is required.
+platform:
+  app:
+    env: compose
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL:http://eureka-server:8761/eureka}
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://mongo:27017/webplatformchat}

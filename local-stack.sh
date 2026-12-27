@@ -57,6 +57,13 @@ export TICTACTOE_DB_PASSWORD="${TICTACTOE_DB_PASSWORD:-dev-tictactoe-password}"
 export STATS_DB_PASSWORD="${STATS_DB_PASSWORD:-dev-stats-password}"
 export NEO4J_PASSWORD="${NEO4J_PASSWORD:-rootpass}"
 
+# INF-01: host runs use the local profile (localhost defaults for Eureka,
+# Kafka, JDBC, MongoDB and Neo4j). The base application.yml also defaults
+# to it, but set it explicitly so a caller-supplied SPRING_PROFILES_ACTIVE
+# cannot silently switch a local run to compose/prod endpoints.
+export SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-local}"
+export APP_ENV="${APP_ENV:-local}"
+
 # module:port pairs, in start order (eureka first, gateway last)
 SERVICES=(
 	"eureka-server:8761"

@@ -1,8 +1,10 @@
 spring:
+  profiles:
+    default: local
   kafka:
     # P0 config fix: "bootstrap-server" (singular) is not a real Boot property and
     # was silently ignored; the correct key is "bootstrap-servers".
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: com.platform.tictactoe.util.GameRecordDeserializer
@@ -31,7 +33,7 @@ spring:
     # DB-01: own-schema least-privilege user (see mysql/init/01-per-service-users.sh).
     password: ${TICTACTOE_DB_PASSWORD}
     username: ${TICTACTOE_DB_USERNAME:tictactoe_app}
-    url: ${TICTACTOE_DB_URL:jdbc:mysql://localhost:3306/social_gaming_platform_tictactoe_service?useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+    url: ${TICTACTOE_DB_URL}
 
 server:
   port: '8083'
@@ -39,7 +41,7 @@ server:
 eureka:
     client:
         service-url:
-            defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka}
+            defaultZone: ${EUREKA_SERVICE_URL}
         fetch-registry: true
         register-with-eureka: true
         enabled: true

@@ -200,6 +200,23 @@
     <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE" />
   </Match>
 
+  <!-- @ConfigurationProperties bean (INF-01): Spring's Binder populates
+       nested Client/RateLimit instances by mutating the object returned
+       from getClient()/getRateLimit(), so returning a defensive copy
+       would silently discard bound values. The bean is Spring-managed
+       and never handed to untrusted callers; list properties are
+       defensively copied instead. -->
+  <Match>
+    <Class name="com.platform.common.config.PlatformAppProperties" />
+    <Method name="getClient" />
+    <Bug pattern="EI_EXPOSE_REP" />
+  </Match>
+  <Match>
+    <Class name="com.platform.common.config.PlatformAppProperties" />
+    <Method name="getRateLimit" />
+    <Bug pattern="EI_EXPOSE_REP" />
+  </Match>
+
   <!-- Documented preserved quirk: CharacterNotFoundException calls
        super.getMessage() instead of super(message) on purpose (see the
        class javadoc); the call site is unreachable in practice. -->

@@ -1,15 +1,26 @@
-# Production profile (EVT-03): the prod profile of docs/kafka-topics.json.
-# Topics are provisioned explicitly by KafkaTopicConfig (admin auto-registration stays
-# enabled); implicit topic creation is disabled so a missing topic fails loudly instead
-# of being created with broker defaults.
+# INF-01: production profile - no localhost defaults and no deployment
+# defaults: every endpoint below is a required environment variable, so a
+# missing value fails startup with an unresolved-placeholder error.
+# platform.app.env=production also enables the fail-closed secret guard
+# (game-commons SecretStartupValidator).
+platform:
+  app:
+    env: production
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL}
 spring:
   kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
       properties:
         auto.create.topics.enable: false
     streams:
       properties:
         default.replication.factor: 3
+  datasource:
+    url: ${STATS_DB_URL}
 
 kafka:
   topics:

@@ -1,9 +1,11 @@
 spring:
+  profiles:
+    default: local
   eureka:
     instance:
       hostname: ${APPLICATION_DOMAIN}
   kafka:
-   bootstrap-server: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+   bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
   application:
     name: security-service
   # DB-01: no datasource/JPA here (MIG-01 removed the starters). This
@@ -17,7 +19,7 @@ server:
 eureka:
     client:
         service-url:
-            defaultZone: ${vcap.services.eureka-service.credentials.uri:http://127.0.0.1:8761}/eureka/
+            defaultZone: ${EUREKA_SERVICE_URL}
         fetch-registry: true
         register-with-eureka: true
 
@@ -28,7 +30,7 @@ platform:
     # SEC-10: explicit browser origins allowed to call this service
     # (comma-separated). Local default is the Vite dev origin; production
     # sets PLATFORM_ALLOWED_ORIGINS and has no default (fail closed).
-    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${PLATFORM_ALLOWED_ORIGINS}
     # Shared with api-gateway (it validates the tokens issued here).
     # Override JWT_SECRET in any real deployment; the default is for local dev only.
     jwtSecret: ${JWT_SECRET}
